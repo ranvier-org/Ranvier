@@ -1469,6 +1469,159 @@ let scenarios: (string * (Ctx -> unit)) list =
 
             s.Value <- 1
             s.Value <- 2
+
+        // MemoTable T9a (R2): Stamp-based cutoff retained across payload eviction suppresses redundant downstream Effect runs.
+        "S_MT01_stamp_evict_cutoff",
+        fun c ->
+            let s = c.Signal 1 10
+
+            let tbl =
+                MemoTable.CreateByStamp (1, (fun v -> v % 10), (fun (k: int) -> k + s.Value), graph = c.Graph)
+
+            new Effect (c.Graph, Action (fun () -> c.Log 2 (tbl.Get 1)))
+            |> ignore
+
+            let v2 = tbl.Get 2
+            c.Emit (HostRead (2, OkV v2))
+
+            c.Check
+                (tbl.SlotCount = 2
+                 && tbl.ResidentCount = 1
+                 && tbl.TotalWeight = 1L)
+                "S_MT01: post-evict stats"
+
+            s.Value <- 20
+            s.Value <- 23
+
+            c.Log
+                99
+                (tbl.SlotCount * 10000
+                 + tbl.ResidentCount * 100
+                 + int tbl.TotalWeight)
+
+        // MemoTable T9b / W4 (R2): Comparer cutoff holds while resident, then wakes conservatively once payload is evicted.
+        "S_MT02_comparer_evict_wakeup",
+        fun c ->
+            let s = c.Signal 1 10
+            let tbl = MemoTable.Create (1, (fun (k: int) -> (k + s.Value) % 2), graph = c.Graph)
+
+            new Effect (c.Graph, Action (fun () -> c.Log 2 (tbl.Get 1)))
+            |> ignore
+
+            s.Value <- 12
+            let v2 = tbl.Get 2
+            c.Emit (HostRead (2, OkV v2))
+            s.Value <- 14
+
+            c.Log
+                99
+                (tbl.SlotCount * 10000
+                 + tbl.ResidentCount * 100
+                 + int tbl.TotalWeight)
+
+        // MemoTable T4, T6, T7, T23: Dormant skeleton retirement and Clean payload refill without disturbing downstream Effect.
+        "S_MT03_clean_refill",
+        fun c ->
+            let s = c.Signal 1 5
+
+            let tbl =
+                MemoTable.CreateByStamp (1, id, (fun (k: int) -> k * 10 + s.Value), maxDormantNodes = 1, graph = c.Graph)
+
+            new Effect (c.Graph, Action (fun () -> c.Log 2 (tbl.Get 1)))
+            |> ignore
+
+            let v2 = tbl.Get 2
+            c.Emit (HostRead (2, OkV v2))
+            let v3 = tbl.Get 3
+            c.Emit (HostRead (3, OkV v3))
+            c.Check (tbl.SlotCount = 2) "S_MT03: dormant slot 2 retired"
+            let v1 = tbl.Get 1
+            c.Emit (HostRead (1, OkV v1))
+
+            c.Log
+                99
+                (tbl.SlotCount * 10000
+                 + tbl.ResidentCount * 100
+                 + int tbl.TotalWeight)
+
+        // MemoTable R1, T15: Active cycle detection with pure onCycle recovery and clean recovery when upstream signal flips.
+        "S_MT04_cycle_recover",
+        fun c ->
+            let s = c.Signal 1 1
+            let mutable tbl: MemoTable<int, int> = Unchecked.defaultof<_>
+
+            tbl <-
+                MemoTable.CreateByStamp (
+                    4,
+                    id,
+                    (fun (k: int) -> if s.Value > 0 then tbl.Get k + 1 else k + 10),
+                    onCycle = (fun k -> k + 100),
+                    graph = c.Graph
+                )
+
+            new Effect (c.Graph, Action (fun () -> c.Log 2 (tbl.Get 5)))
+            |> ignore
+
+            s.Value <- 0
+
+            c.Log
+                99
+                (tbl.SlotCount * 10000
+                 + tbl.ResidentCount * 100
+                 + int tbl.TotalWeight)
+
+        // MemoTable R5, T22: Oversized single value (weigh v > maxWeight) bypasses LRU while preserving warm resident entries.
+        "S_MT05_oversized_r5_bypass",
+        fun c ->
+            let s = c.Signal 1 0
+
+            let tbl =
+                MemoTable.CreateByStampWeighted (10L, (fun v -> int64 v), id, (fun (k: int) -> k + s.Value), graph = c.Graph)
+
+            let v4 = tbl.Get 4
+            c.Emit (HostRead (4, OkV v4))
+            let v5 = tbl.Get 5
+            c.Emit (HostRead (5, OkV v5))
+            let v25 = tbl.Get 25
+            c.Emit (HostRead (25, OkV v25))
+
+            c.Check
+                (tbl.SlotCount = 3
+                 && tbl.ResidentCount = 2
+                 && tbl.TotalWeight = 9L)
+                "S_MT05: warm cache preserved"
+
+            c.Log
+                99
+                (tbl.SlotCount * 10000
+                 + tbl.ResidentCount * 100
+                 + int tbl.TotalWeight)
+
+        // MemoTable R3, T2, T5: Passive Dispose detaches upstream sources with zero reentrant flushes and faults post-dispose Get.
+        "S_MT06_passive_dispose_swap",
+        fun c ->
+            let s = c.Signal 1 10
+
+            let tbl =
+                MemoTable.CreateByStamp (4, id, (fun (k: int) -> k * 2 + s.Value), graph = c.Graph)
+
+            new Effect (c.Graph, Action (fun () -> c.Log 2 (tbl.Get 3)))
+            |> ignore
+
+            tbl.Dispose ()
+            s.Value <- 20
+
+            try
+                let v = tbl.Get 3
+                c.Emit (HostRead (3, OkV v))
+            with :? ObjectDisposedException ->
+                c.Emit (HostRead (3, FailV -4))
+
+            c.Log
+                99
+                (tbl.SlotCount * 10000
+                 + tbl.ResidentCount * 100
+                 + int tbl.TotalWeight)
     ]
 
 /// Scenarios that end the process, run one to a process by `--fatal`. A `Check` failure exits with 2 before the fatal step,

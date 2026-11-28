@@ -735,6 +735,52 @@ module private CeSmoke =
             && aot024PostExpire
             && dispVal024 = 106
 
+        // 0.2.5: memoTable CE + MemoTable.at / MemoTable.tryAt + C# Reactive.MemoTableByStamp
+        let mtSig = Signal (g, 10)
+        let mtRuns = ref 0
+
+        let mtCe =
+            memoTable {
+                maxEntries 1
+                stamp (fun (v: int) -> v % 10)
+                let! k = memoTable.key
+                and! s = mtSig
+                return k + s
+            }
+
+        let mtConsumer =
+            memo {
+                let! v = mtCe |> MemoTable.at 1
+                mtRuns.Value <- mtRuns.Value + 1
+                return v * 2
+            }
+
+        let mtInit = mtConsumer.Value
+        let mtEvict = mtCe.Get 2
+        mtSig.Value <- 20
+        let mtCutoff = mtConsumer.Value = 22 && mtRuns.Value = 1
+        mtSig.Value <- 23
+        let mtWake = mtConsumer.Value = 48 && mtRuns.Value = 2
+
+        let mtTryBadge =
+            memo {
+                match! mtCe |> MemoTable.tryAt 1 with
+                | Ready v -> return v
+                | Pending -> return -1
+                | Failed _ -> return -2
+            }
+
+        let csMt =
+            Reactive.MemoTableByStamp<int, int, int>(2, Func<int, int>(fun v -> v % 10), Func<int, int>(fun k -> k + mtSig.Value))
+
+        let aot025Ok =
+            mtInit = 22
+            && mtEvict = 12
+            && mtCutoff
+            && mtWake
+            && mtTryBadge.Value = 24
+            && csMt.Get 5 = 28
+
         [
             "CE memo 4-stage fused chain",
             fusedInit = 70
@@ -958,6 +1004,17 @@ module private CeSmoke =
             + string aot024PostExpire
             + ":"
             + string dispVal024
+            "CE 0.2.5 memoTable, MemoTable.at/tryAt, and C# MemoTableByStamp",
+            aot025Ok,
+            string mtInit
+            + ":"
+            + string mtEvict
+            + ":"
+            + string mtCutoff
+            + ":"
+            + string mtWake
+            + ":"
+            + string mtTryBadge.Value
         ]
 
 [<EntryPoint>]

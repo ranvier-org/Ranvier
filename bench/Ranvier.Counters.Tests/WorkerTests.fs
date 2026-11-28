@@ -183,5 +183,32 @@ let tests =
                     [ "Instructions"; "Cycles"; "BranchMisses"; "CpuNs" ]
                     "transport fields retained"
             }
+            test "memotable counter scenarios measure zero marginal bytes on warm hits and evicted stamp cutoffs" {
+                let cases =
+                    Scenarios.all 1
+                    |> List.filter (fun c -> c.Scenario.StartsWith ("memotable-", StringComparison.Ordinal))
+
+                Expect.equal
+                    (cases |> List.map (fun c -> c.Scenario, c.Engine))
+                    [
+                        "memotable-hit", "Ranvier"
+                        "memotable-evict-cutoff", "Ranvier (StampMemoTable)"
+                        "memotable-evict-cutoff", "Ranvier (ValueMemoTable)"
+                        "memotable-churn", "Ranvier"
+                    ]
+                    "registered MemoTable scenarios"
+
+                for c in
+                    cases
+                    |> List.filter (fun c -> c.Scenario <> "memotable-churn") do
+                    // Warm up JIT once before measuring N and 2N allocation differentials
+                    let warm = c.Prepare 8
+                    warm.Run ()
+                    warm.Teardown ()
+
+                    let m1 = Worker.measure None c c.Ops 0
+                    let m2 = Worker.measure None c (2 * c.Ops) 1
+                    Expect.equal (m2.Bytes - m1.Bytes) 0L $"{c.Scenario} ({c.Engine}) must allocate 0 marginal bytes across N -> 2N"
+            }
         ]
     |> testSequenced

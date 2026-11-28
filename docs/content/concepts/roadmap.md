@@ -8,9 +8,9 @@ versions and builds. Exploratory items below have no delivery schedule.
 
 ## Implemented in current source
 
-- **Reactive graph:** signals, lazy memos, effects, equality cutoffs and fixed-source bindings.
-  See [Getting started](../guide/getting-started.md), [Equality](../guide/equality.md) and
-  [Bindings](../guide/bindings.md).
+- **Reactive graph:** signals, lazy memos, bounded [memo tables](../guide/memo-tables.md), effects,
+  equality cutoffs and fixed-source bindings. See [Getting started](../guide/getting-started.md),
+  [Equality](../guide/equality.md) and [Bindings](../guide/bindings.md).
 - **Ownership:** roots and owning computations dispose children and cleanups in reverse acquisition
   order. [Contracts](contracts.md) covers lifetime, failure propagation and thread access.
 - **Async state:** pending propagation, boundaries, async sources, task flights with per-node
@@ -30,11 +30,11 @@ versions and builds. Exploratory items below have no delivery schedule.
   and failure provenance, with bounded-log checkpoints and export.
 - **C# integration:** delegate factories, XAML property/error bindings, commands and observable
   collections. See [C#](../guide/csharp.md).
-- **Wire codecs & DOM contracts:** `Ranvier.Wire` (`0.2.4`) shares depth/item-bounded JSON codecs across
+- **Wire codecs & DOM contracts:** `Ranvier.Wire` (`0.2.5`) shares depth/item-bounded JSON codecs across
   .NET and Fable; `Ranvier.Dom` and `Fable.Ranvier.Dom` (`0.1.1`) share generated WebKit DOM
   interfaces across native hosts and browsers.
-- **Formal verification:** `proofs/` verifies graph propagation, equality cutoffs, ownership,
-  scheduler bounds, concurrency guards, and collection boundary refinements in Rocq and Iris; see
+- **Formal verification:** `proofs/` verifies graph propagation, equality cutoffs, bounded memo tables,
+  ownership, scheduler bounds, concurrency guards, and collection boundary refinements in Rocq and Iris; see
   the [proof explorer](https://ranvier-org.github.io/Ranvier/proofs/).
 - **Views & animation:** shared templates support DOM mounting, server HTML and hydration (`Ranvier.View`),
   motion over anime.js (`Ranvier.Anime` / `Fable.Ranvier.Anime`), and typed reactive CSS (`Ranvier.Css`).

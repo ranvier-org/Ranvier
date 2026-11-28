@@ -2,7 +2,7 @@ From stdpp Require Import prelude.
 From Stdlib Require Import ZArith.
 From Ranvier.Base Require Import Prelude Syntax.
 From Ranvier.Pure Require Import ObserverSet SourceList State Marking Engine Runs Witnesses Scheduler Ownership WholeGraph.
-From Ranvier.Pure Require Import Ledger.
+From Ranvier.Pure Require Import Ledger MemoTable MemoTableFastPaths.
 From Ranvier.Pure Require Optimised.
 From Ranvier.Conformance Require Import Expected.
 
@@ -543,3 +543,68 @@ Example conformance_programs_well_behaved :
   Forall (fun p => well_behaved_b (end_of p) = true /\ effects_only_read_b (end_of p) = true)
     [prog_S01; prog_S02; prog_S03; prog_S05; prog_S07; prog_S09a; prog_S15].
 Proof. repeat apply Forall_cons_2; try apply Forall_nil_2; split; vm_compute; reflexivity. Qed.
+
+(** ** MemoTable conformance scenarios (S_MT01 .. S_MT06) *)
+
+Definition mt_obs_item_to_event (it : mt_obs_item) : event :=
+  match it with
+  | MObsGet k res => EvHostRead (Z.to_nat k) res
+  | MObsEffectRun eid v => EvLog eid v
+  | MObsSlotRuns k _ => EvRun (Z.to_nat k)
+  | MObsTableStats sc rc tw => EvLog 99%nat (Z.of_nat (sc * 10000 + rc * 100 + tw)%nat)
+  end.
+
+Definition mt_obs_events (fuel : nat) (cfg : mt_config) (init_sigs : list (nat * Z)) (ops : list mt_op)
+    : option (list event) :=
+  Some (map mt_obs_item_to_event (mt_observed fuel cfg init_sigs ops)).
+
+Example check_S_MT01_stamp_evict_cutoff :
+  mt_obs_events 200%nat
+    {| mtc_max_weight := 1%nat; mtc_max_dormant := 64%nat; mtc_cutoff := MCSByStampMod10;
+       mtc_cycle := MCYThrow; mtc_weigh := MWUnit; mtc_body := MREAdd MREKey (MRESig 1%nat) |}
+    [(1%nat, 10)]
+    [MOpAddEffect 2%nat (MREGet (MREConst 1)); MOpGet 2; MOpSetSignal 1%nat 20; MOpSetSignal 1%nat 23] = Some exp_S_MT01_stamp_evict_cutoff.
+Proof. vm_compute. reflexivity. Qed.
+
+Example check_S_MT02_comparer_evict_wakeup :
+  mt_obs_events 200%nat
+    {| mtc_max_weight := 1%nat; mtc_max_dormant := 64%nat; mtc_cutoff := MCSByComparer;
+       mtc_cycle := MCYThrow; mtc_weigh := MWUnit; mtc_body := MREMod2 (MREAdd MREKey (MRESig 1%nat)) |}
+    [(1%nat, 10)]
+    [MOpAddEffect 2%nat (MREGet (MREConst 1)); MOpSetSignal 1%nat 12; MOpGet 2; MOpSetSignal 1%nat 14] = Some exp_S_MT02_comparer_evict_wakeup.
+Proof. vm_compute. reflexivity. Qed.
+
+Example check_S_MT03_clean_refill :
+  mt_obs_events 200%nat
+    {| mtc_max_weight := 1%nat; mtc_max_dormant := 1%nat; mtc_cutoff := MCSByStampId;
+       mtc_cycle := MCYThrow; mtc_weigh := MWUnit;
+       mtc_body := MREAdd (MREMul MREKey (MREConst 10)) (MRESig 1%nat) |}
+    [(1%nat, 5)]
+    [MOpAddEffect 2%nat (MREGet (MREConst 1)); MOpGet 2; MOpGet 3; MOpGet 1] = Some exp_S_MT03_clean_refill.
+Proof. vm_compute. reflexivity. Qed.
+
+Example check_S_MT04_cycle_recover :
+  mt_obs_events 200%nat
+    {| mtc_max_weight := 4%nat; mtc_max_dormant := 64%nat; mtc_cutoff := MCSByStampId;
+       mtc_cycle := MCYRecoverKeyPlus 100; mtc_weigh := MWUnit;
+       mtc_body := MREIfPos (MRESig 1%nat) (MREAdd (MREGet MREKey) (MREConst 1)) (MREAdd MREKey (MREConst 10)) |}
+    [(1%nat, 1)]
+    [MOpAddEffect 2%nat (MREGet (MREConst 5)); MOpSetSignal 1%nat 0] = Some exp_S_MT04_cycle_recover.
+Proof. vm_compute. reflexivity. Qed.
+
+Example check_S_MT05_oversized_r5_bypass :
+  mt_obs_events 200%nat
+    {| mtc_max_weight := 10%nat; mtc_max_dormant := 64%nat; mtc_cutoff := MCSByStampId;
+       mtc_cycle := MCYThrow; mtc_weigh := MWValueClamp; mtc_body := MREAdd MREKey (MRESig 1%nat) |}
+    [(1%nat, 0)]
+    [MOpGet 4; MOpGet 5; MOpGet 25] = Some exp_S_MT05_oversized_r5_bypass.
+Proof. vm_compute. reflexivity. Qed.
+
+Example check_S_MT06_passive_dispose_swap :
+  mt_obs_events 200%nat
+    {| mtc_max_weight := 4%nat; mtc_max_dormant := 64%nat; mtc_cutoff := MCSByStampId;
+       mtc_cycle := MCYThrow; mtc_weigh := MWUnit;
+       mtc_body := MREAdd (MREMul MREKey (MREConst 2)) (MRESig 1%nat) |}
+    [(1%nat, 10)]
+    [MOpAddEffect 2%nat (MREGet (MREConst 3)); MOpDisposeTable; MOpSetSignal 1%nat 20; MOpGet 3] = Some exp_S_MT06_passive_dispose_swap.
+Proof. vm_compute. reflexivity. Qed.

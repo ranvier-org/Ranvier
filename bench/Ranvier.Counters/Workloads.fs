@@ -659,3 +659,102 @@ let swapInner (items: KeyedItem[]) =
 /// <summary>Prepends an item of Id <c>Rows</c>.</summary>
 let insertFirst (items: KeyedItem[]) =
     Array.insertAt 0 { Id = Rows; Value = Rows } items
+
+[<Literal>]
+let MemoTableWorkingSet = 64
+
+[<Literal>]
+let MemoTableEvictBudget = 8
+
+/// <summary>
+/// Hot-path <c>Clean</c> + <c>Resident</c> reads and intrusive LRU touches across <c>MemoTableWorkingSet</c> warm keys.
+/// </summary>
+let memoTableHit (n: int) =
+    let graph = newGraph ()
+
+    let owner, table =
+        graph.CreateRoot (fun owner ->
+            use _ = graph.Activate ()
+            let source = createSignal 1
+
+            let table =
+                MemoTable.CreateByStamp (MemoTableWorkingSet, id, (fun (k: int) -> k + source.Value), graph = graph)
+
+            for k in 0 .. MemoTableWorkingSet - 1 do
+                sink <- table.Get k
+
+            owner, table)
+
+    {
+        Run =
+            fun () ->
+                for op in 0 .. n - 1 do
+                    sink <- table.Get (op &&& (MemoTableWorkingSet - 1))
+        Teardown = teardown owner graph
+    }
+
+/// <summary>
+/// <c>MemoTableWorkingSet</c> live effects over a <c>MemoTableEvictBudget</c>-entry <c>MemoTable</c> (<c>56</c> payloads
+/// evicted). Each operation writes a new upstream value whose derived stamp/value <c>(k + v) &gt;&gt;&gt; 30</c> stays <c>0</c>.
+/// </summary>
+let memoTableEvictCutoff (byStamp: bool) (n: int) =
+    let graph = newGraph ()
+
+    let owner, source =
+        graph.CreateRoot (fun owner ->
+            use _ = graph.Activate ()
+            let source = createSignal 1
+
+            let table =
+                if byStamp then
+                    MemoTable.CreateByStamp (MemoTableEvictBudget, (fun (v: int) -> v >>> 30), (fun (k: int) -> k + source.Value), graph = graph)
+                else
+                    MemoTable.Create (MemoTableEvictBudget, (fun (k: int) -> (k + source.Value) >>> 30), graph = graph)
+
+            for k in 0 .. MemoTableWorkingSet - 1 do
+                createEffect (fun () -> sink <- table.Get k)
+
+            owner, source)
+
+    let next = ref 1
+
+    {
+        Run =
+            fun () ->
+                for _ in 1..n do
+                    next.Value <- next.Value + 1
+                    source.Value <- next.Value
+        Teardown = teardown owner graph
+    }
+
+/// <summary>
+/// Sliding-window key misses over a bounded <c>MemoTable</c> (<c>maxEntries = 16</c>, <c>maxDormantNodes = 16</c>),
+/// exercising slot creation, LRU payload eviction, and passive dormant slot retirement on every operation.
+/// </summary>
+let memoTableChurn (n: int) =
+    let graph = newGraph ()
+
+    let owner, table =
+        graph.CreateRoot (fun owner ->
+            use _ = graph.Activate ()
+            let source = createSignal 10
+
+            let table =
+                MemoTable.CreateByStamp (16, id, (fun (k: int) -> k + source.Value), maxDormantNodes = 16, graph = graph)
+
+            for k in 0..31 do
+                sink <- table.Get k
+
+            owner, table)
+
+    let nextKey = ref 32
+
+    {
+        Run =
+            fun () ->
+                for _ in 1..n do
+                    let k = nextKey.Value
+                    nextKey.Value <- k + 1
+                    sink <- table.Get k
+        Teardown = teardown owner graph
+    }

@@ -25,6 +25,9 @@ theories/Pure/Extensions.v
 theories/Pure/Deltas.v
 theories/Pure/FastPaths.v
 theories/Pure/Combinators.v
+theories/Pure/MemoTable.v
+theories/Pure/MemoTableWitnesses.v
+theories/Pure/MemoTableFastPaths.v
 theories/Heap/ObserverSet.v
 theories/Heap/SourceList.v
 theories/Heap/Ghost.v
@@ -37,6 +40,7 @@ theories/Heap/Collections.v
 theories/Heap/Concurrency.v
 theories/Heap/Extensions.v
 theories/Heap/Deltas.v
+theories/Heap/MemoTable.v
 theories/Conformance/Expected.v
 theories/Conformance/Check.v
 theories/Audit.v

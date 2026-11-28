@@ -275,3 +275,27 @@ Definition exp_S18_cleanup_in_teardown : list event := [
   EvRun 2; EvLog 2 0%Z; EvCleanup 2; EvRun 2; EvLog 2 1%Z; EvCleanup 2;
   EvCleanup 2; EvLog 2 7%Z; EvRun 2; EvLog 2 2%Z
 ].
+
+Definition exp_S_MT01_stamp_evict_cutoff : list event := [
+  EvLog 2 11%Z; EvHostRead 2 (Ok 12%Z); EvLog 2 24%Z; EvLog 99 20101%Z
+].
+
+Definition exp_S_MT02_comparer_evict_wakeup : list event := [
+  EvLog 2 1%Z; EvHostRead 2 (Ok 0%Z); EvLog 2 1%Z; EvLog 99 20101%Z
+].
+
+Definition exp_S_MT03_clean_refill : list event := [
+  EvLog 2 15%Z; EvHostRead 2 (Ok 25%Z); EvHostRead 3 (Ok 35%Z); EvHostRead 1 (Ok 15%Z); EvLog 99 20101%Z
+].
+
+Definition exp_S_MT04_cycle_recover : list event := [
+  EvLog 2 106%Z; EvLog 2 15%Z; EvLog 99 10101%Z
+].
+
+Definition exp_S_MT05_oversized_r5_bypass : list event := [
+  EvHostRead 4 (Ok 4%Z); EvHostRead 5 (Ok 5%Z); EvHostRead 25 (Ok 25%Z); EvLog 99 30209%Z
+].
+
+Definition exp_S_MT06_passive_dispose_swap : list event := [
+  EvLog 2 16%Z; EvHostRead 3 (Fail ((-4)%Z)); EvLog 99 0%Z
+].

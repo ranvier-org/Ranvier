@@ -67,3 +67,16 @@ Recorded 2026-09-28. Source: `Ranvier.Benchmarks.Memos.DiamondBenchmarks` at com
 | Method        | Mean     | Error    | StdDev   | Op/s         | Allocated |
 |-------------- |---------:|---------:|---------:|-------------:|----------:|
 | WriteThenRead | 45.98 ns | 0.930 ns | 1.142 ns | 21,747,537.4 |         - |
+
+## MemoTableBenchmarks
+
+`Ranvier.Benchmarks.MemoTables.MemoTableBenchmarks` and the CI counter scenarios `memotable-hit`,
+`memotable-evict-cutoff` and `memotable-churn` measure [`MemoTable<'K, 'V>`](../guide/memo-tables.md) hot paths and
+eviction invariants across commits:
+
+| Scenario / Method | What it measures |
+| --- | --- |
+| `memotable-hit` / `WarmResidentHit` | Tracked read of a clean, resident key in a 64-entry `MemoTable`, exercising the inline dictionary probe, bit-packed flag check and $O(1)$ LRU touch with zero allocations. |
+| `memotable-evict-cutoff` / `EvictedStampCutoff` vs `EvictedValueFallback` | One source write observed by 64 effects reading distinct keys through an 8-entry `MemoTable` (56 keys evicted) when the content stamp is unchanged: `StampMemoTable` suppresses all 64 effect runs (`EffectRuns = 0`, `0 B` allocated), whereas `ValueMemoTable` conservatively runs downstream effects for evicted keys. |
+| `memotable-churn` / `DormantChurn` | Reading a fresh unobserved key per step through a 16-resident, 16-dormant `MemoTable`, exercising LRU payload eviction and dormant-ring slot retirement. |
+| `CleanEvictedRefill` | Reading a clean key whose payload was evicted, refilling `'V` in place without incrementing reactive run counts or disturbing downstream observer announcements. |

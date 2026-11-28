@@ -109,6 +109,7 @@ These scenarios postdate `e13f159` and appear only in the CI charts. Each measur
 | `keyed-remove`, `keyed-swap`, `keyed-insert` | Alternately apply and undo one edit of a 1000-row projection: remove the middle row, swap the second and second-to-last rows, or prepend a row. | Fresh items; stable items; memo-free rows | .NET, Node.js |
 | [`stream-burst-1`, `stream-burst-16`, `stream-burst-256`](streams.md#stream-burst) | Deliver 1, 16 or 256 items per round into a stream fold read by a memo and an effect. | A stream, batched; an `AsyncSource`, batched and unbatched | .NET, Node.js |
 | [`stream-restart`](streams.md#stream-restart) | Write a dependency of a stream, restarting it, then deliver one item; or of an async memo, restarting its flight. | A stream; an async memo under `CancelPrevious` | .NET, Node.js |
+| [`memotable-hit`, `memotable-evict-cutoff`, `memotable-churn`](memos.md#memotablebenchmarks) | Read a warm resident key from a 64-entry `MemoTable`; write a source under 64 effects over an 8-entry evicted `MemoTable` whose stamp is unchanged; or read a fresh key per step through a 16-resident, 16-dormant `MemoTable`. | `StampMemoTable` vs `ValueMemoTable` on `memotable-evict-cutoff` | .NET, Node.js |
 | `control` | Refill a 256-entry closure table, sum it and sort a copy of its array. | — | .NET, Node.js |
 
 `control` runs no Ranvier code. Every worker process measures Ranvier's cases first, then the comparator libraries'

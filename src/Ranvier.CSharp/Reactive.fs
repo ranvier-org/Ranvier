@@ -634,3 +634,138 @@ type Reactive =
     /// </summary>
     static member Selector<'K when 'K: equality>(source: Func<'K>) : Lookup<'K, bool> =
         Api.createSelector source.Invoke
+
+    /// <summary>
+    /// An entry-bounded reactive memoization table holding at most <c>maxEntries</c> resident payloads under
+    /// <c>comparer</c> (or the graph's equality policy when null).
+    /// </summary>
+    /// <exception cref="T:System.ArgumentException"><c>maxEntries</c> or <c>maxDormantNodes</c> is negative.</exception>
+    /// <exception cref="T:System.ArgumentNullException"><c>compute</c> is null.</exception>
+    static member MemoTable<'K, 'V when 'K: equality>
+        (
+            maxEntries: int,
+            compute: Func<'K, 'V>,
+            [<Optional>] comparer: IEqualityComparer<'V>,
+            [<Optional>] keyComparer: IEqualityComparer<'K>,
+            [<Optional; DefaultParameterValue(Int32.MaxValue)>] maxDormantNodes: int,
+            [<Optional>] onCycle: Func<'K, 'V>
+        ) : MemoTable<'K, 'V> =
+        if isNull compute then
+            nullArg (nameof compute)
+
+        let cyc = if isNull onCycle then None else Some onCycle.Invoke
+
+        MemoTable.Create (
+            maxEntries,
+            compute.Invoke,
+            ?comparer = Option.ofObj comparer,
+            ?keyComparer = Option.ofObj keyComparer,
+            maxDormantNodes = maxDormantNodes,
+            ?onCycle = cyc
+        )
+
+    /// <summary>
+    /// A weight-bounded reactive memoization table holding resident payloads up to <c>maxWeight</c> using <c>weigh</c>.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentException"><c>maxWeight</c> or <c>maxDormantNodes</c> is negative.</exception>
+    /// <exception cref="T:System.ArgumentNullException"><c>weigh</c> or <c>compute</c> is null.</exception>
+    static member MemoTableWeighted<'K, 'V when 'K: equality>
+        (
+            maxWeight: int64,
+            weigh: Func<'V, int64>,
+            compute: Func<'K, 'V>,
+            [<Optional>] comparer: IEqualityComparer<'V>,
+            [<Optional>] keyComparer: IEqualityComparer<'K>,
+            [<Optional; DefaultParameterValue(Int32.MaxValue)>] maxDormantNodes: int,
+            [<Optional>] onCycle: Func<'K, 'V>
+        ) : MemoTable<'K, 'V> =
+        if isNull weigh then
+            nullArg (nameof weigh)
+
+        if isNull compute then
+            nullArg (nameof compute)
+
+        let cyc = if isNull onCycle then None else Some onCycle.Invoke
+
+        MemoTable.CreateWeighted (
+            maxWeight,
+            weigh.Invoke,
+            compute.Invoke,
+            ?comparer = Option.ofObj comparer,
+            ?keyComparer = Option.ofObj keyComparer,
+            maxDormantNodes = maxDormantNodes,
+            ?onCycle = cyc
+        )
+
+    /// <summary>
+    /// An entry-bounded reactive memoization table retaining <c>stampOf(value)</c> across payload eviction for
+    /// eviction-invariant downstream cutoff.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentException"><c>maxEntries</c> or <c>maxDormantNodes</c> is negative.</exception>
+    /// <exception cref="T:System.ArgumentNullException"><c>stampOf</c> or <c>compute</c> is null.</exception>
+    static member MemoTableByStamp<'K, 'V, 'Stamp when 'K: equality>
+        (
+            maxEntries: int,
+            stampOf: Func<'V, 'Stamp>,
+            compute: Func<'K, 'V>,
+            [<Optional>] stampComparer: IEqualityComparer<'Stamp>,
+            [<Optional>] keyComparer: IEqualityComparer<'K>,
+            [<Optional; DefaultParameterValue(Int32.MaxValue)>] maxDormantNodes: int,
+            [<Optional>] onCycle: Func<'K, 'V>
+        ) : MemoTable<'K, 'V> =
+        if isNull stampOf then
+            nullArg (nameof stampOf)
+
+        if isNull compute then
+            nullArg (nameof compute)
+
+        let cyc = if isNull onCycle then None else Some onCycle.Invoke
+
+        MemoTable.CreateByStamp (
+            maxEntries,
+            stampOf.Invoke,
+            compute.Invoke,
+            ?stampComparer = Option.ofObj stampComparer,
+            ?keyComparer = Option.ofObj keyComparer,
+            maxDormantNodes = maxDormantNodes,
+            ?onCycle = cyc
+        )
+
+    /// <summary>
+    /// A weight-bounded reactive memoization table retaining <c>stampOf(value)</c> across payload eviction and
+    /// budgeting resident payloads with <c>weigh</c>.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentException"><c>maxWeight</c> or <c>maxDormantNodes</c> is negative.</exception>
+    /// <exception cref="T:System.ArgumentNullException"><c>weigh</c>, <c>stampOf</c>, or <c>compute</c> is null.</exception>
+    static member MemoTableByStampWeighted<'K, 'V, 'Stamp when 'K: equality>
+        (
+            maxWeight: int64,
+            weigh: Func<'V, int64>,
+            stampOf: Func<'V, 'Stamp>,
+            compute: Func<'K, 'V>,
+            [<Optional>] stampComparer: IEqualityComparer<'Stamp>,
+            [<Optional>] keyComparer: IEqualityComparer<'K>,
+            [<Optional; DefaultParameterValue(Int32.MaxValue)>] maxDormantNodes: int,
+            [<Optional>] onCycle: Func<'K, 'V>
+        ) : MemoTable<'K, 'V> =
+        if isNull weigh then
+            nullArg (nameof weigh)
+
+        if isNull stampOf then
+            nullArg (nameof stampOf)
+
+        if isNull compute then
+            nullArg (nameof compute)
+
+        let cyc = if isNull onCycle then None else Some onCycle.Invoke
+
+        MemoTable.CreateByStampWeighted (
+            maxWeight,
+            weigh.Invoke,
+            stampOf.Invoke,
+            compute.Invoke,
+            ?stampComparer = Option.ofObj stampComparer,
+            ?keyComparer = Option.ofObj keyComparer,
+            maxDormantNodes = maxDormantNodes,
+            ?onCycle = cyc
+        )

@@ -1,6 +1,6 @@
 {
   "signals": ["chain", "cutoff", "batch"],
-  "memos": ["chain", "shape-diamond", "select"],
+  "memos": ["chain", "shape-diamond", "select", "memotable-"],
   "effects": ["work-", "mvu-dispatch", "editable-", "derive-", "shape-dynamic"],
   "lifetimes": ["create", "dispose"],
   "projections": ["project-", "keyed-"],
