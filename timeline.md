@@ -204,6 +204,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 64,955 | 165,009 | 1,531,067 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 64,939 | 165,002 | 1,531,112 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 65,081 | 164,956 | 1,531,102 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 65,082 | 165,022 | 1,531,081 |
 
 ## app-table
 
@@ -409,6 +410,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 2,079,805 | 4,224,540 | 61,336,528 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 2,079,745 | 4,224,588 | 61,336,521 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 2,071,288 | 4,224,985 | 61,336,466 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 2,071,240 | 4,224,450 | 61,337,185 |
 
 ## async-recover
 
@@ -614,6 +616,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 92,225 | 25,742 | 311,835 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 92,225 | 25,739 | 311,838 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 92,157 | 25,742 | 311,832 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 92,249 | 25,739 | 311,839 |
 
 ## async-resolve
 
@@ -819,6 +822,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 2,706,463 | 614,792 | 7,631,153 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 2,706,462 | 614,792 | 7,631,130 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 2,704,462 | 614,795 | 7,631,134 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 2,707,263 | 614,768 | 7,631,212 |
 
 ## batch
 
@@ -1024,6 +1028,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 30,026 | 1,724 | 13,934 | 7,005 | 3,591 | 19,693 | 115,933 | 67,375 | 178,910 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 30,026 | 1,724 | 13,934 | 7,007 | 3,591 | 19,693 | 115,933 | 67,375 | 178,910 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 30,026 | 1,624 | 13,934 | 7,005 | 3,591 | 19,694 | 115,933 | 67,375 | 178,910 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 30,027 | 1,624 | 13,934 | 7,004 | 3,591 | 19,696 | 115,933 | 67,375 | 178,805 |
 
 ## chain
 
@@ -1229,6 +1234,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 13,081 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,222 | 80,917 | 58,609 | 174,427 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,221 | 80,917 | 58,608 | 174,427 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,222 | 80,917 | 58,608 | 174,427 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,219 | 80,917 | 58,608 | 174,309 |
 
 ## chain-affinity
 
@@ -1434,6 +1440,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 1,240 | 1,985 | 1,447 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,240 | 1,985 | 1,447 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,240 | 1,985 | 1,447 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 1,240 | 1,985 | 1,447 |
 
 ## chain-map
 
@@ -1639,6 +1646,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 468 | 4,700 | 726 | 82,024 | 18,900 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 468 | 4,700 | 726 | 82,024 | 18,900 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 468 | 4,700 | 726 | 82,024 | 18,900 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 468 | 4,700 | 726 | 82,024 | 18,900 |
 
 ## chain-on
 
@@ -1844,6 +1852,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 2,021 | 4,449 | 85,379 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 2,021 | 4,449 | 85,379 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 2,021 | 4,449 | 85,379 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 2,021 | 4,449 | 85,379 |
 
 ## control
 
@@ -2049,6 +2058,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 74,682 | 475,562 | 2,269,549 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 74,682 | 475,560 | 2,269,582 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 74,682 | 475,591 | 2,269,545 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 74,681 | 468,477 | 2,266,652 |
 
 ## create
 
@@ -2254,6 +2264,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 13,455,991 | 2,840,177 | 1,575,921 | 9,400,338 | 5,318,266 | 2,075,653 | 1,662,026 | 3,971,216 | 33,406,260 | 33,521,945 | 44,664,828 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 13,440,108 | 2,840,177 | 1,575,936 | 9,400,336 | 5,350,263 | 2,075,718 | 1,661,978 | 3,970,007 | 33,406,419 | 33,522,027 | 44,664,809 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 13,456,019 | 2,840,176 | 1,581,937 | 9,400,336 | 5,350,261 | 2,075,383 | 1,662,048 | 3,971,758 | 33,406,187 | 33,522,927 | 44,664,823 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 13,443,123 | 2,840,111 | 1,578,925 | 9,401,330 | 5,369,260 | 2,075,419 | 1,662,068 | 3,962,662 | 33,405,938 | 33,521,276 | 44,664,972 |
 
 ## create-on
 
@@ -2459,6 +2470,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 1,882,368 | 2,001,773 | 39,081,870 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,882,382 | 2,001,700 | 39,083,131 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,888,382 | 2,001,740 | 39,082,104 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 1,884,371 | 2,001,956 | 39,081,868 |
 
 ## cutoff
 
@@ -2664,6 +2676,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
 
 ## derive-effect
 
@@ -2869,6 +2882,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 268 | 5,174 | 1,542 | 597 | 21,723 | 12,928 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 268 | 5,174 | 1,539 | 597 | 21,723 | 12,928 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 268 | 5,174 | 1,542 | 597 | 21,723 | 12,928 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 268 | 5,174 | 1,542 | 597 | 21,723 | 12,928 |
 
 ## derive-on
 
@@ -3074,6 +3088,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 9,949 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,521 | 29,881 | 13,663 | 67,256 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 9,933 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,520 | 29,881 | 13,663 | 67,257 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 9,933 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,522 | 29,881 | 13,663 | 67,256 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 9,934 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,521 | 29,881 | 13,663 | 67,243 |
 
 ## dispose
 
@@ -3279,6 +3294,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 2,705,986 | 806,290 | 284,345 | 75,676,523 | 2,556,541 | 479,804 | 856,885 | 522,447 | 11,184,178 | 7,328,798 | 6,828,360 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 2,705,982 | 806,290 | 284,345 | 75,676,523 | 2,556,540 | 479,834 | 856,869 | 522,670 | 11,184,445 | 7,329,260 | 6,828,302 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 2,705,984 | 806,290 | 284,345 | 75,676,522 | 2,556,542 | 480,003 | 856,872 | 522,733 | 11,184,313 | 7,329,006 | 6,828,360 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 2,705,325 | 806,291 | 284,345 | 75,676,523 | 2,556,548 | 479,618 | 856,934 | 522,221 | 11,184,004 | 7,328,780 | 6,828,259 |
 
 ## dispose-on
 
@@ -3484,6 +3500,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 284,345 | 856,934 | 7,329,220 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 284,345 | 856,767 | 7,329,320 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 284,345 | 856,954 | 7,329,158 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 284,345 | 856,873 | 7,329,035 |
 
 ## editable-edit
 
@@ -3689,6 +3706,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 73,409 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 73,409 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 73,609 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 73,609 |
 
 ## editable-upstream
 
@@ -3894,6 +3912,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 128,609 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 128,609 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 128,809 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 128,809 |
 
 ## fail-recompute
 
@@ -4099,6 +4118,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 54,243 | 723 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 54,242 | 723 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 54,434 | 725 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 54,501 | 725 |
 
 ## flight
 
@@ -4304,6 +4324,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 4,032 | 8,589 | 9,165 | 9,365 | 9,244 | 5,218 | 5,224 | 9,515 | 9,047 | 9,698 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 4,032 | 8,589 | 9,165 | 9,365 | 9,244 | 5,218 | 5,224 | 9,515 | 9,047 | 9,698 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 4,032 | 8,589 | 9,165 | 9,365 | 9,249 | 5,223 | 5,229 | 9,520 | 9,052 | 9,703 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 4,040 | 8,589 | 9,165 | 9,357 | 9,249 | 5,223 | 5,229 | 9,520 | 9,052 | 9,703 |
 
 ## keyed-insert
 
@@ -4509,6 +4530,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 1,503,201 | 13,063,782 | 1,112,470 | 26,215 | 26,819 | 2,116,729 | 469,378 | 476,829 | 5,055,938 | 36,831,979 | 2,602,024 | 2,620,423 | 51,609,682 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,503,199 | 13,063,799 | 1,112,468 | 26,215 | 26,819 | 2,116,683 | 469,356 | 476,836 | 5,055,897 | 36,832,028 | 2,602,106 | 2,620,402 | 51,609,626 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,503,205 | 13,063,785 | 1,114,474 | 26,216 | 26,825 | 2,116,665 | 469,040 | 476,830 | 5,055,986 | 36,832,038 | 2,602,061 | 2,620,441 | 51,609,662 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 1,503,292 | 13,064,754 | 1,114,493 | 26,216 | 26,843 | 2,138,094 | 469,598 | 477,089 | 5,055,915 | 36,821,417 | 2,602,695 | 2,620,383 | 51,609,495 |
 
 ## keyed-remove
 
@@ -4714,6 +4736,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 1,501,982 | 13,311,951 | 1,112,097 | 23,525 | 24,674 | 2,141,027 | 413,222 | 425,099 | 4,758,066 | 36,802,359 | 1,907,369 | 1,937,894 | 47,855,270 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,501,982 | 13,007,140 | 1,112,105 | 23,510 | 24,674 | 2,141,043 | 413,186 | 425,091 | 4,758,075 | 36,802,036 | 1,907,307 | 1,937,928 | 47,855,155 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,501,982 | 13,023,155 | 1,114,115 | 23,510 | 24,677 | 2,140,998 | 413,245 | 425,040 | 4,757,998 | 36,801,933 | 1,907,353 | 1,937,962 | 47,855,141 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 1,502,022 | 13,008,047 | 1,114,130 | 23,531 | 24,679 | 2,141,255 | 413,402 | 425,316 | 4,758,148 | 36,790,945 | 1,907,936 | 1,937,907 | 47,855,052 |
 
 ## keyed-swap
 
@@ -4919,6 +4942,625 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 1,463,756 | 1,584,690 | 1,092,737 | 30,624 | 31,004 | 2,690,807 | 366,625 | 91,660 | 5,548,556 | 37,455,024 | 690,992 | 704,048 | 49,798,212 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,463,756 | 1,584,680 | 1,092,749 | 30,624 | 31,004 | 2,690,800 | 366,659 | 91,633 | 5,548,642 | 37,455,003 | 690,952 | 704,088 | 49,798,159 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,463,756 | 1,584,691 | 1,094,752 | 30,624 | 31,004 | 2,690,707 | 366,642 | 91,699 | 5,548,563 | 37,459,348 | 690,967 | 704,060 | 49,798,228 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 1,463,804 | 1,584,691 | 1,094,775 | 30,620 | 31,020 | 2,690,536 | 366,601 | 91,665 | 5,548,639 | 37,459,317 | 690,990 | 704,024 | 49,798,091 |
+
+## memotable-churn
+
+| Commit | Date | Subject | dotnet Ranvier | node Ranvier | node-jitless Ranvier |
+|---|---|---|---:|---:|---:|
+| `878e5bd` | 2026-10-16 | feat(ci): CI performance/benchmark automation (#64) | — | — | — |
+| `67d3919` | 2026-10-16 | docs(perf): added foundation for automatic benchmark visualisations (#74) | — | — | — |
+| `3c1c144` | 2026-10-16 | docs: make benchmark charts interactive and publish after perf history (#75) | — | — | — |
+| `1faeb63` | 2026-10-17 | perf(core): skip the row observer scan for memo-free projections (#78) | — | — | — |
+| `66007fe` | 2026-10-17 | bench(counters): add memo-free row variant of the keyed scenarios (#77) | — | — | — |
+| `28141fa` | 2026-10-17 | chore!: drop the net8.0 target; .NET 8 and 9 apps use netstandard2.1 (#80) | — | — | — |
+| `2cb2977` | 2026-10-17 | perf(counters): mode-aware verdict with a Ranvier-free control (#81) | — | — | — |
+| `e9107dd` | 2026-10-18 | fix(counters): read history records that predate the compiled flag (#86) | — | — | — |
+| `1cc8633` | 2026-10-18 | ci: add contribution checks, docs-only runs, aggregate required checks and tree-based perf reuse (#87) | — | — | — |
+| `a17bd85` | 2026-10-18 | feat(core): add the Drop and DropWhilePending flight policies (#88) | — | — | — |
+| `1517a08` | 2026-10-18 | feat(core): add Projection.KeysVersion and ChangedSince, the window of keys a pass changed (#89) | — | — | — |
+| `ab8fd7a` | 2026-10-18 | fix(trace): record a pending node's dropped failure through a one-statement hook (#90) | — | — | — |
+| `2650152` | 2026-10-18 | docs(api): add the projection options, Owner error and ensureUniqueKeys members to the public API baseline (#91) | — | — | — |
+| `f60ca58` | 2026-10-18 | fix(tracing): support NativeAOT in traced builds (#92) | — | — | — |
+| `32c3a60` | 2026-10-18 | perf(core): store an owner's first cleanup in fields instead of two arrays (#93) | — | — | — |
+| `1cd30d7` | 2026-10-18 | bench(counters): fix V8's semi-space at 32 MB in every Node run (#95) | — | — | — |
+| `7853137` | 2026-10-18 | perf(core): share one empty array across observer sets and source lists, and give a first observer one slot (#94) | — | — | — |
+| `305d009` | 2026-10-18 | docs(benchmarks): list the Node flags the CI counter runs use (#97) | — | — | — |
+| `168f44e` | 2026-10-19 | perf(core): remove reactive edges by handle (#98) | — | — | — |
+| `2191dd4` | 2026-10-19 | docs(benchmarks): add per-scenario instruction trends to the primitive pages (#99) | — | — | — |
+| `d3c60be` | 2026-10-19 | ci(perf): skip measuring docs-only master pushes and still deploy their docs (#102) | — | — | — |
+| `9f2398d` | 2026-10-19 | feat(core): add stream memos (#100) | — | — | — |
+| `059dd7a` | 2026-10-19 | docs(benchmarks): chart the stream scenarios on their own page (#107) | — | — | — |
+| `d35ba5a` | 2026-10-19 | test(streams): keep the stream trace test on the graph's thread (#108) | — | — | — |
+| `31e061c` | 2026-10-19 | fix(core): skip empty stream wakes and gate Fable promise-only failures (#110) | — | — | — |
+| `72df34d` | 2026-10-19 | feat(core): per-node flight policy for async memos (#112) | — | — | — |
+| `8eb33e0` | 2026-10-19 | feat(wire): one wire text on .NET and Fable through a vendored, patched Thoth.Json (#109) (#117) | — | — | — |
+| `365736e` | 2026-10-19 | ci: build the core before the packages so parallel builds stop racing on its outputs (#118) | — | — | — |
+| `00560e1` | 2026-10-20 | feat(projection): add the next batch of incremental Projection functions (#119) | — | — | — |
+| `e34da8c` | 2026-10-20 | fix(elmish): drop messages dispatched to an Mvu after its scope is disposed (#121) (#122) | — | — | — |
+| `1de2432` | 2026-10-20 | build: exclude Ranvier.Tests.Fable from the root dotnet build (#125) | — | — | — |
+| `61674f4` | 2026-10-20 | feat(fable): Fable.Ranvier PoC DOM (#42) | — | — | — |
+| `b8cd416` | 2026-10-20 | fix(core): run queued projection passes before their readers so a flush reads no stale keys (#123) (#127) | — | — | — |
+| `56ecfb1` | 2026-10-20 | ci: run the Fable playground's DOM, sugar and Chromium suites (#128) | — | — | — |
+| `65844e1` | 2026-10-20 | feat(view): builder sugar for the template path (#120) | — | — | — |
+| `4021de0` | 2026-10-20 | perf(core): compare sort keys with a cached unboxed comparer (#130) | — | — | — |
+| `20f3323` | 2026-10-20 | bench: gate Node on --jitless instruction counts and report tiered Node without a gate (#131) | — | — | — |
+| `18f9446` | 2026-10-20 | fix: release disposed mounts and spent scheduler-queue slots under Fable (#129) | — | — | — |
+| `642d889` | 2026-10-20 | feat(view): view sugar v2 — free tags, inferred instances and declaration helpers (#133) | — | — | — |
+| `9e57438` | 2026-10-20 | docs: view layer and server documentation (#132) | — | — | — |
+| `2833eca` | 2026-10-20 | ci: run the DOM generator type, generator and docs-sample checks (#134) | — | — | — |
+| `970998f` | 2026-10-20 | feat(anime): typed anime.js 4.5.0 bindings (#135) | — | — | — |
+| `b3f398e` | 2026-10-20 | feat(view): motion, exit and reflow hooks with held departures (#136) | — | — | — |
+| `0a7fe32` | 2026-10-21 | fix(view): arm and list sources reading a pending value wait with their boundary (#137) | — | — | — |
+| `2cf84be` | 2026-10-21 | fix(core): match on flight policy cases so Fable precompile emits the assembly (#138) | — | — | — |
+| `bcdb561` | 2026-10-21 | feat(server): render a whole document around a component (#139) | — | — | — |
+| `5afc604` | 2026-10-21 | feat(view): Motion parts over Anime.js, and client element refusals (#140) | — | — | — |
+| `0ba119a` | 2026-10-21 | feat(examples): Ranvier.Motion example pages over Motion parts (#141) | — | — | — |
+| `d99fc64` | 2026-10-21 | docs(view): motion parts, motion testing and anime migration (#142) | — | — | — |
+| `cbfc45f` | 2026-10-21 | build: bump the core packages to the next preview (#143) | — | — | — |
+| `9476dac` | 2026-10-21 | feat(view): motion slots, flip start hints and follow's shared unit (#144) | — | — | — |
+| `141ac28` | 2026-10-21 | docs: publish the Motion example pages on the docs site under examples/motion/ (#146) | — | — | — |
+| `a0aa9c4` | 2026-10-21 | build(deps): bump the npm\_and\_yarn group across 3 directories with 3 updates (#145) | — | — | — |
+| `40ea738` | 2026-10-21 | build: ship embedded PDBs instead of empty symbol packages (#148) | — | — | — |
+| `14baa51` | 2026-10-21 | ci: group Dependabot updates and auto-merge them on green (#149) | — | — | — |
+| `9a8946d` | 2026-10-21 | build(view): drop Foundation's Portable internals and the FSharp.Core pin (#147) | — | — | — |
+| `1062c1f` | 2026-10-21 | build: compile with Fickl instead of Fable (#152) | — | — | — |
+| `fb1a85b` | 2026-10-21 | feat(view): Native.fs, the .NET DOM twin and shared conformance (#153) | — | — | — |
+| `b4eebc5` | 2026-10-21 | feat(analyzers): Ranvier.Analyzers, build-time diagnostics for Ranvier traps (#154) | — | — | — |
+| `433da79` | 2026-10-21 | refactor(view)!: graduate the view to src as Ranvier.View, Ranvier.View.Dom and Ranvier.View.Anime (#155) | — | — | — |
+| `183cd59` | 2026-10-21 | build(publish): accept dependencies served by sources nuget.config maps (#156) | — | — | — |
+| `b2a5781` | 2026-10-22 | build(deps): bump the npm-version-updates group across 5 directories with 11 updates (#151) | — | — | — |
+| `9651ffa` | 2026-10-22 | feat(view): add opt-in Arms.Match lowering (#158) | — | — | — |
+| `386dc43` | 2026-10-23 | feat(view): add DOM twin and inspection testing (#159) | — | — | — |
+| `a72c14e` | 2026-10-23 | feat(view): generate Motion pages from shared F# declarations (#160) | — | — | — |
+| `d9e9ccb` | 2026-10-23 | feat(playground): generate shared F# pages and modernize examples (#161) | — | — | — |
+| `d230fe0` | 2026-10-23 | feat(examples): add F# server hydration and hosted demos (#162) | — | — | — |
+| `26a1c71` | 2026-10-23 | chore: pin Fickl 0.5.3 and organize docs navigation (#163) | — | — | — |
+| `f13bdbb` | 2026-10-24 | feat(docs): render signal maps with Ranvier.View (#169) | — | — | — |
+| `01c8295` | 2026-10-24 | Merge pull request #170 from shayanhabibi/integration/issues | — | — | — |
+| `b148911` | 2026-10-24 | Merge pull request #186 from shayanhabibi/integration/issues | — | — | — |
+| `8403149` | 2026-10-24 | Merge pull request #191 from shayanhabibi/integration/issues | — | — | — |
+| `0fa891c` | 2026-10-25 | Merge pull request #204 from shayanhabibi/integration/issues | — | — | — |
+| `801f919` | 2026-10-25 | Merge pull request #217 from shayanhabibi/integration/issues | — | — | — |
+| `980ebcc` | 2026-10-25 | perf(core): size a keyed projection's tables before an untrimmed pass (#212) | — | — | — |
+| `9e5e9b0` | 2026-10-25 | perf(view): keep expandos on a host's own objects on .NET (#213) | — | — | — |
+| `4a95a10` | 2026-10-25 | perf(core): create a memo-free projection row without a closure (#215) | — | — | — |
+| `1504b3b` | 2026-10-25 | perf(core): allocate a signal's observer set on its first observer (#216) | — | — | — |
+| `6784ff0` | 2026-10-25 | Merge pull request #219 from shayanhabibi/integration/issues | — | — | — |
+| `d769b24` | 2026-10-26 | Merge pull request #221 from shayanhabibi/feat/220-mcp-detection-loop | — | — | — |
+| `cc30cd7` | 2026-10-26 | docs: refresh guides and move Nacara examples to Ranvier.View (#222) | — | — | — |
+| `55ac77b` | 2026-10-26 | fix(docs): restore the state dial and speed up live compilation (#223) | — | — | — |
+| `4154db8` | 2026-10-26 | docs: showcase sugar in the live coffee cart example (#224) | — | — | — |
+| `367df5f` | 2026-10-26 | feat(persistence): add scoped Marten state adapter (#225) | — | — | — |
+| `f9c9245` | 2026-10-26 | feat(persistence): add scoped KurrentDB snapshot adapter (#226) | — | — | — |
+| `6066b93` | 2026-10-26 | feat(persistence): add Equinox and FsCodec state sample (#227) | — | — | — |
+| `5ef8f40` | 2026-10-26 | ci: publish all Ranvier packages from verified builds (#229) | — | — | — |
+| `19a8845` | 2026-10-26 | ci: finish NuGet publishing when uploads succeed (#230) | — | — | — |
+| `f56950c` | 2026-10-26 | feat(motion): add interactive graphs and fix dashboard streaming (#231) | — | — | — |
+| `9598e16` | 2026-10-27 | feat(css): add typed styling, composite utilities and static extraction (#232) | — | — | — |
+| `aaf508c` | 2026-10-27 | feat(css): derive numeric expression semantics for generation | — | — | — |
+| `869d472` | 2026-10-27 | feat(css): generate unified typed numeric expressions | — | — | — |
+| `1099e6a` | 2026-10-27 | feat(anime): animate typed CSS custom properties (#236) | — | — | — |
+| `827c2c1` | 2026-10-27 | ci: speed up CSS checks and stabilize KurrentDB retries (#237) | — | — | — |
+| `acb0165` | 2026-10-28 | feat(css): generate compact discoverable grammar bindings (#238) | — | — | — |
+| `1f10137` | 2026-10-28 | refactor!: move to ranvier-org and remove the extracted CSS libraries (#242) | — | — | — |
+| `de8da60` | 2026-10-28 | feat(webcore): Ranvier's DOM and view on Ranvier.WebCore (preview) (#239) | — | — | — |
+| `61715ab` | 2026-10-28 | refactor!: move the view, analyzer and persistence projects out of core (#244) | — | — | — |
+| `cb27f92` | 2026-10-28 | fix(docs): exercise the retained signal-map live editor | — | — | — |
+| `01a5d4d` | 2026-10-28 | fix(ci): prepare view checkout before dependency submission | — | — | — |
+| `68041c0` | 2026-10-28 | fix(ci): include view dependencies in Linux submission scans | — | — | — |
+| `f371df7` | 2026-10-28 | feat(dom): publish shared native and Fable contracts | — | — | — |
+| `ef19d86` | 2026-10-28 | fix(dom): preserve inline style getters in shared contracts (#250) | — | — | — |
+| `3d4fa2d` | 2026-10-28 | fix(docs): wait for replay recording before enabling playback (#251) | — | — | — |
+| `efaa13c` | 2026-10-29 | feat(dom): expose typed table editing contracts | — | — | — |
+| `789c7d3` | 2026-10-29 | feat(dom): expose semantic HTML reflection contracts | — | — | — |
+| `0071ca7` | 2026-10-29 | feat(dom): expose shared SVG and MathML element contracts | — | — | — |
+| `be08904` | 2026-10-29 | feat(dom): expose shared stylesheet and area contracts | — | — | — |
+| `edabc3b` | 2026-10-29 | feat(dom): add shared stylesheet services (#256) | — | — | — |
+| `08617ae` | 2026-10-29 | feat(dom): add shared CSS identifier escaping (#257) | — | — | — |
+| `04fc417` | 2026-10-29 | feat(dom): add shared CSS support-query providers | — | — | — |
+| `939df32` | 2026-10-29 | feat(dom): share live computed-style queries | — | — | — |
+| `b248f0d` | 2026-10-29 | feat(dom): share fragment rectangle lists | — | — | — |
+| `e4293e0` | 2026-10-29 | chore: release shared DOM 0.1.0-alpha.13 | — | — | — |
+| `955b141` | 2026-10-30 | feat(dom): add custom-property registration and typed CSS values | — | — | — |
+| `a412e67` | 2026-10-30 | feat(dom): expose typed style map services and entry snapshots (#264) | — | — | — |
+| `34261eb` | 2026-10-30 | ci(docs): retain live compiler failure diagnostics (#266) | — | — | — |
+| `9f57c32` | 2026-10-30 | feat(dom): expose geometry value and matrix services (#265) | — | — | — |
+| `4a398d0` | 2026-10-31 | test(docs): separate cold compiler startup from warm interactions (#271) | — | — | — |
+| `d2f24d8` | 2026-10-31 | feat(dom): expose shared typed transform construction (#267) | — | — | — |
+| `b6cdd12` | 2026-10-31 | feat(dom): add shared monotonic user timing (#268) | — | — | — |
+| `7beab57` | 2026-10-31 | feat(dom): add SVG geometry and live value contracts (#269) | — | — | — |
+| `b203b5f` | 2026-11-01 | feat(dom): batch 1 shared DOM contracts (alpha.49) (#278) | — | — | — |
+| `a677659` | 2026-11-01 | ci: triage new issues with the shared ranvier-org workflow (#286) | — | — | — |
+| `6c5e447` | 2026-11-01 | feat(dom): batch 6 DOM services (A02-A10 Web Animations) (#283) | — | — | — |
+| `54f004b` | 2026-11-02 | feat(dom): integrate native contracts and AOT diagnostics | — | — | — |
+| `9ca55b3` | 2026-11-02 | fix(dom): support retained diagnostics under native AOT | — | — | — |
+| `fc7a751` | 2026-11-02 | chore(release): allocate DOM alpha.56 | — | — | — |
+| `f4f2e1c` | 2026-11-03 | fix(dom): keep mutation diagnostics compatible with NativeAOT (#294) | — | — | — |
+| `c9fbaf8` | 2026-11-03 | chore(release): allocate DOM alpha.57 (#295) | — | — | — |
+| `3debb5e` | 2026-11-03 | fix(dom): support intersection diagnostics in native AOT (#296) | — | — | — |
+| `59c6821` | 2026-11-03 | chore(release): allocate DOM alpha.58 (#298) | — | — | — |
+| `aca4d73` | 2026-11-04 | chore(release): resync DOM to WebCore 0.1.1-rc.1 as 0.1.0-rc.1 (#299) | — | — | — |
+| `2e8f969` | 2026-11-07 | fix(core): wake a reader that links a node dirtied during its own run (#290) | — | — | — |
+| `ce3a8b6` | 2026-11-07 | feat(core): add tryGetOwner, an owner query that leaves a pure run intact (#300) | — | — | — |
+| `d701e6c` | 2026-11-08 | fix(core): a node marked during its own run wakes its readers on its next mark (#303) | — | — | — |
+| `4eff68d` | 2026-11-09 | test(docs): give the cold live compiler a budget it can meet on hosted runners (#304) | — | — | — |
+| `3df77eb` | 2026-11-09 | fix(deps): repair the two failing Dependabot jobs (#305) | — | — | — |
+| `c4a2394` | 2026-11-10 | fix(docs): take the anime.js bindings from ranvier-org/Ranvier.Anime (#308) | — | — | — |
+| `9df2227` | 2026-11-10 | feat(proofs): Rocq/Iris proofs of the reactive core (#307) | — | — | — |
+| `7d59ec0` | 2026-11-10 | ci(proofs): reuse a site already built from the same inputs (#324) | — | — | — |
+| `4f03ee9` | 2026-11-10 | build(proofs): take Nacara.Plugin.Rocq 0.1.0-preview.3 (#325) | — | — | — |
+| `52e55d6` | 2026-11-11 | docs(proofs): record rulings on #309-#314 and #319-#322 (#326) | — | — | — |
+| `558d40c` | 2026-11-11 | fix(core): guard AddSource on disposed computations and clear unannounced on clean window disposal (#327) | — | — | — |
+| `d18d610` | 2026-11-11 | fix: capture read outcome before ExitPull and owe flush on discharge/memo moves (#316) (#330) | — | — | — |
+| `2302e6e` | 2026-11-11 | fix: re-check stale sources in check walks and mark prefix-read current computations (#331) | — | — | — |
+| `d765d2d` | 2026-11-11 | fix(core): guard nested self-runs and cyclic check walks (#332) | — | — | — |
+| `07ae397` | 2026-11-12 | feat(proofs): complete Iris/HeapLang refinement and closed-program adequacy tier (#334) | — | — | — |
+| `6eaca25` | 2026-11-12 | feat(proofs,docs): verify collection-boundary primitives and link proofs in docs (#335) | — | — | — |
+| `6621745` | 2026-11-12 | feat(proofs): verify graph concurrency, Serialised holder, and inbox contracts (#336) | — | — | — |
+| `a603cf8` | 2026-11-12 | feat(proofs): verify Query and Elmish boundary contracts and link in docs (#337) | — | — | — |
+| `36335a6` | 2026-11-12 | feat(proofs): verify collection delta coalescing and fix proof doc markdown (#338) | — | — | — |
+| `5f51e9f` | 2026-11-12 | fix(collections): recompute Projection.fold on pure reorders and under Fable (#342) | — | — | — |
+| `3423422` | 2026-11-12 | perf(collections): use key-direct view rows, delta perKey, and zero-removal diff skip (#339) | — | — | — |
+| `7b2d241` | 2026-11-12 | perf(collections): drive ProjectionFold membership sync from key deltas (#340) | — | — | — |
+| `e763add` | 2026-11-12 | perf(collections): O(1) KeyedCollection removal, cancelled-batch skip, and delta ProjectionValues (#341) | — | — | — |
+| `8d9c364` | 2026-11-12 | perf(collections): fuse Projection.choose into a single-projection ChooseView (#343) | — | — | — |
+| `9258ad3` | 2026-11-12 | perf(collections): lazily allocate HeldOut signal cell and staging buffer (#347) | — | — | — |
+| `bd385fa` | 2026-11-12 | perf(collections): pool Lookup.Invalidate union and revisit buffers (#345) | — | — | — |
+| `b16a7dc` | 2026-11-12 | perf(collections): reinsert single-key SortView rank edits in O(log N) comparisons (#346) | — | — | — |
+| `977f6d6` | 2026-11-12 | fix(core): isolate supplied exception captures, release stream token registrations, and guard runWithOwner (#348) | — | — | — |
+| `3a355da` | 2026-11-12 | perf: fast-path AsyncSource, Timed, and TimedClock.system (#349) | — | — | — |
+| `1a81419` | 2026-11-12 | perf: fast-path signal writes, editable stamps, and selector lookup (#350) | — | — | — |
+| `ce79d97` | 2026-11-12 | perf: eliminate AsyncMemo Queue task chains, Boundary closures, and Stream awaiter tasks (#351) | — | — | — |
+| `4f4bec0` | 2026-11-13 | perf(core): inline ObserverSet slot 0 and replace Status.HasFlag with StatusBits (#353) | — | — | — |
+| `dd848c3` | 2026-11-13 | perf(query): cut Ranvier.Query staging, entry, lease, and sync-task allocations (#354) | — | — | — |
+| `c1d03dd` | 2026-11-14 | chore(release): bump Dom packages to 0.1.0 (#356) | — | — | — |
+| `111ad37` | 2026-11-14 | docs(maps): migrate signal maps to Ranvier.View.Dsl (#357) | — | — | — |
+| `25a4452` | 2026-11-14 | chore(deps): roll fickl to 0.10.1 and auto-roll it (#358) | — | — | — |
+| `b7b828e` | 2026-11-14 | perf(collections): incremental filter and choose views with Fenwick proofs (#360) | — | — | — |
+| `50fdfc0` | 2026-11-15 | perf(collections): incremental SortView with Rocq proofs (#361) | — | — | — |
+| `f5551ec` | 2026-11-15 | perf(collections): incremental distinctBy and groupBy with Rocq proofs (#362) | — | — | — |
+| `4a2bfeb` | 2026-11-15 | perf(collections): trim shared prefix/suffix in Positional.diff with Rocq proofs (#363) | — | — | — |
+| `8892f29` | 2026-11-15 | perf(collections): O(log N) tournament tree for tryMinBy and tryMaxBy with Rocq proofs (#365) | — | — | — |
+| `808aebf` | 2026-11-16 | perf(core): inline signal cutoff and cached memo hot paths with Rocq proofs (#369) | — | — | — |
+| `f46a8b1` | 2026-11-17 | perf(core): inline SourceList, fuse hosted frames, and tag signal edges (#372) | — | — | — |
+| `59e1ba2` | 2026-11-17 | perf(collections): devirtualize KeyMap/KeySet and specialize projection trim, lookup, and positional paths (#373) | — | — | — |
+| `4026f9c` | 2026-11-17 | perf(collections): optimize SortView SliceView ReadEntry and ProjectionFold (#374) | — | — | — |
+| `ba043aa` | 2026-11-17 | perf(core): optimise streams, timed values, bindings, and editables (#375) | — | — | — |
+| `3f68562` | 2026-11-17 | perf(extensions): optimise Elmish MVU dispatch and Query staging and leases (#376) | — | — | — |
+| `404f358` | 2026-11-17 | perf(extensions): optimise CSharp bindings Wire codecs Mcp and Dom (#377) | — | — | — |
+| `05781b2` | 2026-11-19 | docs(guide): document buffers updated in place, with a hand-off benchmark (#378) | — | — | — |
+| `c613318` | 2026-11-20 | fix(docs): compile the live editor with fickl (#380) | — | — | — |
+| `91f1975` | 2026-11-20 | fix(docs): read the fickl version without its colour codes (#382) | — | — | — |
+| `6019647` | 2026-11-23 | chore(deps): update test, benchmark, and tool dependencies (#383) | — | — | — |
+| `ca61af4` | 2026-11-25 | perf: optimize reactive core, collections, and extensions for 0.2.2 (#386) | — | — | — |
+| `b8ee210` | 2026-11-26 | feat(core): add closed-window On primitives, reactive combinators, and map-chain fusion (#389) | — | — | — |
+| `26e2077` | 2026-11-26 | feat(ce): add Ranvier.CE computation expressions, collection descriptors, and 0.2.3 release (#391) | — | — | — |
+| `20b781f` | 2026-11-27 | ci(perf): cancel superseded PR runs and reuse the base and worker builds (#393) | — | — | — |
+| `b51d19c` | 2026-11-27 | ci: split the .NET tests by trace flavour and pack once for package consumers (#394) | — | — | — |
+| `c820697` | 2026-11-27 | ci(proofs): compile Audit.v once and key the site on the proofs alone (#392) | — | — | — |
+| `5e359d4` | 2026-11-27 | perf(core): reuse drained scheduler queue storage (#395) | — | — | — |
+| `7041abe` | 2026-11-27 | ci: drop the NuGet cache from the .NET test jobs (#396) | — | — | — |
+| `30c1805` | 2026-11-27 | ci(perf): measure each runtime in its own job (#397) | — | — | — |
+| `382cf7b` | 2026-11-27 | feat(ce): add scope, dispatch, and timing CEs, drop Fable.Core dependency, and bump to 0.2.4 (#398) | — | — | — |
+| `74a3479` | 2026-11-27 | ci: run the docs map tests in a job of their own (#399) | — | — | — |
+| `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | — | — |
+| `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | — | — | — |
+| `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | — | — | — |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | — | — | — |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 2,470 | 6,417 | 82,675 |
+
+## memotable-evict-cutoff
+
+| Commit | Date | Subject | dotnet Ranvier (StampMemoTable) | dotnet Ranvier (ValueMemoTable) | node Ranvier (StampMemoTable) | node Ranvier (ValueMemoTable) | node-jitless Ranvier (StampMemoTable) | node-jitless Ranvier (ValueMemoTable) |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| `878e5bd` | 2026-10-16 | feat(ci): CI performance/benchmark automation (#64) | — | — | — | — | — | — |
+| `67d3919` | 2026-10-16 | docs(perf): added foundation for automatic benchmark visualisations (#74) | — | — | — | — | — | — |
+| `3c1c144` | 2026-10-16 | docs: make benchmark charts interactive and publish after perf history (#75) | — | — | — | — | — | — |
+| `1faeb63` | 2026-10-17 | perf(core): skip the row observer scan for memo-free projections (#78) | — | — | — | — | — | — |
+| `66007fe` | 2026-10-17 | bench(counters): add memo-free row variant of the keyed scenarios (#77) | — | — | — | — | — | — |
+| `28141fa` | 2026-10-17 | chore!: drop the net8.0 target; .NET 8 and 9 apps use netstandard2.1 (#80) | — | — | — | — | — | — |
+| `2cb2977` | 2026-10-17 | perf(counters): mode-aware verdict with a Ranvier-free control (#81) | — | — | — | — | — | — |
+| `e9107dd` | 2026-10-18 | fix(counters): read history records that predate the compiled flag (#86) | — | — | — | — | — | — |
+| `1cc8633` | 2026-10-18 | ci: add contribution checks, docs-only runs, aggregate required checks and tree-based perf reuse (#87) | — | — | — | — | — | — |
+| `a17bd85` | 2026-10-18 | feat(core): add the Drop and DropWhilePending flight policies (#88) | — | — | — | — | — | — |
+| `1517a08` | 2026-10-18 | feat(core): add Projection.KeysVersion and ChangedSince, the window of keys a pass changed (#89) | — | — | — | — | — | — |
+| `ab8fd7a` | 2026-10-18 | fix(trace): record a pending node's dropped failure through a one-statement hook (#90) | — | — | — | — | — | — |
+| `2650152` | 2026-10-18 | docs(api): add the projection options, Owner error and ensureUniqueKeys members to the public API baseline (#91) | — | — | — | — | — | — |
+| `f60ca58` | 2026-10-18 | fix(tracing): support NativeAOT in traced builds (#92) | — | — | — | — | — | — |
+| `32c3a60` | 2026-10-18 | perf(core): store an owner's first cleanup in fields instead of two arrays (#93) | — | — | — | — | — | — |
+| `1cd30d7` | 2026-10-18 | bench(counters): fix V8's semi-space at 32 MB in every Node run (#95) | — | — | — | — | — | — |
+| `7853137` | 2026-10-18 | perf(core): share one empty array across observer sets and source lists, and give a first observer one slot (#94) | — | — | — | — | — | — |
+| `305d009` | 2026-10-18 | docs(benchmarks): list the Node flags the CI counter runs use (#97) | — | — | — | — | — | — |
+| `168f44e` | 2026-10-19 | perf(core): remove reactive edges by handle (#98) | — | — | — | — | — | — |
+| `2191dd4` | 2026-10-19 | docs(benchmarks): add per-scenario instruction trends to the primitive pages (#99) | — | — | — | — | — | — |
+| `d3c60be` | 2026-10-19 | ci(perf): skip measuring docs-only master pushes and still deploy their docs (#102) | — | — | — | — | — | — |
+| `9f2398d` | 2026-10-19 | feat(core): add stream memos (#100) | — | — | — | — | — | — |
+| `059dd7a` | 2026-10-19 | docs(benchmarks): chart the stream scenarios on their own page (#107) | — | — | — | — | — | — |
+| `d35ba5a` | 2026-10-19 | test(streams): keep the stream trace test on the graph's thread (#108) | — | — | — | — | — | — |
+| `31e061c` | 2026-10-19 | fix(core): skip empty stream wakes and gate Fable promise-only failures (#110) | — | — | — | — | — | — |
+| `72df34d` | 2026-10-19 | feat(core): per-node flight policy for async memos (#112) | — | — | — | — | — | — |
+| `8eb33e0` | 2026-10-19 | feat(wire): one wire text on .NET and Fable through a vendored, patched Thoth.Json (#109) (#117) | — | — | — | — | — | — |
+| `365736e` | 2026-10-19 | ci: build the core before the packages so parallel builds stop racing on its outputs (#118) | — | — | — | — | — | — |
+| `00560e1` | 2026-10-20 | feat(projection): add the next batch of incremental Projection functions (#119) | — | — | — | — | — | — |
+| `e34da8c` | 2026-10-20 | fix(elmish): drop messages dispatched to an Mvu after its scope is disposed (#121) (#122) | — | — | — | — | — | — |
+| `1de2432` | 2026-10-20 | build: exclude Ranvier.Tests.Fable from the root dotnet build (#125) | — | — | — | — | — | — |
+| `61674f4` | 2026-10-20 | feat(fable): Fable.Ranvier PoC DOM (#42) | — | — | — | — | — | — |
+| `b8cd416` | 2026-10-20 | fix(core): run queued projection passes before their readers so a flush reads no stale keys (#123) (#127) | — | — | — | — | — | — |
+| `56ecfb1` | 2026-10-20 | ci: run the Fable playground's DOM, sugar and Chromium suites (#128) | — | — | — | — | — | — |
+| `65844e1` | 2026-10-20 | feat(view): builder sugar for the template path (#120) | — | — | — | — | — | — |
+| `4021de0` | 2026-10-20 | perf(core): compare sort keys with a cached unboxed comparer (#130) | — | — | — | — | — | — |
+| `20f3323` | 2026-10-20 | bench: gate Node on --jitless instruction counts and report tiered Node without a gate (#131) | — | — | — | — | — | — |
+| `18f9446` | 2026-10-20 | fix: release disposed mounts and spent scheduler-queue slots under Fable (#129) | — | — | — | — | — | — |
+| `642d889` | 2026-10-20 | feat(view): view sugar v2 — free tags, inferred instances and declaration helpers (#133) | — | — | — | — | — | — |
+| `9e57438` | 2026-10-20 | docs: view layer and server documentation (#132) | — | — | — | — | — | — |
+| `2833eca` | 2026-10-20 | ci: run the DOM generator type, generator and docs-sample checks (#134) | — | — | — | — | — | — |
+| `970998f` | 2026-10-20 | feat(anime): typed anime.js 4.5.0 bindings (#135) | — | — | — | — | — | — |
+| `b3f398e` | 2026-10-20 | feat(view): motion, exit and reflow hooks with held departures (#136) | — | — | — | — | — | — |
+| `0a7fe32` | 2026-10-21 | fix(view): arm and list sources reading a pending value wait with their boundary (#137) | — | — | — | — | — | — |
+| `2cf84be` | 2026-10-21 | fix(core): match on flight policy cases so Fable precompile emits the assembly (#138) | — | — | — | — | — | — |
+| `bcdb561` | 2026-10-21 | feat(server): render a whole document around a component (#139) | — | — | — | — | — | — |
+| `5afc604` | 2026-10-21 | feat(view): Motion parts over Anime.js, and client element refusals (#140) | — | — | — | — | — | — |
+| `0ba119a` | 2026-10-21 | feat(examples): Ranvier.Motion example pages over Motion parts (#141) | — | — | — | — | — | — |
+| `d99fc64` | 2026-10-21 | docs(view): motion parts, motion testing and anime migration (#142) | — | — | — | — | — | — |
+| `cbfc45f` | 2026-10-21 | build: bump the core packages to the next preview (#143) | — | — | — | — | — | — |
+| `9476dac` | 2026-10-21 | feat(view): motion slots, flip start hints and follow's shared unit (#144) | — | — | — | — | — | — |
+| `141ac28` | 2026-10-21 | docs: publish the Motion example pages on the docs site under examples/motion/ (#146) | — | — | — | — | — | — |
+| `a0aa9c4` | 2026-10-21 | build(deps): bump the npm\_and\_yarn group across 3 directories with 3 updates (#145) | — | — | — | — | — | — |
+| `40ea738` | 2026-10-21 | build: ship embedded PDBs instead of empty symbol packages (#148) | — | — | — | — | — | — |
+| `14baa51` | 2026-10-21 | ci: group Dependabot updates and auto-merge them on green (#149) | — | — | — | — | — | — |
+| `9a8946d` | 2026-10-21 | build(view): drop Foundation's Portable internals and the FSharp.Core pin (#147) | — | — | — | — | — | — |
+| `1062c1f` | 2026-10-21 | build: compile with Fickl instead of Fable (#152) | — | — | — | — | — | — |
+| `fb1a85b` | 2026-10-21 | feat(view): Native.fs, the .NET DOM twin and shared conformance (#153) | — | — | — | — | — | — |
+| `b4eebc5` | 2026-10-21 | feat(analyzers): Ranvier.Analyzers, build-time diagnostics for Ranvier traps (#154) | — | — | — | — | — | — |
+| `433da79` | 2026-10-21 | refactor(view)!: graduate the view to src as Ranvier.View, Ranvier.View.Dom and Ranvier.View.Anime (#155) | — | — | — | — | — | — |
+| `183cd59` | 2026-10-21 | build(publish): accept dependencies served by sources nuget.config maps (#156) | — | — | — | — | — | — |
+| `b2a5781` | 2026-10-22 | build(deps): bump the npm-version-updates group across 5 directories with 11 updates (#151) | — | — | — | — | — | — |
+| `9651ffa` | 2026-10-22 | feat(view): add opt-in Arms.Match lowering (#158) | — | — | — | — | — | — |
+| `386dc43` | 2026-10-23 | feat(view): add DOM twin and inspection testing (#159) | — | — | — | — | — | — |
+| `a72c14e` | 2026-10-23 | feat(view): generate Motion pages from shared F# declarations (#160) | — | — | — | — | — | — |
+| `d9e9ccb` | 2026-10-23 | feat(playground): generate shared F# pages and modernize examples (#161) | — | — | — | — | — | — |
+| `d230fe0` | 2026-10-23 | feat(examples): add F# server hydration and hosted demos (#162) | — | — | — | — | — | — |
+| `26a1c71` | 2026-10-23 | chore: pin Fickl 0.5.3 and organize docs navigation (#163) | — | — | — | — | — | — |
+| `f13bdbb` | 2026-10-24 | feat(docs): render signal maps with Ranvier.View (#169) | — | — | — | — | — | — |
+| `01c8295` | 2026-10-24 | Merge pull request #170 from shayanhabibi/integration/issues | — | — | — | — | — | — |
+| `b148911` | 2026-10-24 | Merge pull request #186 from shayanhabibi/integration/issues | — | — | — | — | — | — |
+| `8403149` | 2026-10-24 | Merge pull request #191 from shayanhabibi/integration/issues | — | — | — | — | — | — |
+| `0fa891c` | 2026-10-25 | Merge pull request #204 from shayanhabibi/integration/issues | — | — | — | — | — | — |
+| `801f919` | 2026-10-25 | Merge pull request #217 from shayanhabibi/integration/issues | — | — | — | — | — | — |
+| `980ebcc` | 2026-10-25 | perf(core): size a keyed projection's tables before an untrimmed pass (#212) | — | — | — | — | — | — |
+| `9e5e9b0` | 2026-10-25 | perf(view): keep expandos on a host's own objects on .NET (#213) | — | — | — | — | — | — |
+| `4a95a10` | 2026-10-25 | perf(core): create a memo-free projection row without a closure (#215) | — | — | — | — | — | — |
+| `1504b3b` | 2026-10-25 | perf(core): allocate a signal's observer set on its first observer (#216) | — | — | — | — | — | — |
+| `6784ff0` | 2026-10-25 | Merge pull request #219 from shayanhabibi/integration/issues | — | — | — | — | — | — |
+| `d769b24` | 2026-10-26 | Merge pull request #221 from shayanhabibi/feat/220-mcp-detection-loop | — | — | — | — | — | — |
+| `cc30cd7` | 2026-10-26 | docs: refresh guides and move Nacara examples to Ranvier.View (#222) | — | — | — | — | — | — |
+| `55ac77b` | 2026-10-26 | fix(docs): restore the state dial and speed up live compilation (#223) | — | — | — | — | — | — |
+| `4154db8` | 2026-10-26 | docs: showcase sugar in the live coffee cart example (#224) | — | — | — | — | — | — |
+| `367df5f` | 2026-10-26 | feat(persistence): add scoped Marten state adapter (#225) | — | — | — | — | — | — |
+| `f9c9245` | 2026-10-26 | feat(persistence): add scoped KurrentDB snapshot adapter (#226) | — | — | — | — | — | — |
+| `6066b93` | 2026-10-26 | feat(persistence): add Equinox and FsCodec state sample (#227) | — | — | — | — | — | — |
+| `5ef8f40` | 2026-10-26 | ci: publish all Ranvier packages from verified builds (#229) | — | — | — | — | — | — |
+| `19a8845` | 2026-10-26 | ci: finish NuGet publishing when uploads succeed (#230) | — | — | — | — | — | — |
+| `f56950c` | 2026-10-26 | feat(motion): add interactive graphs and fix dashboard streaming (#231) | — | — | — | — | — | — |
+| `9598e16` | 2026-10-27 | feat(css): add typed styling, composite utilities and static extraction (#232) | — | — | — | — | — | — |
+| `aaf508c` | 2026-10-27 | feat(css): derive numeric expression semantics for generation | — | — | — | — | — | — |
+| `869d472` | 2026-10-27 | feat(css): generate unified typed numeric expressions | — | — | — | — | — | — |
+| `1099e6a` | 2026-10-27 | feat(anime): animate typed CSS custom properties (#236) | — | — | — | — | — | — |
+| `827c2c1` | 2026-10-27 | ci: speed up CSS checks and stabilize KurrentDB retries (#237) | — | — | — | — | — | — |
+| `acb0165` | 2026-10-28 | feat(css): generate compact discoverable grammar bindings (#238) | — | — | — | — | — | — |
+| `1f10137` | 2026-10-28 | refactor!: move to ranvier-org and remove the extracted CSS libraries (#242) | — | — | — | — | — | — |
+| `de8da60` | 2026-10-28 | feat(webcore): Ranvier's DOM and view on Ranvier.WebCore (preview) (#239) | — | — | — | — | — | — |
+| `61715ab` | 2026-10-28 | refactor!: move the view, analyzer and persistence projects out of core (#244) | — | — | — | — | — | — |
+| `cb27f92` | 2026-10-28 | fix(docs): exercise the retained signal-map live editor | — | — | — | — | — | — |
+| `01a5d4d` | 2026-10-28 | fix(ci): prepare view checkout before dependency submission | — | — | — | — | — | — |
+| `68041c0` | 2026-10-28 | fix(ci): include view dependencies in Linux submission scans | — | — | — | — | — | — |
+| `f371df7` | 2026-10-28 | feat(dom): publish shared native and Fable contracts | — | — | — | — | — | — |
+| `ef19d86` | 2026-10-28 | fix(dom): preserve inline style getters in shared contracts (#250) | — | — | — | — | — | — |
+| `3d4fa2d` | 2026-10-28 | fix(docs): wait for replay recording before enabling playback (#251) | — | — | — | — | — | — |
+| `efaa13c` | 2026-10-29 | feat(dom): expose typed table editing contracts | — | — | — | — | — | — |
+| `789c7d3` | 2026-10-29 | feat(dom): expose semantic HTML reflection contracts | — | — | — | — | — | — |
+| `0071ca7` | 2026-10-29 | feat(dom): expose shared SVG and MathML element contracts | — | — | — | — | — | — |
+| `be08904` | 2026-10-29 | feat(dom): expose shared stylesheet and area contracts | — | — | — | — | — | — |
+| `edabc3b` | 2026-10-29 | feat(dom): add shared stylesheet services (#256) | — | — | — | — | — | — |
+| `08617ae` | 2026-10-29 | feat(dom): add shared CSS identifier escaping (#257) | — | — | — | — | — | — |
+| `04fc417` | 2026-10-29 | feat(dom): add shared CSS support-query providers | — | — | — | — | — | — |
+| `939df32` | 2026-10-29 | feat(dom): share live computed-style queries | — | — | — | — | — | — |
+| `b248f0d` | 2026-10-29 | feat(dom): share fragment rectangle lists | — | — | — | — | — | — |
+| `e4293e0` | 2026-10-29 | chore: release shared DOM 0.1.0-alpha.13 | — | — | — | — | — | — |
+| `955b141` | 2026-10-30 | feat(dom): add custom-property registration and typed CSS values | — | — | — | — | — | — |
+| `a412e67` | 2026-10-30 | feat(dom): expose typed style map services and entry snapshots (#264) | — | — | — | — | — | — |
+| `34261eb` | 2026-10-30 | ci(docs): retain live compiler failure diagnostics (#266) | — | — | — | — | — | — |
+| `9f57c32` | 2026-10-30 | feat(dom): expose geometry value and matrix services (#265) | — | — | — | — | — | — |
+| `4a398d0` | 2026-10-31 | test(docs): separate cold compiler startup from warm interactions (#271) | — | — | — | — | — | — |
+| `d2f24d8` | 2026-10-31 | feat(dom): expose shared typed transform construction (#267) | — | — | — | — | — | — |
+| `b6cdd12` | 2026-10-31 | feat(dom): add shared monotonic user timing (#268) | — | — | — | — | — | — |
+| `7beab57` | 2026-10-31 | feat(dom): add SVG geometry and live value contracts (#269) | — | — | — | — | — | — |
+| `b203b5f` | 2026-11-01 | feat(dom): batch 1 shared DOM contracts (alpha.49) (#278) | — | — | — | — | — | — |
+| `a677659` | 2026-11-01 | ci: triage new issues with the shared ranvier-org workflow (#286) | — | — | — | — | — | — |
+| `6c5e447` | 2026-11-01 | feat(dom): batch 6 DOM services (A02-A10 Web Animations) (#283) | — | — | — | — | — | — |
+| `54f004b` | 2026-11-02 | feat(dom): integrate native contracts and AOT diagnostics | — | — | — | — | — | — |
+| `9ca55b3` | 2026-11-02 | fix(dom): support retained diagnostics under native AOT | — | — | — | — | — | — |
+| `fc7a751` | 2026-11-02 | chore(release): allocate DOM alpha.56 | — | — | — | — | — | — |
+| `f4f2e1c` | 2026-11-03 | fix(dom): keep mutation diagnostics compatible with NativeAOT (#294) | — | — | — | — | — | — |
+| `c9fbaf8` | 2026-11-03 | chore(release): allocate DOM alpha.57 (#295) | — | — | — | — | — | — |
+| `3debb5e` | 2026-11-03 | fix(dom): support intersection diagnostics in native AOT (#296) | — | — | — | — | — | — |
+| `59c6821` | 2026-11-03 | chore(release): allocate DOM alpha.58 (#298) | — | — | — | — | — | — |
+| `aca4d73` | 2026-11-04 | chore(release): resync DOM to WebCore 0.1.1-rc.1 as 0.1.0-rc.1 (#299) | — | — | — | — | — | — |
+| `2e8f969` | 2026-11-07 | fix(core): wake a reader that links a node dirtied during its own run (#290) | — | — | — | — | — | — |
+| `ce3a8b6` | 2026-11-07 | feat(core): add tryGetOwner, an owner query that leaves a pure run intact (#300) | — | — | — | — | — | — |
+| `d701e6c` | 2026-11-08 | fix(core): a node marked during its own run wakes its readers on its next mark (#303) | — | — | — | — | — | — |
+| `4eff68d` | 2026-11-09 | test(docs): give the cold live compiler a budget it can meet on hosted runners (#304) | — | — | — | — | — | — |
+| `3df77eb` | 2026-11-09 | fix(deps): repair the two failing Dependabot jobs (#305) | — | — | — | — | — | — |
+| `c4a2394` | 2026-11-10 | fix(docs): take the anime.js bindings from ranvier-org/Ranvier.Anime (#308) | — | — | — | — | — | — |
+| `9df2227` | 2026-11-10 | feat(proofs): Rocq/Iris proofs of the reactive core (#307) | — | — | — | — | — | — |
+| `7d59ec0` | 2026-11-10 | ci(proofs): reuse a site already built from the same inputs (#324) | — | — | — | — | — | — |
+| `4f03ee9` | 2026-11-10 | build(proofs): take Nacara.Plugin.Rocq 0.1.0-preview.3 (#325) | — | — | — | — | — | — |
+| `52e55d6` | 2026-11-11 | docs(proofs): record rulings on #309-#314 and #319-#322 (#326) | — | — | — | — | — | — |
+| `558d40c` | 2026-11-11 | fix(core): guard AddSource on disposed computations and clear unannounced on clean window disposal (#327) | — | — | — | — | — | — |
+| `d18d610` | 2026-11-11 | fix: capture read outcome before ExitPull and owe flush on discharge/memo moves (#316) (#330) | — | — | — | — | — | — |
+| `2302e6e` | 2026-11-11 | fix: re-check stale sources in check walks and mark prefix-read current computations (#331) | — | — | — | — | — | — |
+| `d765d2d` | 2026-11-11 | fix(core): guard nested self-runs and cyclic check walks (#332) | — | — | — | — | — | — |
+| `07ae397` | 2026-11-12 | feat(proofs): complete Iris/HeapLang refinement and closed-program adequacy tier (#334) | — | — | — | — | — | — |
+| `6eaca25` | 2026-11-12 | feat(proofs,docs): verify collection-boundary primitives and link proofs in docs (#335) | — | — | — | — | — | — |
+| `6621745` | 2026-11-12 | feat(proofs): verify graph concurrency, Serialised holder, and inbox contracts (#336) | — | — | — | — | — | — |
+| `a603cf8` | 2026-11-12 | feat(proofs): verify Query and Elmish boundary contracts and link in docs (#337) | — | — | — | — | — | — |
+| `36335a6` | 2026-11-12 | feat(proofs): verify collection delta coalescing and fix proof doc markdown (#338) | — | — | — | — | — | — |
+| `5f51e9f` | 2026-11-12 | fix(collections): recompute Projection.fold on pure reorders and under Fable (#342) | — | — | — | — | — | — |
+| `3423422` | 2026-11-12 | perf(collections): use key-direct view rows, delta perKey, and zero-removal diff skip (#339) | — | — | — | — | — | — |
+| `7b2d241` | 2026-11-12 | perf(collections): drive ProjectionFold membership sync from key deltas (#340) | — | — | — | — | — | — |
+| `e763add` | 2026-11-12 | perf(collections): O(1) KeyedCollection removal, cancelled-batch skip, and delta ProjectionValues (#341) | — | — | — | — | — | — |
+| `8d9c364` | 2026-11-12 | perf(collections): fuse Projection.choose into a single-projection ChooseView (#343) | — | — | — | — | — | — |
+| `9258ad3` | 2026-11-12 | perf(collections): lazily allocate HeldOut signal cell and staging buffer (#347) | — | — | — | — | — | — |
+| `bd385fa` | 2026-11-12 | perf(collections): pool Lookup.Invalidate union and revisit buffers (#345) | — | — | — | — | — | — |
+| `b16a7dc` | 2026-11-12 | perf(collections): reinsert single-key SortView rank edits in O(log N) comparisons (#346) | — | — | — | — | — | — |
+| `977f6d6` | 2026-11-12 | fix(core): isolate supplied exception captures, release stream token registrations, and guard runWithOwner (#348) | — | — | — | — | — | — |
+| `3a355da` | 2026-11-12 | perf: fast-path AsyncSource, Timed, and TimedClock.system (#349) | — | — | — | — | — | — |
+| `1a81419` | 2026-11-12 | perf: fast-path signal writes, editable stamps, and selector lookup (#350) | — | — | — | — | — | — |
+| `ce79d97` | 2026-11-12 | perf: eliminate AsyncMemo Queue task chains, Boundary closures, and Stream awaiter tasks (#351) | — | — | — | — | — | — |
+| `4f4bec0` | 2026-11-13 | perf(core): inline ObserverSet slot 0 and replace Status.HasFlag with StatusBits (#353) | — | — | — | — | — | — |
+| `dd848c3` | 2026-11-13 | perf(query): cut Ranvier.Query staging, entry, lease, and sync-task allocations (#354) | — | — | — | — | — | — |
+| `c1d03dd` | 2026-11-14 | chore(release): bump Dom packages to 0.1.0 (#356) | — | — | — | — | — | — |
+| `111ad37` | 2026-11-14 | docs(maps): migrate signal maps to Ranvier.View.Dsl (#357) | — | — | — | — | — | — |
+| `25a4452` | 2026-11-14 | chore(deps): roll fickl to 0.10.1 and auto-roll it (#358) | — | — | — | — | — | — |
+| `b7b828e` | 2026-11-14 | perf(collections): incremental filter and choose views with Fenwick proofs (#360) | — | — | — | — | — | — |
+| `50fdfc0` | 2026-11-15 | perf(collections): incremental SortView with Rocq proofs (#361) | — | — | — | — | — | — |
+| `f5551ec` | 2026-11-15 | perf(collections): incremental distinctBy and groupBy with Rocq proofs (#362) | — | — | — | — | — | — |
+| `4a2bfeb` | 2026-11-15 | perf(collections): trim shared prefix/suffix in Positional.diff with Rocq proofs (#363) | — | — | — | — | — | — |
+| `8892f29` | 2026-11-15 | perf(collections): O(log N) tournament tree for tryMinBy and tryMaxBy with Rocq proofs (#365) | — | — | — | — | — | — |
+| `808aebf` | 2026-11-16 | perf(core): inline signal cutoff and cached memo hot paths with Rocq proofs (#369) | — | — | — | — | — | — |
+| `f46a8b1` | 2026-11-17 | perf(core): inline SourceList, fuse hosted frames, and tag signal edges (#372) | — | — | — | — | — | — |
+| `59e1ba2` | 2026-11-17 | perf(collections): devirtualize KeyMap/KeySet and specialize projection trim, lookup, and positional paths (#373) | — | — | — | — | — | — |
+| `4026f9c` | 2026-11-17 | perf(collections): optimize SortView SliceView ReadEntry and ProjectionFold (#374) | — | — | — | — | — | — |
+| `ba043aa` | 2026-11-17 | perf(core): optimise streams, timed values, bindings, and editables (#375) | — | — | — | — | — | — |
+| `3f68562` | 2026-11-17 | perf(extensions): optimise Elmish MVU dispatch and Query staging and leases (#376) | — | — | — | — | — | — |
+| `404f358` | 2026-11-17 | perf(extensions): optimise CSharp bindings Wire codecs Mcp and Dom (#377) | — | — | — | — | — | — |
+| `05781b2` | 2026-11-19 | docs(guide): document buffers updated in place, with a hand-off benchmark (#378) | — | — | — | — | — | — |
+| `c613318` | 2026-11-20 | fix(docs): compile the live editor with fickl (#380) | — | — | — | — | — | — |
+| `91f1975` | 2026-11-20 | fix(docs): read the fickl version without its colour codes (#382) | — | — | — | — | — | — |
+| `6019647` | 2026-11-23 | chore(deps): update test, benchmark, and tool dependencies (#383) | — | — | — | — | — | — |
+| `ca61af4` | 2026-11-25 | perf: optimize reactive core, collections, and extensions for 0.2.2 (#386) | — | — | — | — | — | — |
+| `b8ee210` | 2026-11-26 | feat(core): add closed-window On primitives, reactive combinators, and map-chain fusion (#389) | — | — | — | — | — | — |
+| `26e2077` | 2026-11-26 | feat(ce): add Ranvier.CE computation expressions, collection descriptors, and 0.2.3 release (#391) | — | — | — | — | — | — |
+| `20b781f` | 2026-11-27 | ci(perf): cancel superseded PR runs and reuse the base and worker builds (#393) | — | — | — | — | — | — |
+| `b51d19c` | 2026-11-27 | ci: split the .NET tests by trace flavour and pack once for package consumers (#394) | — | — | — | — | — | — |
+| `c820697` | 2026-11-27 | ci(proofs): compile Audit.v once and key the site on the proofs alone (#392) | — | — | — | — | — | — |
+| `5e359d4` | 2026-11-27 | perf(core): reuse drained scheduler queue storage (#395) | — | — | — | — | — | — |
+| `7041abe` | 2026-11-27 | ci: drop the NuGet cache from the .NET test jobs (#396) | — | — | — | — | — | — |
+| `30c1805` | 2026-11-27 | ci(perf): measure each runtime in its own job (#397) | — | — | — | — | — | — |
+| `382cf7b` | 2026-11-27 | feat(ce): add scope, dispatch, and timing CEs, drop Fable.Core dependency, and bump to 0.2.4 (#398) | — | — | — | — | — | — |
+| `74a3479` | 2026-11-27 | ci: run the docs map tests in a job of their own (#399) | — | — | — | — | — | — |
+| `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | — | — | — | — | — |
+| `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | — | — | — | — | — | — |
+| `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | — | — | — | — | — | — |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | — | — | — | — | — | — |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 57,183 | 75,470 | 127,848 | 163,654 | 2,630,695 | 3,228,944 |
+
+## memotable-hit
+
+| Commit | Date | Subject | dotnet Ranvier | node Ranvier | node-jitless Ranvier |
+|---|---|---|---:|---:|---:|
+| `878e5bd` | 2026-10-16 | feat(ci): CI performance/benchmark automation (#64) | — | — | — |
+| `67d3919` | 2026-10-16 | docs(perf): added foundation for automatic benchmark visualisations (#74) | — | — | — |
+| `3c1c144` | 2026-10-16 | docs: make benchmark charts interactive and publish after perf history (#75) | — | — | — |
+| `1faeb63` | 2026-10-17 | perf(core): skip the row observer scan for memo-free projections (#78) | — | — | — |
+| `66007fe` | 2026-10-17 | bench(counters): add memo-free row variant of the keyed scenarios (#77) | — | — | — |
+| `28141fa` | 2026-10-17 | chore!: drop the net8.0 target; .NET 8 and 9 apps use netstandard2.1 (#80) | — | — | — |
+| `2cb2977` | 2026-10-17 | perf(counters): mode-aware verdict with a Ranvier-free control (#81) | — | — | — |
+| `e9107dd` | 2026-10-18 | fix(counters): read history records that predate the compiled flag (#86) | — | — | — |
+| `1cc8633` | 2026-10-18 | ci: add contribution checks, docs-only runs, aggregate required checks and tree-based perf reuse (#87) | — | — | — |
+| `a17bd85` | 2026-10-18 | feat(core): add the Drop and DropWhilePending flight policies (#88) | — | — | — |
+| `1517a08` | 2026-10-18 | feat(core): add Projection.KeysVersion and ChangedSince, the window of keys a pass changed (#89) | — | — | — |
+| `ab8fd7a` | 2026-10-18 | fix(trace): record a pending node's dropped failure through a one-statement hook (#90) | — | — | — |
+| `2650152` | 2026-10-18 | docs(api): add the projection options, Owner error and ensureUniqueKeys members to the public API baseline (#91) | — | — | — |
+| `f60ca58` | 2026-10-18 | fix(tracing): support NativeAOT in traced builds (#92) | — | — | — |
+| `32c3a60` | 2026-10-18 | perf(core): store an owner's first cleanup in fields instead of two arrays (#93) | — | — | — |
+| `1cd30d7` | 2026-10-18 | bench(counters): fix V8's semi-space at 32 MB in every Node run (#95) | — | — | — |
+| `7853137` | 2026-10-18 | perf(core): share one empty array across observer sets and source lists, and give a first observer one slot (#94) | — | — | — |
+| `305d009` | 2026-10-18 | docs(benchmarks): list the Node flags the CI counter runs use (#97) | — | — | — |
+| `168f44e` | 2026-10-19 | perf(core): remove reactive edges by handle (#98) | — | — | — |
+| `2191dd4` | 2026-10-19 | docs(benchmarks): add per-scenario instruction trends to the primitive pages (#99) | — | — | — |
+| `d3c60be` | 2026-10-19 | ci(perf): skip measuring docs-only master pushes and still deploy their docs (#102) | — | — | — |
+| `9f2398d` | 2026-10-19 | feat(core): add stream memos (#100) | — | — | — |
+| `059dd7a` | 2026-10-19 | docs(benchmarks): chart the stream scenarios on their own page (#107) | — | — | — |
+| `d35ba5a` | 2026-10-19 | test(streams): keep the stream trace test on the graph's thread (#108) | — | — | — |
+| `31e061c` | 2026-10-19 | fix(core): skip empty stream wakes and gate Fable promise-only failures (#110) | — | — | — |
+| `72df34d` | 2026-10-19 | feat(core): per-node flight policy for async memos (#112) | — | — | — |
+| `8eb33e0` | 2026-10-19 | feat(wire): one wire text on .NET and Fable through a vendored, patched Thoth.Json (#109) (#117) | — | — | — |
+| `365736e` | 2026-10-19 | ci: build the core before the packages so parallel builds stop racing on its outputs (#118) | — | — | — |
+| `00560e1` | 2026-10-20 | feat(projection): add the next batch of incremental Projection functions (#119) | — | — | — |
+| `e34da8c` | 2026-10-20 | fix(elmish): drop messages dispatched to an Mvu after its scope is disposed (#121) (#122) | — | — | — |
+| `1de2432` | 2026-10-20 | build: exclude Ranvier.Tests.Fable from the root dotnet build (#125) | — | — | — |
+| `61674f4` | 2026-10-20 | feat(fable): Fable.Ranvier PoC DOM (#42) | — | — | — |
+| `b8cd416` | 2026-10-20 | fix(core): run queued projection passes before their readers so a flush reads no stale keys (#123) (#127) | — | — | — |
+| `56ecfb1` | 2026-10-20 | ci: run the Fable playground's DOM, sugar and Chromium suites (#128) | — | — | — |
+| `65844e1` | 2026-10-20 | feat(view): builder sugar for the template path (#120) | — | — | — |
+| `4021de0` | 2026-10-20 | perf(core): compare sort keys with a cached unboxed comparer (#130) | — | — | — |
+| `20f3323` | 2026-10-20 | bench: gate Node on --jitless instruction counts and report tiered Node without a gate (#131) | — | — | — |
+| `18f9446` | 2026-10-20 | fix: release disposed mounts and spent scheduler-queue slots under Fable (#129) | — | — | — |
+| `642d889` | 2026-10-20 | feat(view): view sugar v2 — free tags, inferred instances and declaration helpers (#133) | — | — | — |
+| `9e57438` | 2026-10-20 | docs: view layer and server documentation (#132) | — | — | — |
+| `2833eca` | 2026-10-20 | ci: run the DOM generator type, generator and docs-sample checks (#134) | — | — | — |
+| `970998f` | 2026-10-20 | feat(anime): typed anime.js 4.5.0 bindings (#135) | — | — | — |
+| `b3f398e` | 2026-10-20 | feat(view): motion, exit and reflow hooks with held departures (#136) | — | — | — |
+| `0a7fe32` | 2026-10-21 | fix(view): arm and list sources reading a pending value wait with their boundary (#137) | — | — | — |
+| `2cf84be` | 2026-10-21 | fix(core): match on flight policy cases so Fable precompile emits the assembly (#138) | — | — | — |
+| `bcdb561` | 2026-10-21 | feat(server): render a whole document around a component (#139) | — | — | — |
+| `5afc604` | 2026-10-21 | feat(view): Motion parts over Anime.js, and client element refusals (#140) | — | — | — |
+| `0ba119a` | 2026-10-21 | feat(examples): Ranvier.Motion example pages over Motion parts (#141) | — | — | — |
+| `d99fc64` | 2026-10-21 | docs(view): motion parts, motion testing and anime migration (#142) | — | — | — |
+| `cbfc45f` | 2026-10-21 | build: bump the core packages to the next preview (#143) | — | — | — |
+| `9476dac` | 2026-10-21 | feat(view): motion slots, flip start hints and follow's shared unit (#144) | — | — | — |
+| `141ac28` | 2026-10-21 | docs: publish the Motion example pages on the docs site under examples/motion/ (#146) | — | — | — |
+| `a0aa9c4` | 2026-10-21 | build(deps): bump the npm\_and\_yarn group across 3 directories with 3 updates (#145) | — | — | — |
+| `40ea738` | 2026-10-21 | build: ship embedded PDBs instead of empty symbol packages (#148) | — | — | — |
+| `14baa51` | 2026-10-21 | ci: group Dependabot updates and auto-merge them on green (#149) | — | — | — |
+| `9a8946d` | 2026-10-21 | build(view): drop Foundation's Portable internals and the FSharp.Core pin (#147) | — | — | — |
+| `1062c1f` | 2026-10-21 | build: compile with Fickl instead of Fable (#152) | — | — | — |
+| `fb1a85b` | 2026-10-21 | feat(view): Native.fs, the .NET DOM twin and shared conformance (#153) | — | — | — |
+| `b4eebc5` | 2026-10-21 | feat(analyzers): Ranvier.Analyzers, build-time diagnostics for Ranvier traps (#154) | — | — | — |
+| `433da79` | 2026-10-21 | refactor(view)!: graduate the view to src as Ranvier.View, Ranvier.View.Dom and Ranvier.View.Anime (#155) | — | — | — |
+| `183cd59` | 2026-10-21 | build(publish): accept dependencies served by sources nuget.config maps (#156) | — | — | — |
+| `b2a5781` | 2026-10-22 | build(deps): bump the npm-version-updates group across 5 directories with 11 updates (#151) | — | — | — |
+| `9651ffa` | 2026-10-22 | feat(view): add opt-in Arms.Match lowering (#158) | — | — | — |
+| `386dc43` | 2026-10-23 | feat(view): add DOM twin and inspection testing (#159) | — | — | — |
+| `a72c14e` | 2026-10-23 | feat(view): generate Motion pages from shared F# declarations (#160) | — | — | — |
+| `d9e9ccb` | 2026-10-23 | feat(playground): generate shared F# pages and modernize examples (#161) | — | — | — |
+| `d230fe0` | 2026-10-23 | feat(examples): add F# server hydration and hosted demos (#162) | — | — | — |
+| `26a1c71` | 2026-10-23 | chore: pin Fickl 0.5.3 and organize docs navigation (#163) | — | — | — |
+| `f13bdbb` | 2026-10-24 | feat(docs): render signal maps with Ranvier.View (#169) | — | — | — |
+| `01c8295` | 2026-10-24 | Merge pull request #170 from shayanhabibi/integration/issues | — | — | — |
+| `b148911` | 2026-10-24 | Merge pull request #186 from shayanhabibi/integration/issues | — | — | — |
+| `8403149` | 2026-10-24 | Merge pull request #191 from shayanhabibi/integration/issues | — | — | — |
+| `0fa891c` | 2026-10-25 | Merge pull request #204 from shayanhabibi/integration/issues | — | — | — |
+| `801f919` | 2026-10-25 | Merge pull request #217 from shayanhabibi/integration/issues | — | — | — |
+| `980ebcc` | 2026-10-25 | perf(core): size a keyed projection's tables before an untrimmed pass (#212) | — | — | — |
+| `9e5e9b0` | 2026-10-25 | perf(view): keep expandos on a host's own objects on .NET (#213) | — | — | — |
+| `4a95a10` | 2026-10-25 | perf(core): create a memo-free projection row without a closure (#215) | — | — | — |
+| `1504b3b` | 2026-10-25 | perf(core): allocate a signal's observer set on its first observer (#216) | — | — | — |
+| `6784ff0` | 2026-10-25 | Merge pull request #219 from shayanhabibi/integration/issues | — | — | — |
+| `d769b24` | 2026-10-26 | Merge pull request #221 from shayanhabibi/feat/220-mcp-detection-loop | — | — | — |
+| `cc30cd7` | 2026-10-26 | docs: refresh guides and move Nacara examples to Ranvier.View (#222) | — | — | — |
+| `55ac77b` | 2026-10-26 | fix(docs): restore the state dial and speed up live compilation (#223) | — | — | — |
+| `4154db8` | 2026-10-26 | docs: showcase sugar in the live coffee cart example (#224) | — | — | — |
+| `367df5f` | 2026-10-26 | feat(persistence): add scoped Marten state adapter (#225) | — | — | — |
+| `f9c9245` | 2026-10-26 | feat(persistence): add scoped KurrentDB snapshot adapter (#226) | — | — | — |
+| `6066b93` | 2026-10-26 | feat(persistence): add Equinox and FsCodec state sample (#227) | — | — | — |
+| `5ef8f40` | 2026-10-26 | ci: publish all Ranvier packages from verified builds (#229) | — | — | — |
+| `19a8845` | 2026-10-26 | ci: finish NuGet publishing when uploads succeed (#230) | — | — | — |
+| `f56950c` | 2026-10-26 | feat(motion): add interactive graphs and fix dashboard streaming (#231) | — | — | — |
+| `9598e16` | 2026-10-27 | feat(css): add typed styling, composite utilities and static extraction (#232) | — | — | — |
+| `aaf508c` | 2026-10-27 | feat(css): derive numeric expression semantics for generation | — | — | — |
+| `869d472` | 2026-10-27 | feat(css): generate unified typed numeric expressions | — | — | — |
+| `1099e6a` | 2026-10-27 | feat(anime): animate typed CSS custom properties (#236) | — | — | — |
+| `827c2c1` | 2026-10-27 | ci: speed up CSS checks and stabilize KurrentDB retries (#237) | — | — | — |
+| `acb0165` | 2026-10-28 | feat(css): generate compact discoverable grammar bindings (#238) | — | — | — |
+| `1f10137` | 2026-10-28 | refactor!: move to ranvier-org and remove the extracted CSS libraries (#242) | — | — | — |
+| `de8da60` | 2026-10-28 | feat(webcore): Ranvier's DOM and view on Ranvier.WebCore (preview) (#239) | — | — | — |
+| `61715ab` | 2026-10-28 | refactor!: move the view, analyzer and persistence projects out of core (#244) | — | — | — |
+| `cb27f92` | 2026-10-28 | fix(docs): exercise the retained signal-map live editor | — | — | — |
+| `01a5d4d` | 2026-10-28 | fix(ci): prepare view checkout before dependency submission | — | — | — |
+| `68041c0` | 2026-10-28 | fix(ci): include view dependencies in Linux submission scans | — | — | — |
+| `f371df7` | 2026-10-28 | feat(dom): publish shared native and Fable contracts | — | — | — |
+| `ef19d86` | 2026-10-28 | fix(dom): preserve inline style getters in shared contracts (#250) | — | — | — |
+| `3d4fa2d` | 2026-10-28 | fix(docs): wait for replay recording before enabling playback (#251) | — | — | — |
+| `efaa13c` | 2026-10-29 | feat(dom): expose typed table editing contracts | — | — | — |
+| `789c7d3` | 2026-10-29 | feat(dom): expose semantic HTML reflection contracts | — | — | — |
+| `0071ca7` | 2026-10-29 | feat(dom): expose shared SVG and MathML element contracts | — | — | — |
+| `be08904` | 2026-10-29 | feat(dom): expose shared stylesheet and area contracts | — | — | — |
+| `edabc3b` | 2026-10-29 | feat(dom): add shared stylesheet services (#256) | — | — | — |
+| `08617ae` | 2026-10-29 | feat(dom): add shared CSS identifier escaping (#257) | — | — | — |
+| `04fc417` | 2026-10-29 | feat(dom): add shared CSS support-query providers | — | — | — |
+| `939df32` | 2026-10-29 | feat(dom): share live computed-style queries | — | — | — |
+| `b248f0d` | 2026-10-29 | feat(dom): share fragment rectangle lists | — | — | — |
+| `e4293e0` | 2026-10-29 | chore: release shared DOM 0.1.0-alpha.13 | — | — | — |
+| `955b141` | 2026-10-30 | feat(dom): add custom-property registration and typed CSS values | — | — | — |
+| `a412e67` | 2026-10-30 | feat(dom): expose typed style map services and entry snapshots (#264) | — | — | — |
+| `34261eb` | 2026-10-30 | ci(docs): retain live compiler failure diagnostics (#266) | — | — | — |
+| `9f57c32` | 2026-10-30 | feat(dom): expose geometry value and matrix services (#265) | — | — | — |
+| `4a398d0` | 2026-10-31 | test(docs): separate cold compiler startup from warm interactions (#271) | — | — | — |
+| `d2f24d8` | 2026-10-31 | feat(dom): expose shared typed transform construction (#267) | — | — | — |
+| `b6cdd12` | 2026-10-31 | feat(dom): add shared monotonic user timing (#268) | — | — | — |
+| `7beab57` | 2026-10-31 | feat(dom): add SVG geometry and live value contracts (#269) | — | — | — |
+| `b203b5f` | 2026-11-01 | feat(dom): batch 1 shared DOM contracts (alpha.49) (#278) | — | — | — |
+| `a677659` | 2026-11-01 | ci: triage new issues with the shared ranvier-org workflow (#286) | — | — | — |
+| `6c5e447` | 2026-11-01 | feat(dom): batch 6 DOM services (A02-A10 Web Animations) (#283) | — | — | — |
+| `54f004b` | 2026-11-02 | feat(dom): integrate native contracts and AOT diagnostics | — | — | — |
+| `9ca55b3` | 2026-11-02 | fix(dom): support retained diagnostics under native AOT | — | — | — |
+| `fc7a751` | 2026-11-02 | chore(release): allocate DOM alpha.56 | — | — | — |
+| `f4f2e1c` | 2026-11-03 | fix(dom): keep mutation diagnostics compatible with NativeAOT (#294) | — | — | — |
+| `c9fbaf8` | 2026-11-03 | chore(release): allocate DOM alpha.57 (#295) | — | — | — |
+| `3debb5e` | 2026-11-03 | fix(dom): support intersection diagnostics in native AOT (#296) | — | — | — |
+| `59c6821` | 2026-11-03 | chore(release): allocate DOM alpha.58 (#298) | — | — | — |
+| `aca4d73` | 2026-11-04 | chore(release): resync DOM to WebCore 0.1.1-rc.1 as 0.1.0-rc.1 (#299) | — | — | — |
+| `2e8f969` | 2026-11-07 | fix(core): wake a reader that links a node dirtied during its own run (#290) | — | — | — |
+| `ce3a8b6` | 2026-11-07 | feat(core): add tryGetOwner, an owner query that leaves a pure run intact (#300) | — | — | — |
+| `d701e6c` | 2026-11-08 | fix(core): a node marked during its own run wakes its readers on its next mark (#303) | — | — | — |
+| `4eff68d` | 2026-11-09 | test(docs): give the cold live compiler a budget it can meet on hosted runners (#304) | — | — | — |
+| `3df77eb` | 2026-11-09 | fix(deps): repair the two failing Dependabot jobs (#305) | — | — | — |
+| `c4a2394` | 2026-11-10 | fix(docs): take the anime.js bindings from ranvier-org/Ranvier.Anime (#308) | — | — | — |
+| `9df2227` | 2026-11-10 | feat(proofs): Rocq/Iris proofs of the reactive core (#307) | — | — | — |
+| `7d59ec0` | 2026-11-10 | ci(proofs): reuse a site already built from the same inputs (#324) | — | — | — |
+| `4f03ee9` | 2026-11-10 | build(proofs): take Nacara.Plugin.Rocq 0.1.0-preview.3 (#325) | — | — | — |
+| `52e55d6` | 2026-11-11 | docs(proofs): record rulings on #309-#314 and #319-#322 (#326) | — | — | — |
+| `558d40c` | 2026-11-11 | fix(core): guard AddSource on disposed computations and clear unannounced on clean window disposal (#327) | — | — | — |
+| `d18d610` | 2026-11-11 | fix: capture read outcome before ExitPull and owe flush on discharge/memo moves (#316) (#330) | — | — | — |
+| `2302e6e` | 2026-11-11 | fix: re-check stale sources in check walks and mark prefix-read current computations (#331) | — | — | — |
+| `d765d2d` | 2026-11-11 | fix(core): guard nested self-runs and cyclic check walks (#332) | — | — | — |
+| `07ae397` | 2026-11-12 | feat(proofs): complete Iris/HeapLang refinement and closed-program adequacy tier (#334) | — | — | — |
+| `6eaca25` | 2026-11-12 | feat(proofs,docs): verify collection-boundary primitives and link proofs in docs (#335) | — | — | — |
+| `6621745` | 2026-11-12 | feat(proofs): verify graph concurrency, Serialised holder, and inbox contracts (#336) | — | — | — |
+| `a603cf8` | 2026-11-12 | feat(proofs): verify Query and Elmish boundary contracts and link in docs (#337) | — | — | — |
+| `36335a6` | 2026-11-12 | feat(proofs): verify collection delta coalescing and fix proof doc markdown (#338) | — | — | — |
+| `5f51e9f` | 2026-11-12 | fix(collections): recompute Projection.fold on pure reorders and under Fable (#342) | — | — | — |
+| `3423422` | 2026-11-12 | perf(collections): use key-direct view rows, delta perKey, and zero-removal diff skip (#339) | — | — | — |
+| `7b2d241` | 2026-11-12 | perf(collections): drive ProjectionFold membership sync from key deltas (#340) | — | — | — |
+| `e763add` | 2026-11-12 | perf(collections): O(1) KeyedCollection removal, cancelled-batch skip, and delta ProjectionValues (#341) | — | — | — |
+| `8d9c364` | 2026-11-12 | perf(collections): fuse Projection.choose into a single-projection ChooseView (#343) | — | — | — |
+| `9258ad3` | 2026-11-12 | perf(collections): lazily allocate HeldOut signal cell and staging buffer (#347) | — | — | — |
+| `bd385fa` | 2026-11-12 | perf(collections): pool Lookup.Invalidate union and revisit buffers (#345) | — | — | — |
+| `b16a7dc` | 2026-11-12 | perf(collections): reinsert single-key SortView rank edits in O(log N) comparisons (#346) | — | — | — |
+| `977f6d6` | 2026-11-12 | fix(core): isolate supplied exception captures, release stream token registrations, and guard runWithOwner (#348) | — | — | — |
+| `3a355da` | 2026-11-12 | perf: fast-path AsyncSource, Timed, and TimedClock.system (#349) | — | — | — |
+| `1a81419` | 2026-11-12 | perf: fast-path signal writes, editable stamps, and selector lookup (#350) | — | — | — |
+| `ce79d97` | 2026-11-12 | perf: eliminate AsyncMemo Queue task chains, Boundary closures, and Stream awaiter tasks (#351) | — | — | — |
+| `4f4bec0` | 2026-11-13 | perf(core): inline ObserverSet slot 0 and replace Status.HasFlag with StatusBits (#353) | — | — | — |
+| `dd848c3` | 2026-11-13 | perf(query): cut Ranvier.Query staging, entry, lease, and sync-task allocations (#354) | — | — | — |
+| `c1d03dd` | 2026-11-14 | chore(release): bump Dom packages to 0.1.0 (#356) | — | — | — |
+| `111ad37` | 2026-11-14 | docs(maps): migrate signal maps to Ranvier.View.Dsl (#357) | — | — | — |
+| `25a4452` | 2026-11-14 | chore(deps): roll fickl to 0.10.1 and auto-roll it (#358) | — | — | — |
+| `b7b828e` | 2026-11-14 | perf(collections): incremental filter and choose views with Fenwick proofs (#360) | — | — | — |
+| `50fdfc0` | 2026-11-15 | perf(collections): incremental SortView with Rocq proofs (#361) | — | — | — |
+| `f5551ec` | 2026-11-15 | perf(collections): incremental distinctBy and groupBy with Rocq proofs (#362) | — | — | — |
+| `4a2bfeb` | 2026-11-15 | perf(collections): trim shared prefix/suffix in Positional.diff with Rocq proofs (#363) | — | — | — |
+| `8892f29` | 2026-11-15 | perf(collections): O(log N) tournament tree for tryMinBy and tryMaxBy with Rocq proofs (#365) | — | — | — |
+| `808aebf` | 2026-11-16 | perf(core): inline signal cutoff and cached memo hot paths with Rocq proofs (#369) | — | — | — |
+| `f46a8b1` | 2026-11-17 | perf(core): inline SourceList, fuse hosted frames, and tag signal edges (#372) | — | — | — |
+| `59e1ba2` | 2026-11-17 | perf(collections): devirtualize KeyMap/KeySet and specialize projection trim, lookup, and positional paths (#373) | — | — | — |
+| `4026f9c` | 2026-11-17 | perf(collections): optimize SortView SliceView ReadEntry and ProjectionFold (#374) | — | — | — |
+| `ba043aa` | 2026-11-17 | perf(core): optimise streams, timed values, bindings, and editables (#375) | — | — | — |
+| `3f68562` | 2026-11-17 | perf(extensions): optimise Elmish MVU dispatch and Query staging and leases (#376) | — | — | — |
+| `404f358` | 2026-11-17 | perf(extensions): optimise CSharp bindings Wire codecs Mcp and Dom (#377) | — | — | — |
+| `05781b2` | 2026-11-19 | docs(guide): document buffers updated in place, with a hand-off benchmark (#378) | — | — | — |
+| `c613318` | 2026-11-20 | fix(docs): compile the live editor with fickl (#380) | — | — | — |
+| `91f1975` | 2026-11-20 | fix(docs): read the fickl version without its colour codes (#382) | — | — | — |
+| `6019647` | 2026-11-23 | chore(deps): update test, benchmark, and tool dependencies (#383) | — | — | — |
+| `ca61af4` | 2026-11-25 | perf: optimize reactive core, collections, and extensions for 0.2.2 (#386) | — | — | — |
+| `b8ee210` | 2026-11-26 | feat(core): add closed-window On primitives, reactive combinators, and map-chain fusion (#389) | — | — | — |
+| `26e2077` | 2026-11-26 | feat(ce): add Ranvier.CE computation expressions, collection descriptors, and 0.2.3 release (#391) | — | — | — |
+| `20b781f` | 2026-11-27 | ci(perf): cancel superseded PR runs and reuse the base and worker builds (#393) | — | — | — |
+| `b51d19c` | 2026-11-27 | ci: split the .NET tests by trace flavour and pack once for package consumers (#394) | — | — | — |
+| `c820697` | 2026-11-27 | ci(proofs): compile Audit.v once and key the site on the proofs alone (#392) | — | — | — |
+| `5e359d4` | 2026-11-27 | perf(core): reuse drained scheduler queue storage (#395) | — | — | — |
+| `7041abe` | 2026-11-27 | ci: drop the NuGet cache from the .NET test jobs (#396) | — | — | — |
+| `30c1805` | 2026-11-27 | ci(perf): measure each runtime in its own job (#397) | — | — | — |
+| `382cf7b` | 2026-11-27 | feat(ce): add scope, dispatch, and timing CEs, drop Fable.Core dependency, and bump to 0.2.4 (#398) | — | — | — |
+| `74a3479` | 2026-11-27 | ci: run the docs map tests in a job of their own (#399) | — | — | — |
+| `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | — | — |
+| `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | — | — | — |
+| `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | — | — | — |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | — | — | — |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 205 | 273 | 5,316 |
 
 ## mvu-dispatch
 
@@ -5124,6 +5766,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 32,358 | 345 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 32,358 | 345 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 32,486 | 345 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 32,488 | 345 |
 
 ## persist-write
 
@@ -5329,6 +5972,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | — | — |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | — | — |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | — | — |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | — | — |
 
 ## project-chain
 
@@ -5534,6 +6178,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 58,868 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 58,749 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 58,708 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 58,714 |
 
 ## project-churn
 
@@ -5739,6 +6384,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 23,214 | 21,228 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 23,214 | 21,227 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 23,214 | 21,228 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 23,214 | 21,226 |
 
 ## project-edit
 
@@ -5944,6 +6590,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 22,488 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 22,472 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 22,474 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 22,474 |
 
 ## project-reorder
 
@@ -6149,6 +6796,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 239,698 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 239,666 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 239,666 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 239,674 |
 
 ## select
 
@@ -6354,6 +7002,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 11,064,897 | 3,824 | 272,512 | 5,030,110 | 786,386 | 29,350 | 462,103 | 3,559,561 | 70,962 | 15,525,724 | 103,161 | 10,030,262 | 35,021,512 | 239,622 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 11,064,897 | 3,808 | 272,512 | 5,030,110 | 786,374 | 29,352 | 462,045 | 3,559,589 | 70,956 | 15,525,720 | 103,152 | 10,030,276 | 35,021,392 | 239,580 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 11,064,897 | 3,810 | 274,514 | 5,030,110 | 786,386 | 29,352 | 462,090 | 3,559,509 | 70,937 | 15,525,723 | 103,138 | 10,030,259 | 35,021,438 | 239,615 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 11,065,868 | 3,810 | 274,514 | 5,030,112 | 786,413 | 29,317 | 461,928 | 3,559,491 | 70,923 | 15,525,623 | 103,139 | 10,030,254 | 35,021,345 | 239,486 |
 
 ## server-render
 
@@ -6559,6 +7208,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | — | — | — |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | — | — | — |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | — | — | — |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | — | — | — |
 
 ## shape-diamond
 
@@ -6764,6 +7414,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 434,651 | 45,940 | 8,013,850 | 142,629 | 82,554 | 492,071 | 2,406,088 | 1,544,581 | 4,805,256 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 434,651 | 45,940 | 8,013,850 | 142,629 | 82,554 | 492,072 | 2,406,088 | 1,544,581 | 4,805,215 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 434,651 | 44,476 | 8,013,850 | 142,630 | 82,554 | 492,263 | 2,406,089 | 1,544,581 | 4,805,218 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 436,248 | 44,476 | 8,013,048 | 142,629 | 82,554 | 492,073 | 2,406,030 | 1,544,580 | 4,805,353 |
 
 ## shape-dynamic
 
@@ -6969,6 +7620,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 992,401 | 95,651 | 44,340 | 670,191 | 226,662 | 86,817 | 650,730 | 2,850,778 | 1,604,707 | 5,598,428 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 992,401 | 95,651 | 44,340 | 670,191 | 226,661 | 86,817 | 650,746 | 2,850,778 | 1,604,709 | 5,598,555 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 992,401 | 95,651 | 44,640 | 670,191 | 226,654 | 86,817 | 650,657 | 2,850,778 | 1,604,709 | 5,598,536 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 992,500 | 95,651 | 44,640 | 670,291 | 226,658 | 86,821 | 650,635 | 2,850,786 | 1,604,707 | 5,599,294 |
 
 ## stream-burst-1
 
@@ -7174,6 +7826,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 188 | 1,192 | 823 | 1,692 | 183 | 12,417 | 4,337 | 12,601 | 35,054 | 33,256 | 43,789 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 188 | 1,192 | 823 | 1,692 | 183 | 12,417 | 4,337 | 12,601 | 35,054 | 33,256 | 43,789 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 188 | 1,194 | 825 | 1,694 | 183 | 12,417 | 4,337 | 12,601 | 35,054 | 33,255 | 43,789 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 188 | 1,194 | 825 | 1,694 | 183 | 12,417 | 4,336 | 12,602 | 35,054 | 33,256 | 43,788 |
 
 ## stream-burst-16
 
@@ -7379,6 +8032,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 2,723 | 2,452 | 12,958 | 3,282 | 2,643 | 13,477 | 26,618 | 13,645 | 81,474 | 521,628 | 77,761 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 2,723 | 2,452 | 12,958 | 3,282 | 2,643 | 13,477 | 26,618 | 13,645 | 81,474 | 521,628 | 77,761 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 2,723 | 2,454 | 12,990 | 3,284 | 2,643 | 13,477 | 26,618 | 13,645 | 81,475 | 521,628 | 77,761 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 2,723 | 2,454 | 12,990 | 3,284 | 2,643 | 13,477 | 26,618 | 13,646 | 81,474 | 521,628 | 77,761 |
 
 ## stream-burst-256
 
@@ -7584,6 +8238,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 43,283 | 22,589 | 207,118 | 28,701 | 42,003 | 83,803 | 410,557 | 57,672 | 821,848 | 8,331,783 | 620,684 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 43,283 | 22,589 | 207,118 | 28,701 | 42,003 | 83,803 | 410,551 | 57,672 | 821,860 | 8,331,782 | 620,684 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 43,283 | 22,591 | 207,630 | 28,703 | 42,003 | 83,803 | 410,551 | 57,672 | 821,848 | 8,331,767 | 620,680 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 43,283 | 22,591 | 207,630 | 28,703 | 42,003 | 83,803 | 410,559 | 57,650 | 821,855 | 8,331,777 | 620,684 |
 
 ## stream-restart
 
@@ -7789,6 +8444,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 3,175 | 3,504 | 17,063 | 14,810 | 39,956 | 66,906 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 3,175 | 3,504 | 17,064 | 14,809 | 39,953 | 66,906 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 3,177 | 3,508 | 17,064 | 14,809 | 39,956 | 66,903 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 3,177 | 3,508 | 17,065 | 14,810 | 39,954 | 66,900 |
 
 ## timed-admit-both
 
@@ -7994,6 +8650,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 34,759 | 83,107 | 112,716 | 2,282,493 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 34,759 | 83,107 | 112,717 | 2,282,493 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 34,759 | 83,107 | 112,716 | 2,282,493 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 34,759 | 83,107 | 112,717 | 2,282,569 |
 
 ## timed-admit-debounce
 
@@ -8199,6 +8856,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 35,207 | 82,595 | 183,863 | 110,350 | 2,256,601 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 35,207 | 82,595 | 183,864 | 110,361 | 2,256,601 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 35,207 | 82,595 | 183,863 | 110,363 | 2,256,601 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 35,207 | 82,595 | 183,735 | 110,350 | 2,256,640 |
 
 ## timed-admit-first
 
@@ -8404,6 +9062,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 34,695 | 45,668 | 62,484 | 1,407,798 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 34,695 | 45,668 | 62,482 | 1,407,798 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 34,695 | 45,668 | 62,484 | 1,407,798 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 34,695 | 45,668 | 62,484 | 1,407,798 |
 
 ## timed-admit-last
 
@@ -8609,6 +9268,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 34,951 | 82,851 | 111,694 | 2,266,649 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 34,951 | 82,851 | 111,709 | 2,266,649 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 34,951 | 82,851 | 111,694 | 2,266,675 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 34,951 | 82,851 | 111,706 | 2,266,662 |
 
 ## timed-capture-both
 
@@ -8814,6 +9474,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 12,655 | 25,291 | 40,061 | 749,178 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 12,655 | 25,291 | 40,067 | 749,179 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 12,655 | 25,291 | 40,070 | 749,161 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 12,655 | 25,291 | 40,061 | 749,092 |
 
 ## timed-capture-debounce
 
@@ -9019,6 +9680,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 18,927 | 24,971 | 85,526 | 38,607 | 734,803 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 18,927 | 24,971 | 85,525 | 38,607 | 734,800 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 18,927 | 24,971 | 85,526 | 38,607 | 734,800 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 18,927 | 24,971 | 85,398 | 38,607 | 734,801 |
 
 ## timed-capture-first
 
@@ -9224,6 +9886,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 12,399 | 24,075 | 34,446 | 677,906 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 12,399 | 24,075 | 34,446 | 677,904 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 12,399 | 24,075 | 34,446 | 677,904 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 12,399 | 24,075 | 34,446 | 677,904 |
 
 ## timed-capture-last
 
@@ -9429,6 +10092,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 12,655 | 25,035 | 38,670 | 732,432 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 12,655 | 25,035 | 38,670 | 732,432 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 12,655 | 25,035 | 38,671 | 732,432 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 12,655 | 25,035 | 38,671 | 732,432 |
 
 ## update
 
@@ -9634,6 +10298,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 1,087,297 | 38,805 | 28,306 | 567,370 | 66,005 | 209,982 | 71,274 | 846,302 | 2,872,748 | 1,334,501 | 7,042,769 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,087,297 | 38,805 | 28,306 | 567,380 | 66,005 | 209,941 | 71,299 | 846,317 | 2,872,710 | 1,334,504 | 7,039,519 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,087,297 | 38,805 | 28,506 | 567,370 | 66,005 | 209,968 | 71,299 | 846,228 | 2,872,688 | 1,334,504 | 7,042,667 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 1,087,397 | 38,805 | 28,506 | 567,364 | 66,005 | 210,204 | 71,299 | 846,246 | 2,872,706 | 1,334,488 | 7,037,492 |
 
 ## update-on
 
@@ -9839,6 +10504,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 35,406 | 82,599 | 1,633,605 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 35,406 | 82,599 | 1,633,643 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 35,606 | 82,599 | 1,633,640 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 35,606 | 82,599 | 1,633,636 |
 
 ## work-form
 
@@ -10044,6 +10710,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 1,928,662 | 87,492 | 79,896 | 1,014,209 | 1,141,350 | 720,609 | 648,409 | 255,162 | 269,261 | 1,507,267 | 1,569,293 | 10,378,143 | 9,432,167 | 3,956,619 | 4,028,358 | 12,439,607 | 11,828,172 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,928,662 | 87,492 | 79,896 | 1,014,210 | 1,141,350 | 720,572 | 648,770 | 255,162 | 269,257 | 1,507,276 | 1,569,295 | 10,378,156 | 9,432,169 | 3,956,607 | 4,028,347 | 12,439,230 | 11,834,597 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,930,662 | 79,637 | 72,041 | 1,014,209 | 1,141,350 | 720,609 | 648,392 | 255,162 | 269,239 | 1,507,254 | 1,569,332 | 10,378,155 | 9,432,184 | 3,956,629 | 4,028,344 | 12,439,263 | 11,823,560 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 1,928,787 | 79,637 | 72,041 | 1,014,208 | 1,141,350 | 720,579 | 648,746 | 255,162 | 269,245 | 1,507,580 | 1,569,310 | 10,378,117 | 9,432,165 | 3,956,513 | 4,028,340 | 12,393,358 | 11,772,990 |
 
 ## work-status
 
@@ -10249,6 +10916,7 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 998,227 | 25,204 | 51,429 | 31,785 | 481,831 | 542,278 | 253,482 | 288,956 | 181,566 | 79,617 | 946,740 | 3,233,325 | 2,602,048 | 1,594,448 | 1,389,404 | 7,056,028 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 996,627 | 25,204 | 51,429 | 31,785 | 481,831 | 542,278 | 253,483 | 288,999 | 181,583 | 79,642 | 946,727 | 3,233,330 | 2,602,066 | 1,594,515 | 1,389,415 | 7,055,794 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 996,627 | 25,204 | 51,629 | 31,985 | 481,832 | 542,278 | 253,482 | 288,997 | 181,619 | 79,578 | 946,718 | 3,233,326 | 2,602,057 | 1,594,535 | 1,389,222 | 7,063,649 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 996,999 | 25,204 | 51,630 | 31,985 | 481,832 | 542,278 | 253,455 | 288,951 | 181,516 | 79,600 | 947,008 | 3,233,304 | 2,602,036 | 1,594,495 | 1,389,419 | 7,039,930 |
 
 ## work-value
 
@@ -10454,4 +11122,5 @@
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 1,028,094 | 57,642 | 58,543 | 65,842 | 1,008,376 | 550,545 | 412,318 | 289,237 | 181,815 | 198,141 | 947,055 | 4,595,704 | 2,586,641 | 1,579,160 | 1,877,041 | 7,045,081 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,026,494 | 57,642 | 58,543 | 65,843 | 1,008,376 | 550,551 | 412,316 | 289,209 | 181,761 | 198,178 | 947,055 | 4,595,720 | 2,586,646 | 1,579,210 | 1,877,081 | 7,045,018 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,026,494 | 57,642 | 58,743 | 66,042 | 1,008,376 | 550,551 | 412,306 | 289,238 | 181,817 | 198,162 | 947,058 | 4,595,720 | 2,586,667 | 1,579,167 | 1,876,897 | 7,050,282 |
+| `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 1,026,594 | 57,643 | 58,743 | 66,043 | 1,008,376 | 550,551 | 412,355 | 289,230 | 181,791 | 198,130 | 947,362 | 4,595,696 | 2,586,629 | 1,579,157 | 1,876,906 | 7,024,473 |
 
