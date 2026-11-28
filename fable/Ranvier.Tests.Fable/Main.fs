@@ -72,6 +72,7 @@ let all =
                 ]
             testList "TrimmedPass.fs" [ Ranvier.Tests.TrimmedPass.tests ]
             testList "Lookups.fs" [ Ranvier.Tests.Lookups.tests ]
+            testList "MemoTables.fs" [ Ranvier.Tests.MemoTables.tests ]
             testList "MemoScopes.fs" [ Ranvier.Tests.MemoScopes.tests ]
             testList "MemoPurity.fs" [ Ranvier.Tests.MemoPurity.tests ]
             testList "ScopeContexts.fs" [ Ranvier.Tests.ScopeContexts.tests ]

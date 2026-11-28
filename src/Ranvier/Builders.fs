@@ -273,6 +273,144 @@ type ConfiguredDispatch<'Tok, 'Step> =
     val Body: unit -> 'Step
     new(header: DispatchHeader<'Tok>, body: unit -> 'Step) = { Header = header; Body = body }
 
+/// <summary>Context token bound inside <c>memoTable</c> via <c>let! k = memoTable.key</c> to obtain the active slot key.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type MemoTableKeyToken = struct end
+
+/// <summary>Phantom marker indicating no budget header operation on <c>memoTable</c>.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type NoTableBudget = struct end
+
+/// <summary>Phantom marker indicating <c>maxEntries</c> or <c>maxWeight</c> was configured on <c>memoTable</c>.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type HasTableBudget = struct end
+
+/// <summary>Phantom marker indicating default value cutoff on <c>memoTable</c>.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type NoTableCutoff = struct end
+
+/// <summary>Phantom marker indicating explicit value <c>comparer</c> cutoff on <c>memoTable</c>.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type HasTableValueCmp = struct end
+
+/// <summary>Phantom marker indicating default stamp equality on <c>memoTable</c>.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type NoStampCmp = struct end
+
+/// <summary>Phantom marker indicating explicit <c>stampComparer</c> on <c>memoTable</c>.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type HasStampCmp = struct end
+
+/// <summary>Stamp cutoff descriptor configured via <c>stamp</c> and optional <c>stampComparer</c> on <c>memoTable</c>.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type TableStampSpec<'V, 'Stamp, 'StampCmp> =
+    val StampOf: 'V -> 'Stamp
+    val StampComparer: IEqualityComparer<'Stamp> voption
+
+    new(stampOf: 'V -> 'Stamp, stampComparer: IEqualityComparer<'Stamp> voption) =
+        {
+            StampOf = stampOf
+            StampComparer = stampComparer
+        }
+
+/// <summary>Phantom marker indicating default key equality on <c>memoTable</c>.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type NoTableKeyCmp = struct end
+
+/// <summary>Phantom marker indicating explicit <c>keyComparer</c> on <c>memoTable</c>.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type HasTableKeyCmp = struct end
+
+/// <summary>Phantom marker indicating default dormant-slot limit on <c>memoTable</c>.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type NoTableDormant = struct end
+
+/// <summary>Phantom marker indicating explicit <c>maxDormant</c> limit on <c>memoTable</c>.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type HasTableDormant = struct end
+
+/// <summary>Phantom marker indicating cycle-throw policy on <c>memoTable</c>.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type NoTableCycle = struct end
+
+/// <summary>Phantom marker indicating explicit <c>onCycle</c> recovery handler on <c>memoTable</c>.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type HasTableCycle = struct end
+
+/// <summary>Phantom marker indicating implicit graph resolution on <c>memoTable</c>.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type NoTableGraph = struct end
+
+/// <summary>Phantom marker indicating explicit <c>graph</c> selection on <c>memoTable</c>.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type HasTableGraph = struct end
+
+/// <summary>Header configuration carrier for <c>MemoTableBuilder</c>.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type MemoTableHeader<'Budget, 'Cutoff, 'KeyCmp, 'Dormant, 'Cycle, 'GraphCfg, 'K, 'V> =
+    val MaxWeight: int64
+    val Weigh: ('V -> int64) voption
+    val ValueComparer: IEqualityComparer<'V> voption
+    val Cutoff: 'Cutoff
+    val KeyComparer: IEqualityComparer<'K> voption
+    val MaxDormantNodes: int
+    val OnCycle: ('K -> 'V) voption
+    val ExplicitGraph: Graph
+
+    new
+        (
+            maxWeight: int64,
+            weigh: ('V -> int64) voption,
+            valueComparer: IEqualityComparer<'V> voption,
+            cutoff: 'Cutoff,
+            keyComparer: IEqualityComparer<'K> voption,
+            maxDormantNodes: int,
+            onCycle: ('K -> 'V) voption,
+            explicitGraph: Graph
+        ) =
+        {
+            MaxWeight = maxWeight
+            Weigh = weigh
+            ValueComparer = valueComparer
+            Cutoff = cutoff
+            KeyComparer = keyComparer
+            MaxDormantNodes = maxDormantNodes
+            OnCycle = onCycle
+            ExplicitGraph = explicitGraph
+        }
+
+/// <summary>Merged input carrier combining <c>memoTable.key</c> and reactive sources via <c>and!</c>.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type TableInput<'K, 'A> =
+    val ReadFn: unit -> 'A
+    val Graph: Graph
+    new(readFn: unit -> 'A, graph: Graph) = { ReadFn = readFn; Graph = graph }
+
+/// <summary>Step carrier for <c>MemoTableBuilder</c> executing inside a slot's <c>MemoNode</c> without extra nodes.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type TableStep<'Phase, 'K, 'V> =
+    | TableReadyVal of tableVal: 'V
+    | TableThunk of tableGraph: Graph * tableEval: (unit -> 'V)
+
+    member inline this.TryGraph =
+        match this with
+        | TableReadyVal _ -> Unchecked.defaultof<Graph>
+        | TableThunk (g, _) -> g
+
+    member this.EvalValue() =
+        match this with
+        | TableReadyVal v -> v
+        | TableThunk (_, f) -> f ()
+
+/// <summary>Configured <c>memoTable</c> step pairing header configuration with the per-key body.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type ConfiguredMemoTable<'Budget, 'Cutoff, 'KeyCmp, 'Dormant, 'Cycle, 'GraphCfg, 'Phase, 'K, 'V> =
+    val Header: MemoTableHeader<'Budget, 'Cutoff, 'KeyCmp, 'Dormant, 'Cycle, 'GraphCfg, 'K, 'V>
+    val Body: unit -> TableStep<'Phase, 'K, 'V>
+
+    new(header: MemoTableHeader<'Budget, 'Cutoff, 'KeyCmp, 'Dormant, 'Cycle, 'GraphCfg, 'K, 'V>, body: unit -> TableStep<'Phase, 'K, 'V>) =
+        { Header = header; Body = body }
+
 #if FABLE_COMPILER
 module private CeEvalSlot =
     let mutable evalDepth = 0
@@ -286,6 +424,8 @@ module private CeEvalSlot =
     let mutable optionDedup: obj = null
     let mutable isProbing = false
     let mutable rootOwner: Owner = Unchecked.defaultof<Owner>
+    let mutable hasTableKey = false
+    let mutable tableKey: obj = null
 #endif
 
 /// <summary>Tracks reentrant reactive computation-expression evaluation state on the current thread.</summary>
@@ -406,6 +546,23 @@ type InternalCeState =
         let prev = CeEvalSlot.rootOwner
         CeEvalSlot.rootOwner <- owner
         prev
+
+    static member SwapTableKey<'K>(key: 'K) : struct (bool * obj) =
+        let saved = struct (CeEvalSlot.hasTableKey, CeEvalSlot.tableKey)
+        CeEvalSlot.hasTableKey <- true
+        CeEvalSlot.tableKey <- box key
+        saved
+
+    static member RestoreTableKey(saved: struct (bool * obj)) : unit =
+        let struct (hk, tk) = saved
+        CeEvalSlot.hasTableKey <- hk
+        CeEvalSlot.tableKey <- tk
+
+    static member ReadTableKey<'K>() : 'K =
+        if not CeEvalSlot.hasTableKey then
+            invalidOp "memoTable.key cannot be evaluated outside an active memoTable computation."
+
+        unbox<'K> CeEvalSlot.tableKey
 #else
     [<ThreadStatic; Microsoft.FSharp.Core.DefaultValue>]
     static val mutable private evalDepth: int
@@ -439,6 +596,12 @@ type InternalCeState =
 
     [<ThreadStatic; Microsoft.FSharp.Core.DefaultValue>]
     static val mutable private rootOwner: Owner
+
+    [<ThreadStatic; Microsoft.FSharp.Core.DefaultValue>]
+    static val mutable private hasTableKey: bool
+
+    [<ThreadStatic; Microsoft.FSharp.Core.DefaultValue>]
+    static val mutable private tableKey: obj
 
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
     static member private GetIsEvaluating() : bool =
@@ -575,6 +738,26 @@ type InternalCeState =
         let prev = InternalCeState.rootOwner
         InternalCeState.rootOwner <- owner
         prev
+
+    [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
+    static member SwapTableKey<'K>(key: 'K) : struct (bool * obj) =
+        let saved = struct (InternalCeState.hasTableKey, InternalCeState.tableKey)
+        InternalCeState.hasTableKey <- true
+        InternalCeState.tableKey <- box key
+        saved
+
+    [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
+    static member RestoreTableKey(saved: struct (bool * obj)) : unit =
+        let struct (hk, tk) = saved
+        InternalCeState.hasTableKey <- hk
+        InternalCeState.tableKey <- tk
+
+    [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
+    static member ReadTableKey<'K>() : 'K =
+        if not InternalCeState.hasTableKey then
+            invalidOp "memoTable.key cannot be evaluated outside an active memoTable computation."
+
+        unbox<'K> InternalCeState.tableKey
 #endif
 
 #if FABLE_COMPILER
@@ -2692,6 +2875,209 @@ type RowStep<'Phase, 'V> =
         match this with
         | RowReadyVal v -> v
         | RowThunk f -> f ()
+
+/// <summary>Static builder support for <c>MemoTableBuilder</c> per-key slot execution and table construction.</summary>
+[<AbstractClass; Sealed; EditorBrowsable(EditorBrowsableState.Never)>]
+type TableRunner =
+    static member private ActiveGraph(explicitGraph: Graph) : Graph =
+        let effGraph = InternalCeState.CurrentEffectGraph
+
+        if not (Platform.isNull (box effGraph)) then
+            effGraph
+        elif not (Platform.isNull (box explicitGraph)) then
+            explicitGraph
+        else
+            CeRuntime.TryGetAmbientGraph ()
+
+    static member RunClosed<'A, 'V>(explicitGraph: Graph, arg: 'A, f: 'A -> 'V) : 'V =
+        let g = TableRunner.ActiveGraph explicitGraph
+
+        if not (Platform.isNull (box g)) then
+            CeRuntime.RunUntrackedContinuation (true, false, g, arg, f)
+        else
+            f arg
+
+    static member ReadInputTracked<'A>(explicitGraph: Graph, readFn: unit -> 'A) : 'A =
+        let g = TableRunner.ActiveGraph explicitGraph
+
+        if not (Platform.isNull (box g)) then
+            CeRuntime.ReadTrackedOn (g, readFn)
+        else
+            readFn ()
+
+    static member UsingStep<'D, 'P, 'OutPhase, 'K, 'V when 'D :> IDisposable>
+        (resource: 'D, body: 'D -> TableStep<'P, 'K, 'V>)
+        : TableStep<'OutPhase, 'K, 'V> =
+        if InternalCeState.IsProbing then
+            CeRuntime.DisposeResource resource
+            TableThunk (Unchecked.defaultof<Graph>, fun () -> CeRuntime.ProbeDisposed ())
+        else
+            TableThunk (Unchecked.defaultof<Graph>, fun () -> CeRuntime.RunUsing (resource, fun () -> (body resource).EvalValue()))
+
+    static member BindReturnKey<'K, 'V>(f: 'K -> 'V) : TableStep<BoundPhase, 'K, 'V> =
+        let run () =
+            let k = InternalCeState.ReadTableKey<'K>()
+            TableRunner.RunClosed (Unchecked.defaultof<Graph>, k, f)
+
+        if InternalCeState.IsEvaluating then
+            TableReadyVal (run ())
+        else
+            TableThunk (Unchecked.defaultof<Graph>, run)
+
+    static member BindKey<'P, 'K, 'V>(continuation: 'K -> TableStep<'P, 'K, 'V>) : TableStep<BoundPhase, 'K, 'V> =
+        let run () =
+            let k = InternalCeState.ReadTableKey<'K>()
+            (continuation k).EvalValue()
+
+        if InternalCeState.IsEvaluating then
+            TableReadyVal (run ())
+        else
+            TableThunk (Unchecked.defaultof<Graph>, run)
+
+    static member BindReturnReactive<'A, 'K, 'V>(source: IReactive<'A>, f: 'A -> 'V) : TableStep<BoundPhase, 'K, 'V> =
+        let g = CeRuntime.RowSourceGraph source
+
+        let run () =
+            let a = CeRuntime.ReadCeTracked source
+            TableRunner.RunClosed (g, a, f)
+
+        if InternalCeState.IsEvaluating then
+            TableReadyVal (run ())
+        else
+            TableThunk (g, run)
+
+    static member BindReactive<'A, 'P, 'K, 'V>(source: IReactive<'A>, continuation: 'A -> TableStep<'P, 'K, 'V>) : TableStep<BoundPhase, 'K, 'V> =
+        let g = CeRuntime.RowSourceGraph source
+
+        let run () =
+            let a = CeRuntime.ReadCeTracked source
+            TableRunner.RunClosed (g, a, fun x -> (continuation x).EvalValue())
+
+        if InternalCeState.IsEvaluating then
+            TableReadyVal (run ())
+        else
+            TableThunk (g, run)
+
+    static member BindReturnInput<'A, 'K, 'V>(input: TableInput<'K, 'A>, f: 'A -> 'V) : TableStep<BoundPhase, 'K, 'V> =
+        let g = input.Graph
+        let readFn = input.ReadFn
+
+        let run () =
+            let a = TableRunner.ReadInputTracked (g, readFn)
+            TableRunner.RunClosed (g, a, f)
+
+        if InternalCeState.IsEvaluating then
+            TableReadyVal (run ())
+        else
+            TableThunk (g, run)
+
+    static member BindInput<'A, 'P, 'K, 'V>(input: TableInput<'K, 'A>, continuation: 'A -> TableStep<'P, 'K, 'V>) : TableStep<BoundPhase, 'K, 'V> =
+        let g = input.Graph
+        let readFn = input.ReadFn
+
+        let run () =
+            let a = TableRunner.ReadInputTracked (g, readFn)
+            TableRunner.RunClosed (g, a, fun x -> (continuation x).EvalValue())
+
+        if InternalCeState.IsEvaluating then
+            TableReadyVal (run ())
+        else
+            TableThunk (g, run)
+
+    static member private ResolveGraph<'Phase, 'K, 'V>(explicitGraph: Graph, body: unit -> TableStep<'Phase, 'K, 'V>) : Graph =
+        let probed = CeRuntime.SuspendNested (fun () -> CeRuntime.ProbeBound body)
+
+        let bodyGraph = probed.TryGraph
+
+        if not (Platform.isNull (box explicitGraph)) then
+            if not (Platform.isNull (box bodyGraph)) then
+                CeRuntime.RequireSameGraph (explicitGraph, bodyGraph)
+
+            explicitGraph
+        elif not (Platform.isNull (box bodyGraph)) then
+            bodyGraph
+        else
+            Graph.Current
+
+    static member private EvalSlot<'Phase, 'K, 'V>(graph: Graph, body: unit -> TableStep<'Phase, 'K, 'V>, key: 'K) : 'V =
+        let savedDepth = InternalCeState.EnterEval ()
+        let savedKey = InternalCeState.SwapTableKey key
+        let savedObs = InternalCeState.SwapEffectObserver (graph, box graph.CurrentObserver)
+        let savedPending = InternalCeState.SwapPhase1Pending null
+        let savedProbing = InternalCeState.SwapProbing false
+
+        try
+            (body ()).EvalValue()
+        finally
+            InternalCeState.SwapProbing savedProbing |> ignore
+
+            InternalCeState.SwapPhase1Pending savedPending
+            |> ignore
+
+            InternalCeState.RestoreEffectObserver savedObs
+            InternalCeState.RestoreTableKey savedKey
+            InternalCeState.ExitEval savedDepth
+
+    static member CreateValue<'Cutoff, 'KC, 'DM, 'CY, 'GR, 'Ph, 'K, 'V when 'K: equality>
+        (cfg: ConfiguredMemoTable<HasTableBudget, 'Cutoff, 'KC, 'DM, 'CY, 'GR, 'Ph, 'K, 'V>)
+        : MemoTable<'K, 'V> =
+        let hdr = cfg.Header
+        let body = cfg.Body
+        let g = TableRunner.ResolveGraph (hdr.ExplicitGraph, body)
+
+        let valEq =
+            match hdr.ValueComparer with
+            | ValueSome cmp -> ComparerSentinel.encode cmp
+            | ValueNone -> g.EncodedComparer<'V>()
+
+        let compute (key: 'K) : 'V =
+            TableRunner.EvalSlot (g, body, key)
+
+        g.Entered (
+            "Creating a node",
+            fun () ->
+                let tbl =
+                    new ValueMemoTable<'K, 'V> (g, compute, valEq, hdr.Weigh, hdr.MaxWeight, hdr.MaxDormantNodes, hdr.KeyComparer, hdr.OnCycle)
+
+                tbl.AttachToEnclosingOwner ()
+                tbl :> MemoTable<'K, 'V>
+        )
+
+    static member CreateStamp<'Stamp, 'SC, 'KC, 'DM, 'CY, 'GR, 'Ph, 'K, 'V when 'K: equality>
+        (cfg: ConfiguredMemoTable<HasTableBudget, TableStampSpec<'V, 'Stamp, 'SC>, 'KC, 'DM, 'CY, 'GR, 'Ph, 'K, 'V>)
+        : MemoTable<'K, 'V> =
+        let hdr = cfg.Header
+        let body = cfg.Body
+        let spec = hdr.Cutoff
+        let g = TableRunner.ResolveGraph (hdr.ExplicitGraph, body)
+
+        let stEq =
+            match spec.StampComparer with
+            | ValueSome cmp -> ComparerSentinel.encode cmp
+            | ValueNone -> g.EncodedComparer<'Stamp>()
+
+        let compute (key: 'K) : 'V =
+            TableRunner.EvalSlot (g, body, key)
+
+        g.Entered (
+            "Creating a node",
+            fun () ->
+                let tbl =
+                    new StampMemoTable<'K, 'V, 'Stamp> (
+                        g,
+                        compute,
+                        spec.StampOf,
+                        stEq,
+                        hdr.Weigh,
+                        hdr.MaxWeight,
+                        hdr.MaxDormantNodes,
+                        hdr.KeyComparer,
+                        hdr.OnCycle
+                    )
+
+                tbl.AttachToEnclosingOwner ()
+                tbl :> MemoTable<'K, 'V>
+        )
 
 /// <summary>Result of evaluating one step in <c>AsyncMemoBuilder</c> before forcing a <c>Task</c>.</summary>
 [<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
@@ -5570,6 +5956,405 @@ module GraphCeExtensions =
         member inline this.Run(delayed: OwnerDelayed<'T>) : 'T =
             Api.runWithOwner this (fun () -> delayed.Invoke ())
 
+/// <summary>Computation expression builder producing bounded reactive <see cref="T:Ranvier.MemoTable`2"/> instances.</summary>
+[<Sealed>]
+type MemoTableBuilder() =
+    /// <summary>Context token bound via <c>let! k = memoTable.key</c> for the active slot's key.</summary>
+    member inline _.key: MemoTableKeyToken = MemoTableKeyToken ()
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Yield
+        (_: unit)
+        : MemoTableHeader<NoTableBudget, NoTableCutoff, NoTableKeyCmp, NoTableDormant, NoTableCycle, NoTableGraph, 'K, 'V> =
+        MemoTableHeader<NoTableBudget, NoTableCutoff, NoTableKeyCmp, NoTableDormant, NoTableCycle, NoTableGraph, 'K, 'V>(
+            0L,
+            ValueNone,
+            ValueNone,
+            NoTableCutoff (),
+            ValueNone,
+            Int32.MaxValue,
+            ValueNone,
+            Unchecked.defaultof<Graph>
+        )
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Zero() : TableStep<'Phase, 'K, unit> =
+        TableReadyVal ()
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Return(value: 'V) : TableStep<'Phase, 'K, 'V> =
+        TableReadyVal value
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Delay([<InlineIfLambda>] f: unit -> 'Step) : unit -> 'Step = f
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Combine
+        (first: TableStep<'P1, 'K, unit>, [<InlineIfLambda>] second: unit -> TableStep<'P2, 'K, 'V>)
+        : TableStep<'OutPhase, 'K, 'V> =
+        TableThunk (
+            first.TryGraph,
+            fun () ->
+                first.EvalValue ()
+                (second ()).EvalValue()
+        )
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.While
+        ([<InlineIfLambda>] guard: unit -> bool, [<InlineIfLambda>] body: unit -> TableStep<'P, 'K, unit>)
+        : TableStep<'OutPhase, 'K, unit> =
+        TableThunk (
+            Unchecked.defaultof<Graph>,
+            fun () ->
+                while guard () do
+                    (body ()).EvalValue()
+        )
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.TryWith
+        ([<InlineIfLambda>] body: unit -> TableStep<'P1, 'K, 'V>, [<InlineIfLambda>] handler: exn -> TableStep<'P2, 'K, 'V>)
+        : TableStep<'OutPhase, 'K, 'V> =
+        TableThunk (
+            Unchecked.defaultof<Graph>,
+            fun () ->
+                try
+                    (body ()).EvalValue()
+                with ex ->
+                    CeRuntime.RunTryWithHandler (ex, fun () -> (handler ex).EvalValue())
+        )
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.TryFinally
+        ([<InlineIfLambda>] body: unit -> TableStep<'P, 'K, 'V>, [<InlineIfLambda>] compensation: unit -> unit)
+        : TableStep<'OutPhase, 'K, 'V> =
+        TableThunk (
+            Unchecked.defaultof<Graph>,
+            fun () ->
+                try
+                    (body ()).EvalValue()
+                finally
+                    compensation ()
+        )
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Using<'D, 'P, 'OutPhase, 'K, 'V when 'D :> IDisposable>
+        (resource: 'D, [<InlineIfLambda>] body: 'D -> TableStep<'P, 'K, 'V>)
+        : TableStep<'OutPhase, 'K, 'V> =
+        TableRunner.UsingStep (resource, body)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.For
+        (header: MemoTableHeader<'Budget, 'Cutoff, 'KC, 'DM, 'CY, 'GR, 'K, 'V>, [<InlineIfLambda>] body: unit -> TableStep<'Phase, 'K, 'V>)
+        : ConfiguredMemoTable<'Budget, 'Cutoff, 'KC, 'DM, 'CY, 'GR, 'Phase, 'K, 'V> =
+        ConfiguredMemoTable<'Budget, 'Cutoff, 'KC, 'DM, 'CY, 'GR, 'Phase, 'K, 'V>(header, body)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.For(sequence: seq<'Item>, [<InlineIfLambda>] body: 'Item -> TableStep<'P, 'K, unit>) : TableStep<'OutPhase, 'K, unit> =
+        TableThunk (
+            Unchecked.defaultof<Graph>,
+            fun () ->
+                for item in sequence do
+                    (body item).EvalValue()
+        )
+
+    /// <summary>Bounds resident payloads to at most <c>maxEntries</c> entries (each weighing <c>1</c>).</summary>
+    /// <exception cref="T:System.ArgumentException"><c>maxEntries</c> is negative.</exception>
+    [<CustomOperation("maxEntries")>]
+    member inline _.MaxEntries
+        (header: MemoTableHeader<NoTableBudget, 'Cutoff, 'KC, 'DM, 'CY, 'GR, 'K, 'V>, maxEntries: int)
+        : MemoTableHeader<HasTableBudget, 'Cutoff, 'KC, 'DM, 'CY, 'GR, 'K, 'V> =
+        if maxEntries < 0 then
+            invalidArg (nameof maxEntries) "maxEntries must be non-negative."
+
+        MemoTableHeader<HasTableBudget, 'Cutoff, 'KC, 'DM, 'CY, 'GR, 'K, 'V>(
+            int64 maxEntries,
+            ValueNone,
+            header.ValueComparer,
+            header.Cutoff,
+            header.KeyComparer,
+            header.MaxDormantNodes,
+            header.OnCycle,
+            header.ExplicitGraph
+        )
+
+    /// <summary>Bounds resident payload weights to <c>maxWeight</c> using <c>weigh</c> (clamping negative weights to <c>0L</c>).</summary>
+    /// <exception cref="T:System.ArgumentException"><c>maxWeight</c> is negative.</exception>
+    /// <exception cref="T:System.ArgumentNullException"><c>weigh</c> is null.</exception>
+    [<CustomOperation("maxWeight")>]
+    member inline _.MaxWeight
+        (header: MemoTableHeader<NoTableBudget, 'Cutoff, 'KC, 'DM, 'CY, 'GR, 'K, 'V>, maxWeight: int64, weigh: 'V -> int64)
+        : MemoTableHeader<HasTableBudget, 'Cutoff, 'KC, 'DM, 'CY, 'GR, 'K, 'V> =
+        if maxWeight < 0L then
+            invalidArg (nameof maxWeight) "maxWeight must be non-negative."
+
+        if isNull (box weigh) then
+            nullArg (nameof weigh)
+
+        MemoTableHeader<HasTableBudget, 'Cutoff, 'KC, 'DM, 'CY, 'GR, 'K, 'V>(
+            maxWeight,
+            ValueSome weigh,
+            header.ValueComparer,
+            header.Cutoff,
+            header.KeyComparer,
+            header.MaxDormantNodes,
+            header.OnCycle,
+            header.ExplicitGraph
+        )
+
+    /// <summary>Selects <c>comparer</c> for resident output cutoff (evicted dirty slots wake conservatively).</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>comparer</c> is null.</exception>
+    [<CustomOperation("comparer")>]
+    member inline _.Comparer
+        (header: MemoTableHeader<'Budget, NoTableCutoff, 'KC, 'DM, 'CY, 'GR, 'K, 'V>, comparer: IEqualityComparer<'V>)
+        : MemoTableHeader<'Budget, HasTableValueCmp, 'KC, 'DM, 'CY, 'GR, 'K, 'V> =
+        if isNull (box comparer) then
+            nullArg (nameof comparer)
+
+        MemoTableHeader<'Budget, HasTableValueCmp, 'KC, 'DM, 'CY, 'GR, 'K, 'V>(
+            header.MaxWeight,
+            header.Weigh,
+            ValueSome comparer,
+            HasTableValueCmp (),
+            header.KeyComparer,
+            header.MaxDormantNodes,
+            header.OnCycle,
+            header.ExplicitGraph
+        )
+
+    /// <summary>Retains <c>stampOf value</c> across payload eviction for eviction-invariant output cutoff.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>stampOf</c> is null.</exception>
+    [<CustomOperation("stamp")>]
+    member inline _.Stamp
+        (header: MemoTableHeader<'Budget, NoTableCutoff, 'KC, 'DM, 'CY, 'GR, 'K, 'V>, stampOf: 'V -> 'Stamp)
+        : MemoTableHeader<'Budget, TableStampSpec<'V, 'Stamp, NoStampCmp>, 'KC, 'DM, 'CY, 'GR, 'K, 'V> =
+        if isNull (box stampOf) then
+            nullArg (nameof stampOf)
+
+        MemoTableHeader<'Budget, TableStampSpec<'V, 'Stamp, NoStampCmp>, 'KC, 'DM, 'CY, 'GR, 'K, 'V>(
+            header.MaxWeight,
+            header.Weigh,
+            ValueNone,
+            TableStampSpec<'V, 'Stamp, NoStampCmp>(stampOf, ValueNone),
+            header.KeyComparer,
+            header.MaxDormantNodes,
+            header.OnCycle,
+            header.ExplicitGraph
+        )
+
+    /// <summary>Overrides equality on stamps computed by <c>stamp</c>.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>stampComparer</c> is null.</exception>
+    [<CustomOperation("stampComparer")>]
+    member inline _.StampComparer
+        (
+            header: MemoTableHeader<'Budget, TableStampSpec<'V, 'Stamp, NoStampCmp>, 'KC, 'DM, 'CY, 'GR, 'K, 'V>,
+            stampComparer: IEqualityComparer<'Stamp>
+        ) : MemoTableHeader<'Budget, TableStampSpec<'V, 'Stamp, HasStampCmp>, 'KC, 'DM, 'CY, 'GR, 'K, 'V> =
+        if isNull (box stampComparer) then
+            nullArg (nameof stampComparer)
+
+        MemoTableHeader<'Budget, TableStampSpec<'V, 'Stamp, HasStampCmp>, 'KC, 'DM, 'CY, 'GR, 'K, 'V>(
+            header.MaxWeight,
+            header.Weigh,
+            ValueNone,
+            TableStampSpec<'V, 'Stamp, HasStampCmp>(header.Cutoff.StampOf, ValueSome stampComparer),
+            header.KeyComparer,
+            header.MaxDormantNodes,
+            header.OnCycle,
+            header.ExplicitGraph
+        )
+
+    /// <summary>Overrides key lookup equality with <c>keyComparer</c> (supporting <c>null</c> keys when custom).</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>keyComparer</c> is null.</exception>
+    [<CustomOperation("keyComparer")>]
+    member inline _.KeyComparer
+        (header: MemoTableHeader<'Budget, 'Cutoff, NoTableKeyCmp, 'DM, 'CY, 'GR, 'K, 'V>, keyComparer: IEqualityComparer<'K>)
+        : MemoTableHeader<'Budget, 'Cutoff, HasTableKeyCmp, 'DM, 'CY, 'GR, 'K, 'V> =
+        if isNull (box keyComparer) then
+            nullArg (nameof keyComparer)
+
+        MemoTableHeader<'Budget, 'Cutoff, HasTableKeyCmp, 'DM, 'CY, 'GR, 'K, 'V>(
+            header.MaxWeight,
+            header.Weigh,
+            header.ValueComparer,
+            header.Cutoff,
+            ValueSome keyComparer,
+            header.MaxDormantNodes,
+            header.OnCycle,
+            header.ExplicitGraph
+        )
+
+    /// <summary>Caps unobserved skeleton slots retained before passive retirement at <c>maxDormantNodes</c>.</summary>
+    /// <exception cref="T:System.ArgumentException"><c>maxDormantNodes</c> is negative.</exception>
+    [<CustomOperation("maxDormant")>]
+    member inline _.MaxDormant
+        (header: MemoTableHeader<'Budget, 'Cutoff, 'KC, NoTableDormant, 'CY, 'GR, 'K, 'V>, maxDormantNodes: int)
+        : MemoTableHeader<'Budget, 'Cutoff, 'KC, HasTableDormant, 'CY, 'GR, 'K, 'V> =
+        if maxDormantNodes < 0 then
+            invalidArg (nameof maxDormantNodes) "maxDormantNodes must be non-negative."
+
+        MemoTableHeader<'Budget, 'Cutoff, 'KC, HasTableDormant, 'CY, 'GR, 'K, 'V>(
+            header.MaxWeight,
+            header.Weigh,
+            header.ValueComparer,
+            header.Cutoff,
+            header.KeyComparer,
+            maxDormantNodes,
+            header.OnCycle,
+            header.ExplicitGraph
+        )
+
+    /// <summary>Supplies a pure fallback <c>recover key</c> when an active key is read reentrantly.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>recover</c> is null.</exception>
+    [<CustomOperation("onCycle")>]
+    member inline _.OnCycle
+        (header: MemoTableHeader<'Budget, 'Cutoff, 'KC, 'DM, NoTableCycle, 'GR, 'K, 'V>, recover: 'K -> 'V)
+        : MemoTableHeader<'Budget, 'Cutoff, 'KC, 'DM, HasTableCycle, 'GR, 'K, 'V> =
+        if isNull (box recover) then
+            nullArg (nameof recover)
+
+        MemoTableHeader<'Budget, 'Cutoff, 'KC, 'DM, HasTableCycle, 'GR, 'K, 'V>(
+            header.MaxWeight,
+            header.Weigh,
+            header.ValueComparer,
+            header.Cutoff,
+            header.KeyComparer,
+            header.MaxDormantNodes,
+            ValueSome recover,
+            header.ExplicitGraph
+        )
+
+    /// <summary>Constructs the table on <c>graph</c> instead of resolving <c>Graph.Current</c>.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>graph</c> is null.</exception>
+    [<CustomOperation("graph")>]
+    member inline _.Graph
+        (header: MemoTableHeader<'Budget, 'Cutoff, 'KC, 'DM, 'CY, NoTableGraph, 'K, 'V>, graph: Graph)
+        : MemoTableHeader<'Budget, 'Cutoff, 'KC, 'DM, 'CY, HasTableGraph, 'K, 'V> =
+        if isNull (box graph) then
+            nullArg (nameof graph)
+
+        MemoTableHeader<'Budget, 'Cutoff, 'KC, 'DM, 'CY, HasTableGraph, 'K, 'V>(
+            header.MaxWeight,
+            header.Weigh,
+            header.ValueComparer,
+            header.Cutoff,
+            header.KeyComparer,
+            header.MaxDormantNodes,
+            header.OnCycle,
+            graph
+        )
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.MergeSources(source1: IReactive<'A>, source2: IReactive<'B>) : MergedReactive<'A, 'B> =
+        MergedReactive<'A, 'B>(source1, source2)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.MergeSources(_key: MemoTableKeyToken, source2: IReactive<'B>) : TableInput<'K, struct ('K * 'B)> =
+        let g = CeRuntime.RowSourceGraph source2
+
+        TableInput<'K, struct ('K * 'B)>(
+            (fun () ->
+                let k = InternalCeState.ReadTableKey<'K>()
+                let b = source2.ReadTracked ()
+                struct (k, b)),
+            g
+        )
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.MergeSources(source1: IReactive<'A>, _key: MemoTableKeyToken) : TableInput<'K, struct ('A * 'K)> =
+        let g = CeRuntime.RowSourceGraph source1
+
+        TableInput<'K, struct ('A * 'K)>(
+            (fun () ->
+                let a = source1.ReadTracked ()
+                let k = InternalCeState.ReadTableKey<'K>()
+                struct (a, k)),
+            g
+        )
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.MergeSources(source1: TableInput<'K, 'A>, source2: IReactive<'B>) : TableInput<'K, struct ('A * 'B)> =
+        let g = CeRuntime.CombineGraphs (source1.Graph, CeRuntime.RowSourceGraph source2)
+
+        TableInput<'K, struct ('A * 'B)>(
+            (fun () ->
+                let a = source1.ReadFn ()
+                let b = source2.ReadTracked ()
+                struct (a, b)),
+            g
+        )
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.MergeSources(source1: IReactive<'A>, source2: TableInput<'K, 'B>) : TableInput<'K, struct ('A * 'B)> =
+        let g = CeRuntime.CombineGraphs (CeRuntime.RowSourceGraph source1, source2.Graph)
+
+        TableInput<'K, struct ('A * 'B)>(
+            (fun () ->
+                let a = source1.ReadTracked ()
+                let b = source2.ReadFn ()
+                struct (a, b)),
+            g
+        )
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.MergeSources(source1: TableInput<'K, 'A>, source2: TableInput<'K, 'B>) : TableInput<'K, struct ('A * 'B)> =
+        let g = CeRuntime.CombineGraphs (source1.Graph, source2.Graph)
+
+        TableInput<'K, struct ('A * 'B)>(
+            (fun () ->
+                let a = source1.ReadFn ()
+                let b = source2.ReadFn ()
+                struct (a, b)),
+            g
+        )
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.BindReturn(_token: MemoTableKeyToken, f: 'K -> 'V) : TableStep<BoundPhase, 'K, 'V> =
+        TableRunner.BindReturnKey f
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.BindReturn(source: IReactive<'A>, f: 'A -> 'V) : TableStep<BoundPhase, 'K, 'V> =
+        TableRunner.BindReturnReactive (source, f)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.BindReturn(source: TableInput<'K, 'A>, f: 'A -> 'V) : TableStep<BoundPhase, 'K, 'V> =
+        TableRunner.BindReturnInput (source, f)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Bind(_token: MemoTableKeyToken, continuation: 'K -> TableStep<'P, 'K, 'V>) : TableStep<BoundPhase, 'K, 'V> =
+        TableRunner.BindKey continuation
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Bind(source: IReactive<'A>, continuation: 'A -> TableStep<'P, 'K, 'V>) : TableStep<BoundPhase, 'K, 'V> =
+        TableRunner.BindReactive (source, continuation)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Bind(source: TableInput<'K, 'A>, continuation: 'A -> TableStep<'P, 'K, 'V>) : TableStep<BoundPhase, 'K, 'V> =
+        TableRunner.BindInput (source, continuation)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Run(d: unit -> ConfiguredMemoTable<HasTableBudget, NoTableCutoff, 'KC, 'DM, 'CY, 'GR, 'Ph, 'K, 'V>) : MemoTable<'K, 'V> =
+        TableRunner.CreateValue (d ())
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Run(d: unit -> ConfiguredMemoTable<HasTableBudget, HasTableValueCmp, 'KC, 'DM, 'CY, 'GR, 'Ph, 'K, 'V>) : MemoTable<'K, 'V> =
+        TableRunner.CreateValue (d ())
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Run
+        (d: unit -> ConfiguredMemoTable<HasTableBudget, TableStampSpec<'V, 'Stamp, 'SC>, 'KC, 'DM, 'CY, 'GR, 'Ph, 'K, 'V>)
+        : MemoTable<'K, 'V> =
+        TableRunner.CreateStamp (d ())
+
+    [<CompilerMessage("A 'memoTable' expression requires 'maxEntries count' or 'maxWeight budget weigh' in its header.", 10402, IsError = true);
+      EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Run(_d: unit -> ConfiguredMemoTable<NoTableBudget, 'Cutoff, 'KC, 'DM, 'CY, 'GR, 'Ph, 'K, 'V>) : MemoTable<'K, 'V> =
+        invalidOp "A 'memoTable' expression requires 'maxEntries count' or 'maxWeight budget weigh' in its header."
+
+    [<CompilerMessage("A 'memoTable' expression requires 'maxEntries count' or 'maxWeight budget weigh' in its header.", 10402, IsError = true);
+      EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Run(_d: unit -> TableStep<'Ph, 'K, 'V>) : MemoTable<'K, 'V> =
+        invalidOp "A 'memoTable' expression requires 'maxEntries count' or 'maxWeight budget weigh' in its header."
+
 /// <summary>Computation expression builders and combinators explicitly gated behind <c>Ranvier.CE</c>.</summary>
 [<AutoOpen>]
 module Builders =
@@ -5578,6 +6363,9 @@ module Builders =
 
     /// <summary>Computation expression builder producing <c>Memo&lt;'U&gt;</c> nodes with closed Phase-2 bodies.</summary>
     let memo = MemoBuilder ()
+
+    /// <summary>Computation expression builder producing bounded reactive <c>MemoTable&lt;'K, 'V&gt;</c> instances.</summary>
+    let memoTable = MemoTableBuilder ()
 
     /// <summary>Computation expression builder producing <c>Effect</c> / <c>EffectOn</c> nodes with closed action bodies.</summary>
     let effect = EffectBuilder ()

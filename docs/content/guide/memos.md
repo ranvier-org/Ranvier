@@ -496,6 +496,11 @@ Disposal keeps the stored `10`; it does not refresh the memo to `20`.
 :::
 ::::
 
+:::tip Bounded per-key memoization
+When deriving large payloads across many keys under a memory budget — or releasing cached values on eviction and
+disposal — use a [`MemoTable<'K, 'V>`](memo-tables.md) (`memoTable { ... }`) instead of retaining one `Memo<'V>` per key.
+:::
+
 ## Performance
 
 Instruction counts for memo chains and diamonds, compared with other libraries and followed across commits, are on

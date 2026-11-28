@@ -11,6 +11,7 @@ release. For the public pre-CE equivalents and the internal runtime paths each b
 | --- | --- | --- |
 | `signal` | `Signal<'T>` | `comparer cmp` |
 | `memo` | `Memo<'T>` | `owning` and/or `comparer cmp`, or `option` alone; `debounce`/`throttle*`, `clock` |
+| `memoTable` | `MemoTable<'K, 'V>` | `maxEntries n` or `maxWeight w weigh` (required); `stamp stampOf` + optional `stampComparer cmp`, or `comparer cmp`; `keyComparer cmp`, `maxDormant n`, `onCycle f`, `graph g` |
 | `effect` | `unit` by default, `INode` with `node` | `node`; `debounce`/`throttle*`, `clock` |
 | `asyncMemo` | `AsyncMemo<'T>` | `owning`, `policy flightPolicy`; `debounce`/`throttle*`, `clock` |
 | `stream` | `StreamMemo<'Item>`, or `StreamMemo<'State>` when folding | `fold seed folder`; `debounce`/`throttle*`, `clock` |
@@ -109,6 +110,25 @@ remaining arms keep the graph's equality policy). The memo or boundary header `c
 **published outputs**. For example, ignoring case on a subscription name can keep the subscription alive
 across spelling changes. Ignoring case on its output can suppress a downstream notification after the
 computation has run.
+
+`memoTable` builds a bounded [`MemoTable<'K, 'V>`](memo-tables.md). Supply either `maxEntries count` or
+`maxWeight budget weigh`, bind `let! key = memoTable.key` alongside any reactive inputs (`let!` or `and!`), and
+return the derived value (tracking closes automatically before the terminal expression):
+
+```fsharp
+let parsedByPath (revision: Signal<int>) (parse: string -> int -> string array) =
+    memoTable {
+        maxEntries 128
+        stamp Array.length
+        let! path = memoTable.key
+        and! rev = revision
+        return parse path rev
+    }
+```
+
+Add `stamp stampOf` (with optional `stampComparer cmp`) to retain a lightweight fingerprint across payload
+eviction for exact downstream cutoff, or `comparer cmp` for resident value equality; add `keyComparer`,
+`maxDormant`, `onCycle`, or `graph` as needed.
 
 ## Async memos and streams
 
@@ -276,6 +296,7 @@ until evaluation.
 | --- | --- | --- | --- |
 | `Projection<'K,'V>` | `Projection.at key rows` reads `Get`. An absent key raises `KeyNotFoundException`. | `Projection.tryAt key rows` reads `TryGet` and yields `None` for an absent key. | `Projection.keys rows` reads the key array. |
 | `Lookup<'K,'V>` | `Lookup.at key lookup` reads `Get` and creates a cell on demand. | `Lookup.tryAt key lookup` reads a live cell. An absent cell yields `None` without creating a cell or subscribing. | A lookup has an open key domain. |
+| `MemoTable<'K,'V>` | `MemoTable.at key table` reads `Get` (compatible with `tryRead`, `withComparer`, and timing operators). | `MemoTable.tryAt key table` reads `TryGet` and yields `Reading<'V>` (`Ready`, `Pending`, or `Failed`). | A memo table has an open key domain under an LRU budget. |
 | `KeyedCollection<'K,'V>` | `KeyedCollection.at key store` | `KeyedCollection.tryAt key store` | `KeyedCollection.keys store` |
 
 The keyed collection forms delegate to `store.Rows`. A pending or failed row can still suspend or fail an
@@ -327,6 +348,7 @@ directly; `Create*`, `CombinatorMemos.*` and the `Editable` constructor listed u
 | `memo` with `option` | `createOptionMemo` | Public `createOptionMemo` semantics, on the static source graph or `Graph.Current`. |
 | `memo` ends in `return!` of a selected memo, including alternative tails | `Signal.bind`, `Memo.bind`, or `createMemoWithOn` | Public `Signal.bind` or `Memo.bind` for a simple default source, otherwise the `internal` split bind on the outer graph. The binder owns newly created children. |
 | `memo` uses previous output, sequential binds, branching or an imperative body | `createMemo`, `createMemoWithComparer`, `createMemoWith`, or `createOwningMemoWithComparer` | `internal` `Memo.Create` or `Memo.CreateWithComparer`. The outer static source supplies the graph when available, otherwise `Graph.Current`. |
+| `memoTable` derives per-key values under an entry or weight budget | `MemoTable.Create`, `MemoTable.CreateWeighted`, `MemoTable.CreateByStamp`, or `MemoTable.CreateByStampWeighted` | Public `MemoTable.Create*` on the explicit `graph`, outer static source graph, or `Graph.Current`, swapping and restoring the per-call key around tracked binds and closing tracking for the terminal expression. |
 | `effect` consumes a static key, optionally with `node` | `createEffectOn` or `createEffectOnWithComparer` | `internal` `EffectOn<'Key>.Create` or `EffectOn<'Key>.CreateWithComparer` on the source graph. |
 | `effect` uses sequential binds or a body with no binds | `createEffect` or `createEffectNode` (with `untrack` around closed actions) | `internal` `Effect.Create` on the outer source graph or `Graph.Current`. With binds the terminal action is untracked. |
 | `asyncMemo` consumes a static key | `createAsyncOn`, `createAsyncWithOn`, `createAsyncOnWithPolicy`, `createOwningAsyncOnWithPolicy`, `AsyncMemo.bind`/`bindWithPolicy`, or `AsyncSource.bind` | `internal` `AsyncMemo.CreateOn` on the source graph, with the selected policy and ownership. |

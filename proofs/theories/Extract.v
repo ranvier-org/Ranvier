@@ -2,7 +2,7 @@ From stdpp Require Import prelude gmap.
 From Stdlib Require Extraction.
 From Stdlib Require Import ZArith.
 From Ranvier.Base Require Import Prelude Syntax.
-From Ranvier.Pure Require Import ObserverSet SourceList State Marking Engine Optimised.
+From Ranvier.Pure Require Import ObserverSet SourceList State Marking Engine Optimised MemoTable MemoTableFastPaths.
 
 (** ** The end-state view *)
 
@@ -167,4 +167,4 @@ Qed.
 Extraction Language OCaml.
 Set Extraction Output Directory ".".
 
-Extraction "engine.ml" trace_of observed observed_mode current_flags.
+Extraction "engine.ml" trace_of observed observed_mode mt_observed current_flags.

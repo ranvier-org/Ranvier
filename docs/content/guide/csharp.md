@@ -160,6 +160,8 @@ The remaining factories cover async values, boundaries, scopes and collections.
 | `Memo(() => …)` | `createMemo` |
 | `Memo(previous => …, seed)` | `createMemo`, with the previous value or `seed` |
 | `OwningMemo(() => …)` | `createMemoWith` |
+| `MemoTable(maxEntries, key => …)`, `MemoTableWeighted(maxWeight, weigh, key => …)` | `MemoTable.Create`, `MemoTable.CreateWeighted`; see [Memo tables](memo-tables.md) |
+| `MemoTableByStamp(maxEntries, stampOf, key => …)`, `MemoTableByStampWeighted(maxWeight, weigh, stampOf, key => …)` | `MemoTable.CreateByStamp`, `MemoTable.CreateByStampWeighted` |
 | `Editable(() => …)`, `Draft(() => …)` | `createEditable`, `createDraft` |
 | `Effect(() => …)`, returning the `Effect`: dispose it to stop the effect early | `createEffect` |
 | `EffectOn(() => …, value => …)` | `createEffectOn` |
@@ -261,6 +263,25 @@ An equal signal write keeps its stored value. A memo caches its new result but s
 downstream work when it compares equal. Pending/error state transitions still propagate.
 Omit the comparer to use `GraphOptions.Equality`; null comparers throw `ArgumentNullException`.
 See [Equality](equality.md#per-node-comparers) for comparer failures and supported factories.
+
+### Bounded memo tables
+
+Use `MemoTable`, `MemoTableWeighted`, `MemoTableByStamp`, or `MemoTableByStampWeighted` when deriving heavy
+per-key values under an LRU entry or weight budget (see [Memo tables](memo-tables.md)):
+
+```csharp
+var revision = Signal(1);
+var parsed = MemoTableByStamp(
+    maxEntries: 64,
+    stampOf: bytes => bytes.Length,
+    compute: (string path) => System.Text.Encoding.UTF8.GetBytes($"{path}@{revision.Value}"));
+
+var length = Memo(() => parsed.Get("readme.md").Length);
+```
+
+`MemoTableByStamp` and `MemoTableByStampWeighted` retain the lightweight stamp across payload eviction so
+downstream memos and effects still cut off when an evicted key recomputes an equal stamp. Optional parameters
+configure `comparer` / `stampComparer`, `keyComparer`, `maxDormantNodes`, and `onCycle`.
 
 ## Async values
 

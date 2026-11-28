@@ -1416,4 +1416,25 @@ let all (scale: int) : Case list =
                     "Ranvier (stream)", workload Workloads.streamRestart
                     "Ranvier (async memo, CancelPrevious)", workload Workloads.flightRestart
                 ]
+        yield!
+            scenario
+                "memotable-hit"
+                $"read a warm resident key from a %d{Workloads.MemoTableWorkingSet}-entry MemoTable"
+                (50000 * scale)
+                [ "Ranvier", workload Workloads.memoTableHit ]
+        yield!
+            scenario
+                "memotable-evict-cutoff"
+                $"write a source under %d{Workloads.MemoTableWorkingSet} effects over an %d{Workloads.MemoTableEvictBudget}-entry MemoTable whose stamp is unchanged"
+                (500 * scale)
+                [
+                    "Ranvier (StampMemoTable)", workload (Workloads.memoTableEvictCutoff true)
+                    "Ranvier (ValueMemoTable)", workload (Workloads.memoTableEvictCutoff false)
+                ]
+        yield!
+            scenario
+                "memotable-churn"
+                "read a fresh key per step through a 16-resident, 16-dormant MemoTable"
+                (2000 * scale)
+                [ "Ranvier", workload Workloads.memoTableChurn ]
     ]

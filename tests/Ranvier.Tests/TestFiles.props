@@ -44,6 +44,7 @@
         <Compile Include="$(MSBuildThisFileDirectory)Projections.fs" Link="Projections.fs" />
         <Compile Include="$(MSBuildThisFileDirectory)TrimmedPass.fs" Link="TrimmedPass.fs" />
         <Compile Include="$(MSBuildThisFileDirectory)Lookups.fs" Link="Lookups.fs" />
+        <Compile Include="$(MSBuildThisFileDirectory)MemoTables.fs" Link="MemoTables.fs" />
         <Compile Include="$(MSBuildThisFileDirectory)MemoScopes.fs" Link="MemoScopes.fs" />
         <Compile Include="$(MSBuildThisFileDirectory)MemoPurity.fs" Link="MemoPurity.fs" />
         <Compile Include="$(MSBuildThisFileDirectory)ScopeContexts.fs" Link="ScopeContexts.fs" />

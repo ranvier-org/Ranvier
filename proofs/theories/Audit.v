@@ -1,8 +1,8 @@
 From Ranvier.Base Require Import Prelude.
 From Ranvier.Reference Require Import Properties.
-From Ranvier.Pure Require Import ObserverSet SourceList Witnesses State Edges Marking Check Runs Scheduler Ownership WholeGraph Refinement Optimised Ledger Collections Concurrency Extensions Deltas FastPaths Combinators.
+From Ranvier.Pure Require Import ObserverSet SourceList Witnesses State Edges Marking Check Runs Scheduler Ownership WholeGraph Refinement Optimised Ledger Collections Concurrency Extensions Deltas FastPaths Combinators MemoTable MemoTableWitnesses MemoTableFastPaths.
 From Ranvier.Conformance Require Check.
-From Ranvier.Heap Require ObserverSet SourceList Ghost Marking Run Scheduler Ownership Adequacy Collections Concurrency Extensions Deltas.
+From Ranvier.Heap Require ObserverSet SourceList Ghost Marking Run Scheduler Ownership Adequacy Collections Concurrency Extensions Deltas MemoTable.
 From Ranvier Require Extract.
 
 (** One [Print Assumptions] per theorem; [check.sh] compares the output with its allowlist. *)
@@ -559,3 +559,42 @@ Print Assumptions map2_zip_status_precedence_eq.
 Print Assumptions split_bind_inner_tick_eq.
 Print Assumptions ce_dispatch_and_nested_eval_eq.
 Print Assumptions merge_sources_nary_precedence_eq.
+Print Assumptions memotable_create_slot_pure_caller_ok.
+Print Assumptions memotable_body_pure_enforced.
+Print Assumptions memotable_slot_sharing_and_dedup.
+Print Assumptions memotable_retire_key_preserves_coherent.
+Print Assumptions memotable_dispose_passive_teardown.
+Print Assumptions refill_clean_preserves_graph_and_unannounced.
+Print Assumptions recompute_evicted_cutoff_sound.
+Print Assumptions memotable_inv_preserved.
+Print Assumptions resolve_check_evicted_cutoff_no_refill.
+Print Assumptions memotable_exact_refines_family.
+Print Assumptions memotable_settled_refines_family.
+Print Assumptions unbounded_family_refines_memotable.
+Print Assumptions memotable_no_lost_wakeups.
+Print Assumptions get_pin_survives_nested_eviction.
+Print Assumptions pre_track_fanout_coherence.
+Print Assumptions cycle_throw_and_recover_eviction_invariant.
+Print Assumptions compute_throw_and_pending_recovery.
+Print Assumptions stamp_or_comparer_throw_contained.
+Print Assumptions weigh_throw_and_clamp_contained.
+Print Assumptions nondeterministic_compute_evict_falsified.
+Print Assumptions unsound_stamp_collision_falsified.
+Print Assumptions unpinned_pre_track_retire_falsified.
+Print Assumptions detached_without_stamp_stale_falsified.
+Print Assumptions unreset_stamp_across_error_falsified.
+Print Assumptions current_owner_slot_create_pure_falsified.
+Print Assumptions unannounced_clobbered_by_refill_falsified.
+Print Assumptions packed_slot_flags_bijection.
+Print Assumptions clean_resident_get_fast_eq.
+Print Assumptions weighted_lru_refines_demonic_eviction.
+Print Assumptions oversized_item_bypass_preserves_cache.
+Print Assumptions refill_cursor_inplace_hit.
+Print Assumptions memotable_at_descriptor_refines_get_and_try_get.
+Print Assumptions memotable_ce_reentrant_key_and_closed_tail_eq.
+Print Assumptions unrestored_table_key_clobbers_outer_falsified.
+Print Assumptions Ranvier.Heap.MemoTable.lru_ring_ops_spec.
+Print Assumptions Ranvier.Heap.MemoTable.slot_get_and_refill_spec.
+Print Assumptions Ranvier.Heap.MemoTable.slot_evict_and_retire_spec.
+Print Assumptions Ranvier.Heap.MemoTable.memotable_dispose_spec.
+Print Assumptions Ranvier.Heap.MemoTable.heap_memotable_adequacy.

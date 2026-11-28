@@ -29,6 +29,10 @@ let option_map f = function
 | Some a -> Some (f a)
 | None -> None
 
+type ('a, 'b) sum =
+| Inl of 'a
+| Inr of 'b
+
 type ('a, 'b) prod =
 | Pair of 'a * 'b
 
@@ -123,6 +127,20 @@ module Nat =
                | O -> False
                | S m' -> eqb n' m')
 
+  (** val leb : nat -> nat -> bool **)
+
+  let rec leb n0 m0 =
+    match n0 with
+    | O -> True
+    | S n' -> (match m0 with
+               | O -> False
+               | S m' -> leb n' m')
+
+  (** val ltb : nat -> nat -> bool **)
+
+  let ltb n0 m0 =
+    leb (S n0) m0
+
   (** val max : nat -> nat -> nat **)
 
   let rec max n0 m0 =
@@ -143,6 +161,12 @@ module Nat =
                | O -> Right
                | S n2 -> eq_dec n1 n2)
  end
+
+(** val map : ('a1 -> 'a2) -> 'a1 list -> 'a2 list **)
+
+let rec map f = function
+| Nil -> Nil
+| Cons (a, l0) -> Cons ((f a), (map f l0))
 
 (** val seq : nat -> nat -> nat list **)
 
@@ -209,6 +233,15 @@ let rec forallb f = function
 | Cons (a, l0) -> (match f a with
                    | True -> forallb f l0
                    | False -> False)
+
+(** val filter : ('a1 -> bool) -> 'a1 list -> 'a1 list **)
+
+let rec filter f = function
+| Nil -> Nil
+| Cons (x, l0) ->
+  (match f x with
+   | True -> Cons (x, (filter f l0))
+   | False -> filter f l0)
 
 (** val le_lt_dec : nat -> nat -> sumbool **)
 
@@ -283,12 +316,12 @@ let rec list_to_set h h0 h1 = function
 | Nil -> empty0 h0
 | Cons (x, l0) -> union0 h1 (singleton0 h x) (list_to_set h h0 h1 l0)
 
-type ('a, 'b) filter = __ -> ('a -> decision) -> 'b -> 'b
+type ('a, 'b) filter0 = __ -> ('a -> decision) -> 'b -> 'b
 
-(** val filter0 : ('a1, 'a2) filter -> ('a1 -> decision) -> 'a2 -> 'a2 **)
+(** val filter1 : ('a1, 'a2) filter0 -> ('a1 -> decision) -> 'a2 -> 'a2 **)
 
-let filter0 filter1 h x =
-  filter1 __ h x
+let filter1 filter2 h x =
+  filter2 __ h x
 
 type 'm mBind = __ -> __ -> (__ -> 'm) -> 'm -> 'm
 
@@ -837,6 +870,13 @@ module Z =
        | Zneg y' -> compOpp (Pos.compare x' y')
        | _ -> Lt)
 
+  (** val leb : z -> z -> bool **)
+
+  let leb x y =
+    match compare x y with
+    | Gt -> False
+    | _ -> True
+
   (** val ltb : z -> z -> bool **)
 
   let ltb x y =
@@ -858,6 +898,13 @@ module Z =
                  | Zneg q -> Pos.eqb p q
                  | _ -> False)
 
+  (** val max : z -> z -> z **)
+
+  let max n0 m0 =
+    match compare n0 m0 with
+    | Lt -> m0
+    | _ -> n0
+
   (** val to_nat : z -> nat **)
 
   let to_nat = function
@@ -875,6 +922,57 @@ module Z =
   let of_N = function
   | N0 -> Z0
   | Npos p -> Zpos p
+
+  (** val pos_div_eucl : positive -> z -> (z, z) prod **)
+
+  let rec pos_div_eucl a b =
+    match a with
+    | XI a' ->
+      let Pair (q, r) = pos_div_eucl a' b in
+      let r' = add (mul (Zpos (XO XH)) r) (Zpos XH) in
+      (match ltb r' b with
+       | True -> Pair ((mul (Zpos (XO XH)) q), r')
+       | False -> Pair ((add (mul (Zpos (XO XH)) q) (Zpos XH)), (sub r' b)))
+    | XO a' ->
+      let Pair (q, r) = pos_div_eucl a' b in
+      let r' = mul (Zpos (XO XH)) r in
+      (match ltb r' b with
+       | True -> Pair ((mul (Zpos (XO XH)) q), r')
+       | False -> Pair ((add (mul (Zpos (XO XH)) q) (Zpos XH)), (sub r' b)))
+    | XH ->
+      (match leb (Zpos (XO XH)) b with
+       | True -> Pair (Z0, (Zpos XH))
+       | False -> Pair ((Zpos XH), Z0))
+
+  (** val div_eucl : z -> z -> (z, z) prod **)
+
+  let div_eucl a b =
+    match a with
+    | Z0 -> Pair (Z0, Z0)
+    | Zpos a' ->
+      (match b with
+       | Z0 -> Pair (Z0, a)
+       | Zpos _ -> pos_div_eucl a' b
+       | Zneg b' ->
+         let Pair (q, r) = pos_div_eucl a' (Zpos b') in
+         (match r with
+          | Z0 -> Pair ((opp q), Z0)
+          | _ -> Pair ((opp (add q (Zpos XH))), (add b r))))
+    | Zneg a' ->
+      (match b with
+       | Z0 -> Pair (Z0, a)
+       | Zpos _ ->
+         let Pair (q, r) = pos_div_eucl a' b in
+         (match r with
+          | Z0 -> Pair ((opp q), Z0)
+          | _ -> Pair ((opp (add q (Zpos XH))), (sub b r)))
+       | Zneg b' ->
+         let Pair (q, r) = pos_div_eucl a' (Zpos b') in Pair (q, (opp r)))
+
+  (** val modulo : z -> z -> z **)
+
+  let modulo a b =
+    let Pair (_, r) = div_eucl a b in r
 
   (** val quotrem : z -> z -> (z, z) prod **)
 
@@ -1122,8 +1220,8 @@ module Coq_list =
   | Nil -> Nil
   | Cons (x0, l0) ->
     (match decide (x x0) with
-     | Left -> Cons (x0, (filter0 (fun _ -> list_filter) x l0))
-     | Right -> filter0 (fun _ -> list_filter) x l0)
+     | Left -> Cons (x0, (filter1 (fun _ -> list_filter) x l0))
+     | Right -> filter1 (fun _ -> list_filter) x l0)
 
   (** val list_elem_of_dec :
       ('a1, 'a1) relDecision -> ('a1, 'a1 list) relDecision **)
@@ -3367,7 +3465,7 @@ let owner_with_error f x =
 
 let owner_without l x =
   { o_children =
-    (filter0 (fun _ -> Coq_list.list_filter) (fun x0 ->
+    (filter1 (fun _ -> Coq_list.list_filter) (fun x0 ->
       not_dec
         (and_dec (decide_rel Coq_Nat.eq_dec x0.l_child l.l_child)
           (decide_rel Coq_Nat.eq_dec x0.l_acquired l.l_acquired)))
@@ -3594,7 +3692,7 @@ let prev_var =
 (** val without_prev : env -> env **)
 
 let without_prev e =
-  filter0 (fun _ -> Coq_list.list_filter) (fun x ->
+  filter1 (fun _ -> Coq_list.list_filter) (fun x ->
     not_dec (decide_rel Coq_Nat.eq_dec (fst x) prev_var)) e
 
 (** val detached : owner_id -> unit0 m -> unit0 m **)
@@ -5511,6 +5609,1115 @@ and odrain = function
       m_bind (m_modify (with_queue_head (S s.g_queue_head))) (fun _ ->
         m_bind (oexecute_effect f n0) (fun _ -> odrain f))
     | None -> m_modify (fun s0 -> with_queue Nil (with_queue_head O s0)))
+
+(** val cycle_detected_failure : val0 **)
+
+let cycle_detected_failure =
+  Zneg (XI XH)
+
+(** val disposed_table_failure : val0 **)
+
+let disposed_table_failure =
+  Zneg (XO (XO XH))
+
+type slot_payload =
+| SlotNonValue
+| SlotResident of val0 * val0 option
+| SlotEvicted of val0 option
+
+type mt_rule_expr =
+| MREConst of z
+| MREKey
+| MRESig of nat
+| MREGet of mt_rule_expr
+| MREAdd of mt_rule_expr * mt_rule_expr
+| MREMul of mt_rule_expr * mt_rule_expr
+| MREMod2 of mt_rule_expr
+| MREIfPos of mt_rule_expr * mt_rule_expr * mt_rule_expr
+| MREThrow of z
+| MREImpureCreate
+
+type mt_cutoff_spec =
+| MCSByComparer
+| MCSByStampId
+| MCSByStampMod10
+| MCSByStampConst0
+| MCSByStampThrowOn of z * z
+
+type mt_cycle_spec =
+| MCYThrow
+| MCYRecoverConst of z
+| MCYRecoverKeyPlus of z
+
+type mt_weigh_spec =
+| MWUnit
+| MWValueClamp
+| MWThrowOn of z * z
+
+type mt_config = { mtc_max_weight : nat; mtc_max_dormant : nat;
+                   mtc_cutoff : mt_cutoff_spec; mtc_cycle : mt_cycle_spec;
+                   mtc_weigh : mt_weigh_spec; mtc_body : mt_rule_expr }
+
+type mt_op =
+| MOpSetSignal of nat * z
+| MOpGet of z
+| MOpTryGet of z
+| MOpPureCallerGet of z
+| MOpEvict of z
+| MOpFlush
+| MOpBatch of mt_op list
+| MOpAddEffect of nat * mt_rule_expr
+| MOpDisposeTable
+
+type mt_obs_item =
+| MObsGet of z * outcome
+| MObsEffectRun of nat * z
+| MObsSlotRuns of z * nat
+| MObsTableStats of nat * nat * nat
+
+type mt_rt_slot = { mrs_key : z; mrs_fresh : freshness;
+                    mrs_payload : slot_payload; mrs_weight : nat;
+                    mrs_deps_sigs : nat list; mrs_deps_keys : z list;
+                    mrs_obs_effs : nat list; mrs_obs_keys : z list;
+                    mrs_runs : nat; mrs_pins : nat; mrs_active : bool }
+
+type mt_rt_eff = { mre_id : nat; mre_body : mt_rule_expr;
+                   mre_fresh : freshness; mre_deps_sigs : nat list;
+                   mre_deps_keys : z list; mre_runs : nat }
+
+type mt_rt_state = { mrt_cfg : mt_config; mrt_disposed : bool;
+                     mrt_batch : nat; mrt_sigs : (nat, z) prod list;
+                     mrt_slots : mt_rt_slot list; mrt_lru : z list;
+                     mrt_dormant : z list; mrt_effs : mt_rt_eff list;
+                     mrt_trace : mt_obs_item list }
+
+(** val assoc_lookup_nat : nat -> (nat, 'a1) prod list -> 'a1 option **)
+
+let rec assoc_lookup_nat i = function
+| Nil -> None
+| Cons (p, rest) ->
+  let Pair (i0, a) = p in
+  (match Nat.eqb i i0 with
+   | True -> Some a
+   | False -> assoc_lookup_nat i rest)
+
+(** val assoc_set_nat :
+    nat -> 'a1 -> (nat, 'a1) prod list -> (nat, 'a1) prod list **)
+
+let rec assoc_set_nat i a = function
+| Nil -> Cons ((Pair (i, a)), Nil)
+| Cons (p, rest) ->
+  let Pair (i0, a0) = p in
+  (match Nat.eqb i i0 with
+   | True -> Cons ((Pair (i, a)), rest)
+   | False -> Cons ((Pair (i0, a0)), (assoc_set_nat i a rest)))
+
+(** val find_rt_slot : z -> mt_rt_slot list -> mt_rt_slot option **)
+
+let rec find_rt_slot k = function
+| Nil -> None
+| Cons (sl, rest) ->
+  (match Z.eqb k sl.mrs_key with
+   | True -> Some sl
+   | False -> find_rt_slot k rest)
+
+(** val upsert_rt_slot : mt_rt_slot -> mt_rt_slot list -> mt_rt_slot list **)
+
+let rec upsert_rt_slot sl = function
+| Nil -> Cons (sl, Nil)
+| Cons (sl0, rest) ->
+  (match Z.eqb sl.mrs_key sl0.mrs_key with
+   | True -> Cons (sl, rest)
+   | False -> Cons (sl0, (upsert_rt_slot sl rest)))
+
+(** val delete_rt_slot : z -> mt_rt_slot list -> mt_rt_slot list **)
+
+let rec delete_rt_slot k = function
+| Nil -> Nil
+| Cons (sl0, rest) ->
+  (match Z.eqb k sl0.mrs_key with
+   | True -> rest
+   | False -> Cons (sl0, (delete_rt_slot k rest)))
+
+(** val mem_nat : nat -> nat list -> bool **)
+
+let rec mem_nat x = function
+| Nil -> False
+| Cons (y, r) -> (match Nat.eqb x y with
+                  | True -> True
+                  | False -> mem_nat x r)
+
+(** val mem_Z : z -> z list -> bool **)
+
+let rec mem_Z x = function
+| Nil -> False
+| Cons (y, r) -> (match Z.eqb x y with
+                  | True -> True
+                  | False -> mem_Z x r)
+
+(** val add_nodup_nat : nat -> nat list -> nat list **)
+
+let add_nodup_nat x xs =
+  match mem_nat x xs with
+  | True -> xs
+  | False -> app xs (Cons (x, Nil))
+
+(** val add_nodup_Z : z -> z list -> z list **)
+
+let add_nodup_Z x xs =
+  match mem_Z x xs with
+  | True -> xs
+  | False -> app xs (Cons (x, Nil))
+
+(** val remove_Z : z -> z list -> z list **)
+
+let rec remove_Z x = function
+| Nil -> Nil
+| Cons (y, r) ->
+  (match Z.eqb x y with
+   | True -> remove_Z x r
+   | False -> Cons (y, (remove_Z x r)))
+
+(** val touch_mru_Z : z -> z list -> z list **)
+
+let touch_mru_Z x xs =
+  Cons (x, (remove_Z x xs))
+
+(** val eval_mt_stamp : mt_cutoff_spec -> z -> outcome **)
+
+let eval_mt_stamp cs v =
+  match cs with
+  | MCSByStampId -> Ok v
+  | MCSByStampMod10 -> Ok (Z.modulo v (Zpos (XO (XI (XO XH)))))
+  | MCSByStampThrowOn (bad, err) ->
+    (match Z.eqb v bad with
+     | True -> Fail err
+     | False -> Ok v)
+  | _ -> Ok Z0
+
+(** val eval_mt_weigh : mt_weigh_spec -> z -> (nat, z) sum option **)
+
+let eval_mt_weigh ws v =
+  match ws with
+  | MWUnit -> Some (Inl (S O))
+  | MWValueClamp -> Some (Inl (Z.to_nat (Z.max Z0 v)))
+  | MWThrowOn (bad, err) ->
+    (match Z.eqb v bad with
+     | True -> Some (Inr err)
+     | False -> Some (Inl (S O)))
+
+(** val rt_total_weight : mt_rt_slot list -> z list -> nat **)
+
+let rec rt_total_weight slots = function
+| Nil -> O
+| Cons (k, rest) ->
+  let w = match find_rt_slot k slots with
+          | Some sl -> sl.mrs_weight
+          | None -> O
+  in
+  add w (rt_total_weight slots rest)
+
+(** val rt_evict_one_key : z -> mt_rt_state -> mt_rt_state **)
+
+let rt_evict_one_key k st =
+  match find_rt_slot k st.mrt_slots with
+  | Some sl ->
+    (match match negb (Nat.eqb sl.mrs_pins O) with
+           | True -> True
+           | False -> sl.mrs_active with
+     | True -> st
+     | False ->
+       let next_p =
+         match sl.mrs_payload with
+         | SlotResident (_, ms) ->
+           (match st.mrt_cfg.mtc_cutoff with
+            | MCSByComparer -> SlotEvicted None
+            | _ -> SlotEvicted ms)
+         | x -> x
+       in
+       let sl' = { mrs_key = sl.mrs_key; mrs_fresh = sl.mrs_fresh;
+         mrs_payload = next_p; mrs_weight = O; mrs_deps_sigs =
+         sl.mrs_deps_sigs; mrs_deps_keys = sl.mrs_deps_keys; mrs_obs_effs =
+         sl.mrs_obs_effs; mrs_obs_keys = sl.mrs_obs_keys; mrs_runs =
+         sl.mrs_runs; mrs_pins = sl.mrs_pins; mrs_active = sl.mrs_active }
+       in
+       { mrt_cfg = st.mrt_cfg; mrt_disposed = st.mrt_disposed; mrt_batch =
+       st.mrt_batch; mrt_sigs = st.mrt_sigs; mrt_slots =
+       (upsert_rt_slot sl' st.mrt_slots); mrt_lru = (remove_Z k st.mrt_lru);
+       mrt_dormant = st.mrt_dormant; mrt_effs = st.mrt_effs; mrt_trace =
+       st.mrt_trace })
+  | None -> st
+
+(** val find_tail_evictable : mt_rt_slot list -> z list -> z option **)
+
+let rec find_tail_evictable slots = function
+| Nil -> None
+| Cons (k, rest) ->
+  (match find_tail_evictable slots rest with
+   | Some kv -> Some kv
+   | None ->
+     (match find_rt_slot k slots with
+      | Some sl ->
+        (match match Nat.eqb sl.mrs_pins O with
+               | True -> negb sl.mrs_active
+               | False -> False with
+         | True -> Some k
+         | False -> None)
+      | None -> Some k))
+
+(** val rt_trim_lru : nat -> mt_rt_state -> mt_rt_state **)
+
+let rec rt_trim_lru fuel st =
+  match fuel with
+  | O -> st
+  | S f ->
+    (match Nat.ltb st.mrt_cfg.mtc_max_weight
+             (rt_total_weight st.mrt_slots st.mrt_lru) with
+     | True ->
+       (match find_tail_evictable st.mrt_slots st.mrt_lru with
+        | Some kv -> rt_trim_lru f (rt_evict_one_key kv st)
+        | None -> st)
+     | False -> st)
+
+(** val rt_retire_one_key : z -> mt_rt_state -> mt_rt_state **)
+
+let rt_retire_one_key k st =
+  match find_rt_slot k st.mrt_slots with
+  | Some sl ->
+    (match match match match Nat.eqb sl.mrs_pins O with
+                       | True -> negb sl.mrs_active
+                       | False -> False with
+                 | True -> Nat.eqb (length sl.mrs_obs_effs) O
+                 | False -> False with
+           | True -> Nat.eqb (length sl.mrs_obs_keys) O
+           | False -> False with
+     | True ->
+       let slots1 =
+         map (fun s0 -> { mrs_key = s0.mrs_key; mrs_fresh = s0.mrs_fresh;
+           mrs_payload = s0.mrs_payload; mrs_weight = s0.mrs_weight;
+           mrs_deps_sigs = s0.mrs_deps_sigs; mrs_deps_keys =
+           s0.mrs_deps_keys; mrs_obs_effs = s0.mrs_obs_effs; mrs_obs_keys =
+           (remove_Z k s0.mrs_obs_keys); mrs_runs = s0.mrs_runs; mrs_pins =
+           s0.mrs_pins; mrs_active = s0.mrs_active })
+           (delete_rt_slot k st.mrt_slots)
+       in
+       { mrt_cfg = st.mrt_cfg; mrt_disposed = st.mrt_disposed; mrt_batch =
+       st.mrt_batch; mrt_sigs = st.mrt_sigs; mrt_slots = slots1; mrt_lru =
+       (remove_Z k st.mrt_lru); mrt_dormant = (remove_Z k st.mrt_dormant);
+       mrt_effs = st.mrt_effs; mrt_trace = st.mrt_trace }
+     | False -> st)
+  | None ->
+    { mrt_cfg = st.mrt_cfg; mrt_disposed = st.mrt_disposed; mrt_batch =
+      st.mrt_batch; mrt_sigs = st.mrt_sigs; mrt_slots = st.mrt_slots;
+      mrt_lru = (remove_Z k st.mrt_lru); mrt_dormant =
+      (remove_Z k st.mrt_dormant); mrt_effs = st.mrt_effs; mrt_trace =
+      st.mrt_trace }
+
+(** val find_tail_retirable : mt_rt_slot list -> z list -> z option **)
+
+let rec find_tail_retirable slots = function
+| Nil -> None
+| Cons (k, rest) ->
+  (match find_tail_retirable slots rest with
+   | Some kv -> Some kv
+   | None ->
+     (match find_rt_slot k slots with
+      | Some sl ->
+        (match match match match Nat.eqb sl.mrs_pins O with
+                           | True -> negb sl.mrs_active
+                           | False -> False with
+                     | True -> Nat.eqb (length sl.mrs_obs_effs) O
+                     | False -> False with
+               | True -> Nat.eqb (length sl.mrs_obs_keys) O
+               | False -> False with
+         | True -> Some k
+         | False -> None)
+      | None -> Some k))
+
+(** val rt_trim_dormant : nat -> mt_rt_state -> mt_rt_state **)
+
+let rec rt_trim_dormant fuel st =
+  match fuel with
+  | O -> st
+  | S f ->
+    (match Nat.ltb st.mrt_cfg.mtc_max_dormant (length st.mrt_dormant) with
+     | True ->
+       (match find_tail_retirable st.mrt_slots st.mrt_dormant with
+        | Some kv -> rt_trim_dormant f (rt_retire_one_key kv st)
+        | None -> st)
+     | False -> st)
+
+(** val mark_eff_list_dirty : nat list -> mt_rt_eff list -> mt_rt_eff list **)
+
+let mark_eff_list_dirty ids effs =
+  map (fun ef ->
+    match mem_nat ef.mre_id ids with
+    | True ->
+      { mre_id = ef.mre_id; mre_body = ef.mre_body; mre_fresh = Dirty;
+        mre_deps_sigs = ef.mre_deps_sigs; mre_deps_keys = ef.mre_deps_keys;
+        mre_runs = ef.mre_runs }
+    | False -> ef) effs
+
+(** val mark_eff_list_check : nat list -> mt_rt_eff list -> mt_rt_eff list **)
+
+let mark_eff_list_check ids effs =
+  map (fun ef ->
+    match mem_nat ef.mre_id ids with
+    | True ->
+      let fr' = match ef.mre_fresh with
+                | Clean -> Check
+                | x -> x in
+      { mre_id = ef.mre_id; mre_body = ef.mre_body; mre_fresh = fr';
+      mre_deps_sigs = ef.mre_deps_sigs; mre_deps_keys = ef.mre_deps_keys;
+      mre_runs = ef.mre_runs }
+    | False -> ef) effs
+
+(** val propagate_slot_check : nat -> z list -> mt_rt_state -> mt_rt_state **)
+
+let rec propagate_slot_check fuel obs_keys st =
+  match fuel with
+  | O -> st
+  | S f ->
+    fold_left (fun acc ko ->
+      match find_rt_slot ko acc.mrt_slots with
+      | Some sl ->
+        (match sl.mrs_fresh with
+         | Clean ->
+           let sl' = { mrs_key = sl.mrs_key; mrs_fresh = Check; mrs_payload =
+             sl.mrs_payload; mrs_weight = sl.mrs_weight; mrs_deps_sigs =
+             sl.mrs_deps_sigs; mrs_deps_keys = sl.mrs_deps_keys;
+             mrs_obs_effs = sl.mrs_obs_effs; mrs_obs_keys = sl.mrs_obs_keys;
+             mrs_runs = sl.mrs_runs; mrs_pins = sl.mrs_pins; mrs_active =
+             sl.mrs_active }
+           in
+           let acc1 = { mrt_cfg = acc.mrt_cfg; mrt_disposed =
+             acc.mrt_disposed; mrt_batch = acc.mrt_batch; mrt_sigs =
+             acc.mrt_sigs; mrt_slots = (upsert_rt_slot sl' acc.mrt_slots);
+             mrt_lru = acc.mrt_lru; mrt_dormant = acc.mrt_dormant; mrt_effs =
+             (mark_eff_list_check sl.mrs_obs_effs acc.mrt_effs); mrt_trace =
+             acc.mrt_trace }
+           in
+           propagate_slot_check f sl.mrs_obs_keys acc1
+         | _ -> acc)
+      | None -> acc) obs_keys st
+
+(** val propagate_slot_dirty :
+    nat -> nat list -> z list -> mt_rt_state -> mt_rt_state **)
+
+let propagate_slot_dirty fuel obs_effs obs_keys st =
+  let st0 = { mrt_cfg = st.mrt_cfg; mrt_disposed = st.mrt_disposed;
+    mrt_batch = st.mrt_batch; mrt_sigs = st.mrt_sigs; mrt_slots =
+    st.mrt_slots; mrt_lru = st.mrt_lru; mrt_dormant = st.mrt_dormant;
+    mrt_effs = (mark_eff_list_dirty obs_effs st.mrt_effs); mrt_trace =
+    st.mrt_trace }
+  in
+  fold_left (fun acc ko ->
+    match find_rt_slot ko acc.mrt_slots with
+    | Some sl ->
+      let sl' = { mrs_key = sl.mrs_key; mrs_fresh = Dirty; mrs_payload =
+        sl.mrs_payload; mrs_weight = sl.mrs_weight; mrs_deps_sigs =
+        sl.mrs_deps_sigs; mrs_deps_keys = sl.mrs_deps_keys; mrs_obs_effs =
+        sl.mrs_obs_effs; mrs_obs_keys = sl.mrs_obs_keys; mrs_runs =
+        sl.mrs_runs; mrs_pins = sl.mrs_pins; mrs_active = sl.mrs_active }
+      in
+      let acc1 = { mrt_cfg = acc.mrt_cfg; mrt_disposed = acc.mrt_disposed;
+        mrt_batch = acc.mrt_batch; mrt_sigs = acc.mrt_sigs; mrt_slots =
+        (upsert_rt_slot sl' acc.mrt_slots); mrt_lru = acc.mrt_lru;
+        mrt_dormant = acc.mrt_dormant; mrt_effs =
+        (mark_eff_list_check sl.mrs_obs_effs acc.mrt_effs); mrt_trace =
+        acc.mrt_trace }
+      in
+      propagate_slot_check fuel sl.mrs_obs_keys acc1
+    | None -> acc) obs_keys st0
+
+(** val rt_set_pin : z -> z -> mt_rt_state -> mt_rt_state **)
+
+let rt_set_pin k delta st =
+  match find_rt_slot k st.mrt_slots with
+  | Some sl ->
+    let p' = Z.to_nat (Z.max Z0 (Z.add (Z.of_nat sl.mrs_pins) delta)) in
+    let sl' = { mrs_key = sl.mrs_key; mrs_fresh = sl.mrs_fresh; mrs_payload =
+      sl.mrs_payload; mrs_weight = sl.mrs_weight; mrs_deps_sigs =
+      sl.mrs_deps_sigs; mrs_deps_keys = sl.mrs_deps_keys; mrs_obs_effs =
+      sl.mrs_obs_effs; mrs_obs_keys = sl.mrs_obs_keys; mrs_runs =
+      sl.mrs_runs; mrs_pins = p'; mrs_active = sl.mrs_active }
+    in
+    { mrt_cfg = st.mrt_cfg; mrt_disposed = st.mrt_disposed; mrt_batch =
+    st.mrt_batch; mrt_sigs = st.mrt_sigs; mrt_slots =
+    (upsert_rt_slot sl' st.mrt_slots); mrt_lru = st.mrt_lru; mrt_dormant =
+    st.mrt_dormant; mrt_effs = st.mrt_effs; mrt_trace = st.mrt_trace }
+  | None -> st
+
+(** val rt_link_slot_observer_key : z -> z -> mt_rt_state -> mt_rt_state **)
+
+let rt_link_slot_observer_key src_k obs_k st =
+  match find_rt_slot src_k st.mrt_slots with
+  | Some sl ->
+    let sl' = { mrs_key = sl.mrs_key; mrs_fresh = sl.mrs_fresh; mrs_payload =
+      sl.mrs_payload; mrs_weight = sl.mrs_weight; mrs_deps_sigs =
+      sl.mrs_deps_sigs; mrs_deps_keys = sl.mrs_deps_keys; mrs_obs_effs =
+      sl.mrs_obs_effs; mrs_obs_keys = (add_nodup_Z obs_k sl.mrs_obs_keys);
+      mrs_runs = sl.mrs_runs; mrs_pins = sl.mrs_pins; mrs_active =
+      sl.mrs_active }
+    in
+    { mrt_cfg = st.mrt_cfg; mrt_disposed = st.mrt_disposed; mrt_batch =
+    st.mrt_batch; mrt_sigs = st.mrt_sigs; mrt_slots =
+    (upsert_rt_slot sl' st.mrt_slots); mrt_lru = st.mrt_lru; mrt_dormant =
+    (remove_Z src_k st.mrt_dormant); mrt_effs = st.mrt_effs; mrt_trace =
+    st.mrt_trace }
+  | None -> st
+
+(** val rt_detach_slot_from_keys : z -> mt_rt_state -> mt_rt_state **)
+
+let rt_detach_slot_from_keys self_k st =
+  let slots' =
+    map (fun s0 ->
+      let obs_k' = remove_Z self_k s0.mrs_obs_keys in
+      { mrs_key = s0.mrs_key; mrs_fresh = s0.mrs_fresh; mrs_payload =
+      s0.mrs_payload; mrs_weight = s0.mrs_weight; mrs_deps_sigs =
+      s0.mrs_deps_sigs; mrs_deps_keys = s0.mrs_deps_keys; mrs_obs_effs =
+      s0.mrs_obs_effs; mrs_obs_keys = obs_k'; mrs_runs = s0.mrs_runs;
+      mrs_pins = s0.mrs_pins; mrs_active = s0.mrs_active }) st.mrt_slots
+  in
+  { mrt_cfg = st.mrt_cfg; mrt_disposed = st.mrt_disposed; mrt_batch =
+  st.mrt_batch; mrt_sigs = st.mrt_sigs; mrt_slots = slots'; mrt_lru =
+  st.mrt_lru; mrt_dormant = st.mrt_dormant; mrt_effs = st.mrt_effs;
+  mrt_trace = st.mrt_trace }
+
+(** val rt_eval_expr :
+    nat -> z -> mt_rule_expr -> nat list -> z list -> mt_rt_state ->
+    (((mt_rt_state, outcome) prod, nat list) prod, z list) prod **)
+
+let rec rt_eval_expr fuel self_key e d_sigs d_keys st =
+  match fuel with
+  | O ->
+    Pair ((Pair ((Pair (st, (Fail (Zneg (XI (XI (XO (XO (XO (XI XH)))))))))),
+      d_sigs)), d_keys)
+  | S f ->
+    (match e with
+     | MREConst c -> Pair ((Pair ((Pair (st, (Ok c))), d_sigs)), d_keys)
+     | MREKey -> Pair ((Pair ((Pair (st, (Ok self_key))), d_sigs)), d_keys)
+     | MRESig sid ->
+       let v =
+         match assoc_lookup_nat sid st.mrt_sigs with
+         | Some x -> x
+         | None -> Z0
+       in
+       Pair ((Pair ((Pair (st, (Ok v))), (add_nodup_nat sid d_sigs))), d_keys)
+     | MREGet ke ->
+       let Pair (p, dk1) = rt_eval_expr f self_key ke d_sigs d_keys st in
+       let Pair (p0, ds1) = p in
+       let Pair (st1, rk) = p0 in
+       (match rk with
+        | Ok target_k ->
+          let is_cyc =
+            match find_rt_slot target_k st1.mrt_slots with
+            | Some sl -> sl.mrs_active
+            | None -> False
+          in
+          let dk2 =
+            match is_cyc with
+            | True -> dk1
+            | False -> add_nodup_Z target_k dk1
+          in
+          Pair ((Pair ((rt_get_slot f target_k st1), ds1)), dk2)
+        | Fail err -> Pair ((Pair ((Pair (st1, (Fail err))), ds1)), dk1))
+     | MREAdd (a, b) ->
+       let Pair (p, dk1) = rt_eval_expr f self_key a d_sigs d_keys st in
+       let Pair (p0, ds1) = p in
+       let Pair (st1, ra) = p0 in
+       (match ra with
+        | Ok va ->
+          let Pair (p1, dk2) = rt_eval_expr f self_key b ds1 dk1 st1 in
+          let Pair (p2, ds2) = p1 in
+          let Pair (st2, rb) = p2 in
+          (match rb with
+           | Ok vb ->
+             Pair ((Pair ((Pair (st2, (Ok (Z.add va vb)))), ds2)), dk2)
+           | Fail err -> Pair ((Pair ((Pair (st2, (Fail err))), ds2)), dk2))
+        | Fail err -> Pair ((Pair ((Pair (st1, (Fail err))), ds1)), dk1))
+     | MREMul (a, b) ->
+       let Pair (p, dk1) = rt_eval_expr f self_key a d_sigs d_keys st in
+       let Pair (p0, ds1) = p in
+       let Pair (st1, ra) = p0 in
+       (match ra with
+        | Ok va ->
+          let Pair (p1, dk2) = rt_eval_expr f self_key b ds1 dk1 st1 in
+          let Pair (p2, ds2) = p1 in
+          let Pair (st2, rb) = p2 in
+          (match rb with
+           | Ok vb ->
+             Pair ((Pair ((Pair (st2, (Ok (Z.mul va vb)))), ds2)), dk2)
+           | Fail err -> Pair ((Pair ((Pair (st2, (Fail err))), ds2)), dk2))
+        | Fail err -> Pair ((Pair ((Pair (st1, (Fail err))), ds1)), dk1))
+     | MREMod2 a ->
+       let Pair (p, dk1) = rt_eval_expr f self_key a d_sigs d_keys st in
+       let Pair (p0, ds1) = p in
+       let Pair (st1, ra) = p0 in
+       (match ra with
+        | Ok va ->
+          Pair ((Pair ((Pair (st1, (Ok (Z.modulo va (Zpos (XO XH)))))),
+            ds1)), dk1)
+        | Fail err -> Pair ((Pair ((Pair (st1, (Fail err))), ds1)), dk1))
+     | MREIfPos (c, tb, fb) ->
+       let Pair (p, dk1) = rt_eval_expr f self_key c d_sigs d_keys st in
+       let Pair (p0, ds1) = p in
+       let Pair (st1, rc) = p0 in
+       (match rc with
+        | Ok vc ->
+          (match Z.ltb Z0 vc with
+           | True -> rt_eval_expr f self_key tb ds1 dk1 st1
+           | False -> rt_eval_expr f self_key fb ds1 dk1 st1)
+        | Fail err -> Pair ((Pair ((Pair (st1, (Fail err))), ds1)), dk1))
+     | MREThrow err -> Pair ((Pair ((Pair (st, (Fail err))), d_sigs)), d_keys)
+     | MREImpureCreate ->
+       Pair ((Pair ((Pair (st, (Fail pure_scope_failure))), d_sigs)), d_keys))
+
+(** val rt_ensure_current : nat -> z -> mt_rt_state -> mt_rt_state **)
+
+and rt_ensure_current fuel k st =
+  match fuel with
+  | O -> st
+  | S f ->
+    (match find_rt_slot k st.mrt_slots with
+     | Some sl ->
+       (match sl.mrs_fresh with
+        | Clean -> st
+        | Check ->
+          let st_walk =
+            fold_left (fun acc dk -> rt_ensure_current f dk acc)
+              sl.mrs_deps_keys st
+          in
+          (match find_rt_slot k st_walk.mrt_slots with
+           | Some sl_w ->
+             (match sl_w.mrs_fresh with
+              | Clean -> st_walk
+              | Check ->
+                let sl_cl = { mrs_key = sl_w.mrs_key; mrs_fresh = Clean;
+                  mrs_payload = sl_w.mrs_payload; mrs_weight =
+                  sl_w.mrs_weight; mrs_deps_sigs = sl_w.mrs_deps_sigs;
+                  mrs_deps_keys = sl_w.mrs_deps_keys; mrs_obs_effs =
+                  sl_w.mrs_obs_effs; mrs_obs_keys = sl_w.mrs_obs_keys;
+                  mrs_runs = sl_w.mrs_runs; mrs_pins = sl_w.mrs_pins;
+                  mrs_active = sl_w.mrs_active }
+                in
+                { mrt_cfg = st_walk.mrt_cfg; mrt_disposed =
+                st_walk.mrt_disposed; mrt_batch = st_walk.mrt_batch;
+                mrt_sigs = st_walk.mrt_sigs; mrt_slots =
+                (upsert_rt_slot sl_cl st_walk.mrt_slots); mrt_lru =
+                st_walk.mrt_lru; mrt_dormant = st_walk.mrt_dormant;
+                mrt_effs = st_walk.mrt_effs; mrt_trace = st_walk.mrt_trace }
+              | Dirty -> rt_recompute_slot f k True st_walk)
+           | None -> st_walk)
+        | Dirty -> rt_recompute_slot f k True st)
+     | None ->
+       let init_sl = { mrs_key = k; mrs_fresh = Dirty; mrs_payload =
+         SlotNonValue; mrs_weight = O; mrs_deps_sigs = Nil; mrs_deps_keys =
+         Nil; mrs_obs_effs = Nil; mrs_obs_keys = Nil; mrs_runs = O;
+         mrs_pins = (S O); mrs_active = False }
+       in
+       let st_ins = { mrt_cfg = st.mrt_cfg; mrt_disposed = st.mrt_disposed;
+         mrt_batch = st.mrt_batch; mrt_sigs = st.mrt_sigs; mrt_slots =
+         (upsert_rt_slot init_sl st.mrt_slots); mrt_lru = st.mrt_lru;
+         mrt_dormant = (touch_mru_Z k st.mrt_dormant); mrt_effs =
+         st.mrt_effs; mrt_trace = st.mrt_trace }
+       in
+       let st_re = rt_recompute_slot f k True st_ins in
+       rt_trim_dormant (S (length st_re.mrt_dormant))
+         (rt_set_pin k (Zneg XH) st_re))
+
+(** val rt_recompute_slot : nat -> z -> bool -> mt_rt_state -> mt_rt_state **)
+
+and rt_recompute_slot fuel k count_run st =
+  match fuel with
+  | O -> st
+  | S f ->
+    (match find_rt_slot k st.mrt_slots with
+     | Some sl0 ->
+       let prev_p = sl0.mrs_payload in
+       let runs' =
+         match count_run with
+         | True -> S sl0.mrs_runs
+         | False -> sl0.mrs_runs
+       in
+       let sl_act = { mrs_key = k; mrs_fresh = Clean; mrs_payload = prev_p;
+         mrs_weight = sl0.mrs_weight; mrs_deps_sigs = Nil; mrs_deps_keys =
+         Nil; mrs_obs_effs = sl0.mrs_obs_effs; mrs_obs_keys =
+         sl0.mrs_obs_keys; mrs_runs = runs'; mrs_pins = (S sl0.mrs_pins);
+         mrs_active = True }
+       in
+       let st_det =
+         rt_detach_slot_from_keys k { mrt_cfg = st.mrt_cfg; mrt_disposed =
+           st.mrt_disposed; mrt_batch = st.mrt_batch; mrt_sigs = st.mrt_sigs;
+           mrt_slots = (upsert_rt_slot sl_act st.mrt_slots); mrt_lru =
+           st.mrt_lru; mrt_dormant = st.mrt_dormant; mrt_effs = st.mrt_effs;
+           mrt_trace = st.mrt_trace }
+       in
+       let Pair (p, dk) =
+         rt_eval_expr f k st_det.mrt_cfg.mtc_body Nil Nil st_det
+       in
+       let Pair (p0, ds) = p in
+       let Pair (st_body, raw_res) = p0 in
+       let st_lnk =
+         fold_left (fun acc src_k -> rt_link_slot_observer_key src_k k acc)
+           dk st_body
+       in
+       (match find_rt_slot k st_lnk.mrt_slots with
+        | Some sl_post ->
+          let finish_err = fun _ ->
+            let sl_err = { mrs_key = k; mrs_fresh = Clean; mrs_payload =
+              SlotNonValue; mrs_weight = O; mrs_deps_sigs = ds;
+              mrs_deps_keys = dk; mrs_obs_effs = sl_post.mrs_obs_effs;
+              mrs_obs_keys = sl_post.mrs_obs_keys; mrs_runs =
+              sl_post.mrs_runs; mrs_pins = (pred sl_post.mrs_pins);
+              mrs_active = False }
+            in
+            let st_u = { mrt_cfg = st_lnk.mrt_cfg; mrt_disposed =
+              st_lnk.mrt_disposed; mrt_batch = st_lnk.mrt_batch; mrt_sigs =
+              st_lnk.mrt_sigs; mrt_slots =
+              (upsert_rt_slot sl_err st_lnk.mrt_slots); mrt_lru =
+              (remove_Z k st_lnk.mrt_lru); mrt_dormant = st_lnk.mrt_dormant;
+              mrt_effs = st_lnk.mrt_effs; mrt_trace = st_lnk.mrt_trace }
+            in
+            (match count_run with
+             | True ->
+               propagate_slot_dirty f sl_post.mrs_obs_effs
+                 sl_post.mrs_obs_keys st_u
+             | False -> st_u)
+          in
+          (match raw_res with
+           | Ok v ->
+             (match eval_mt_stamp st_lnk.mrt_cfg.mtc_cutoff v with
+              | Ok st_val ->
+                (match eval_mt_weigh st_lnk.mrt_cfg.mtc_weigh v with
+                 | Some s ->
+                   (match s with
+                    | Inl w_val ->
+                      let ms_opt =
+                        match st_lnk.mrt_cfg.mtc_cutoff with
+                        | MCSByComparer -> None
+                        | _ -> Some st_val
+                      in
+                      let moved =
+                        match negb count_run with
+                        | True ->
+                          (match prev_p with
+                           | SlotEvicted ms ->
+                             (match ms with
+                              | Some s0 ->
+                                (match ms_opt with
+                                 | Some s1 -> negb (Z.eqb s1 s0)
+                                 | None -> False)
+                              | None -> False)
+                           | _ -> False)
+                        | False ->
+                          (match st_lnk.mrt_cfg.mtc_cutoff with
+                           | MCSByComparer ->
+                             (match prev_p with
+                              | SlotResident (v0, _) -> negb (Z.eqb v v0)
+                              | _ -> True)
+                           | _ ->
+                             (match prev_p with
+                              | SlotNonValue -> True
+                              | SlotResident (_, ms) ->
+                                (match ms with
+                                 | Some s0 -> negb (Z.eqb st_val s0)
+                                 | None -> True)
+                              | SlotEvicted ms ->
+                                (match ms with
+                                 | Some s0 -> negb (Z.eqb st_val s0)
+                                 | None -> True)))
+                      in
+                      let oversized =
+                        Nat.ltb st_lnk.mrt_cfg.mtc_max_weight w_val
+                      in
+                      let final_p =
+                        match oversized with
+                        | True ->
+                          (match st_lnk.mrt_cfg.mtc_cutoff with
+                           | MCSByComparer -> SlotEvicted None
+                           | _ -> SlotEvicted (Some st_val))
+                        | False -> SlotResident (v, ms_opt)
+                      in
+                      let final_w =
+                        match oversized with
+                        | True -> O
+                        | False -> w_val
+                      in
+                      let lru' =
+                        match oversized with
+                        | True -> remove_Z k st_lnk.mrt_lru
+                        | False -> touch_mru_Z k st_lnk.mrt_lru
+                      in
+                      let sl_ok = { mrs_key = k; mrs_fresh = Clean;
+                        mrs_payload = final_p; mrs_weight = final_w;
+                        mrs_deps_sigs = ds; mrs_deps_keys = dk;
+                        mrs_obs_effs = sl_post.mrs_obs_effs; mrs_obs_keys =
+                        sl_post.mrs_obs_keys; mrs_runs = sl_post.mrs_runs;
+                        mrs_pins = (pred sl_post.mrs_pins); mrs_active =
+                        False }
+                      in
+                      let st_ok = { mrt_cfg = st_lnk.mrt_cfg; mrt_disposed =
+                        st_lnk.mrt_disposed; mrt_batch = st_lnk.mrt_batch;
+                        mrt_sigs = st_lnk.mrt_sigs; mrt_slots =
+                        (upsert_rt_slot sl_ok st_lnk.mrt_slots); mrt_lru =
+                        lru'; mrt_dormant = st_lnk.mrt_dormant; mrt_effs =
+                        st_lnk.mrt_effs; mrt_trace = st_lnk.mrt_trace }
+                      in
+                      let st_tr = rt_trim_lru (S (length st_ok.mrt_lru)) st_ok
+                      in
+                      (match moved with
+                       | True ->
+                         propagate_slot_dirty f sl_post.mrs_obs_effs
+                           sl_post.mrs_obs_keys st_tr
+                       | False -> st_tr)
+                    | Inr err -> finish_err err)
+                 | None -> finish_err (Zneg (XI (XI (XO (XO (XO (XI XH))))))))
+              | Fail err -> finish_err err)
+           | Fail err -> finish_err err)
+        | None -> st_lnk)
+     | None -> st)
+
+(** val rt_get_slot :
+    nat -> z -> mt_rt_state -> (mt_rt_state, outcome) prod **)
+
+and rt_get_slot fuel k st =
+  match st.mrt_disposed with
+  | True -> Pair (st, (Fail disposed_table_failure))
+  | False ->
+    (match fuel with
+     | O -> Pair (st, (Fail (Zneg (XI (XI (XO (XO (XO (XI XH)))))))))
+     | S f ->
+       (match find_rt_slot k st.mrt_slots with
+        | Some sl_pre ->
+          (match sl_pre.mrs_active with
+           | True ->
+             (match st.mrt_cfg.mtc_cycle with
+              | MCYThrow -> Pair (st, (Fail cycle_detected_failure))
+              | MCYRecoverConst c -> Pair (st, (Ok c))
+              | MCYRecoverKeyPlus d -> Pair (st, (Ok (Z.add k d))))
+           | False ->
+             let st_pin = rt_set_pin k (Zpos XH) st in
+             let st_cur = rt_ensure_current f k st_pin in
+             (match find_rt_slot k st_cur.mrt_slots with
+              | Some sl_cur ->
+                (match sl_cur.mrs_payload with
+                 | SlotNonValue ->
+                   Pair ((rt_set_pin k (Zneg XH) st_cur), (Fail (Zneg XH)))
+                 | SlotResident (v, _) ->
+                   let st_t = { mrt_cfg = st_cur.mrt_cfg; mrt_disposed =
+                     st_cur.mrt_disposed; mrt_batch = st_cur.mrt_batch;
+                     mrt_sigs = st_cur.mrt_sigs; mrt_slots =
+                     st_cur.mrt_slots; mrt_lru =
+                     (touch_mru_Z k st_cur.mrt_lru); mrt_dormant =
+                     st_cur.mrt_dormant; mrt_effs = st_cur.mrt_effs;
+                     mrt_trace = st_cur.mrt_trace }
+                   in
+                   Pair ((rt_set_pin k (Zneg XH) st_t), (Ok v))
+                 | SlotEvicted _ ->
+                   let st_ref = rt_recompute_slot f k False st_cur in
+                   (match find_rt_slot k st_ref.mrt_slots with
+                    | Some sl_r ->
+                      (match sl_r.mrs_payload with
+                       | SlotNonValue ->
+                         Pair ((rt_set_pin k (Zneg XH) st_ref), (Fail (Zneg
+                           XH)))
+                       | SlotResident (v, _) ->
+                         Pair ((rt_set_pin k (Zneg XH) st_ref), (Ok v))
+                       | SlotEvicted _ ->
+                         let Pair (p, _) =
+                           rt_eval_expr f k st_ref.mrt_cfg.mtc_body Nil Nil
+                             st_ref
+                         in
+                         let Pair (p0, _) = p in
+                         let Pair (_, r_direct) = p0 in
+                         Pair ((rt_set_pin k (Zneg XH) st_ref), r_direct))
+                    | None ->
+                      Pair ((rt_set_pin k (Zneg XH) st_ref), (Fail (Zneg (XI
+                        (XI (XO (XO (XO (XI XH)))))))))))
+              | None ->
+                Pair ((rt_set_pin k (Zneg XH) st_cur), (Fail (Zneg (XI (XI
+                  (XO (XO (XO (XI XH)))))))))))
+        | None ->
+          let init_sl = { mrs_key = k; mrs_fresh = Dirty; mrs_payload =
+            SlotNonValue; mrs_weight = O; mrs_deps_sigs = Nil;
+            mrs_deps_keys = Nil; mrs_obs_effs = Nil; mrs_obs_keys = Nil;
+            mrs_runs = O; mrs_pins = (S O); mrs_active = False }
+          in
+          let st_ins = { mrt_cfg = st.mrt_cfg; mrt_disposed =
+            st.mrt_disposed; mrt_batch = st.mrt_batch; mrt_sigs =
+            st.mrt_sigs; mrt_slots = (upsert_rt_slot init_sl st.mrt_slots);
+            mrt_lru = st.mrt_lru; mrt_dormant =
+            (touch_mru_Z k st.mrt_dormant); mrt_effs = st.mrt_effs;
+            mrt_trace = st.mrt_trace }
+          in
+          let st_re = rt_recompute_slot f k True st_ins in
+          let out_res =
+            match find_rt_slot k st_re.mrt_slots with
+            | Some sl_r ->
+              (match sl_r.mrs_payload with
+               | SlotNonValue -> Fail (Zneg XH)
+               | SlotResident (v, _) -> Ok v
+               | SlotEvicted _ ->
+                 let Pair (p, _) =
+                   rt_eval_expr f k st_re.mrt_cfg.mtc_body Nil Nil st_re
+                 in
+                 let Pair (p0, _) = p in let Pair (_, rd) = p0 in rd)
+            | None -> Fail (Zneg (XI (XI (XO (XO (XO (XI XH)))))))
+          in
+          let st_unp = rt_set_pin k (Zneg XH) st_re in
+          Pair ((rt_trim_dormant (S (length st_unp.mrt_dormant)) st_unp),
+          out_res)))
+
+(** val rt_detach_eff : nat -> mt_rt_state -> mt_rt_state **)
+
+let rt_detach_eff eid st =
+  let slots' =
+    map (fun s0 ->
+      let oe' = filter (fun x -> negb (Nat.eqb x eid)) s0.mrs_obs_effs in
+      { mrs_key = s0.mrs_key; mrs_fresh = s0.mrs_fresh; mrs_payload =
+      s0.mrs_payload; mrs_weight = s0.mrs_weight; mrs_deps_sigs =
+      s0.mrs_deps_sigs; mrs_deps_keys = s0.mrs_deps_keys; mrs_obs_effs = oe';
+      mrs_obs_keys = s0.mrs_obs_keys; mrs_runs = s0.mrs_runs; mrs_pins =
+      s0.mrs_pins; mrs_active = s0.mrs_active }) st.mrt_slots
+  in
+  { mrt_cfg = st.mrt_cfg; mrt_disposed = st.mrt_disposed; mrt_batch =
+  st.mrt_batch; mrt_sigs = st.mrt_sigs; mrt_slots = slots'; mrt_lru =
+  st.mrt_lru; mrt_dormant = st.mrt_dormant; mrt_effs = st.mrt_effs;
+  mrt_trace = st.mrt_trace }
+
+(** val rt_attach_eff_key : nat -> z -> mt_rt_state -> mt_rt_state **)
+
+let rt_attach_eff_key eid k st =
+  match find_rt_slot k st.mrt_slots with
+  | Some sl ->
+    let sl' = { mrs_key = sl.mrs_key; mrs_fresh = sl.mrs_fresh; mrs_payload =
+      sl.mrs_payload; mrs_weight = sl.mrs_weight; mrs_deps_sigs =
+      sl.mrs_deps_sigs; mrs_deps_keys = sl.mrs_deps_keys; mrs_obs_effs =
+      (add_nodup_nat eid sl.mrs_obs_effs); mrs_obs_keys = sl.mrs_obs_keys;
+      mrs_runs = sl.mrs_runs; mrs_pins = sl.mrs_pins; mrs_active =
+      sl.mrs_active }
+    in
+    { mrt_cfg = st.mrt_cfg; mrt_disposed = st.mrt_disposed; mrt_batch =
+    st.mrt_batch; mrt_sigs = st.mrt_sigs; mrt_slots =
+    (upsert_rt_slot sl' st.mrt_slots); mrt_lru = st.mrt_lru; mrt_dormant =
+    (remove_Z k st.mrt_dormant); mrt_effs = st.mrt_effs; mrt_trace =
+    st.mrt_trace }
+  | None -> st
+
+(** val find_rt_eff : nat -> mt_rt_eff list -> mt_rt_eff option **)
+
+let rec find_rt_eff eid = function
+| Nil -> None
+| Cons (ef, rest) ->
+  (match Nat.eqb eid ef.mre_id with
+   | True -> Some ef
+   | False -> find_rt_eff eid rest)
+
+(** val upsert_rt_eff : mt_rt_eff -> mt_rt_eff list -> mt_rt_eff list **)
+
+let rec upsert_rt_eff ef = function
+| Nil -> Cons (ef, Nil)
+| Cons (ef0, rest) ->
+  (match Nat.eqb ef.mre_id ef0.mre_id with
+   | True -> Cons (ef, rest)
+   | False -> Cons (ef0, (upsert_rt_eff ef rest)))
+
+(** val rt_run_one_effect : nat -> nat -> mt_rt_state -> mt_rt_state **)
+
+let rt_run_one_effect fuel eid st =
+  match find_rt_eff eid st.mrt_effs with
+  | Some ef0 ->
+    let st_chk =
+      match ef0.mre_fresh with
+      | Check ->
+        let st_w =
+          fold_left (fun acc k -> rt_ensure_current fuel k acc)
+            ef0.mre_deps_keys st
+        in
+        (match find_rt_eff eid st_w.mrt_effs with
+         | Some efw ->
+           (match efw.mre_fresh with
+            | Check ->
+              let ef_cl = { mre_id = efw.mre_id; mre_body = efw.mre_body;
+                mre_fresh = Clean; mre_deps_sigs = efw.mre_deps_sigs;
+                mre_deps_keys = efw.mre_deps_keys; mre_runs = efw.mre_runs }
+              in
+              { mrt_cfg = st_w.mrt_cfg; mrt_disposed = st_w.mrt_disposed;
+              mrt_batch = st_w.mrt_batch; mrt_sigs = st_w.mrt_sigs;
+              mrt_slots = st_w.mrt_slots; mrt_lru = st_w.mrt_lru;
+              mrt_dormant = st_w.mrt_dormant; mrt_effs =
+              (upsert_rt_eff ef_cl st_w.mrt_effs); mrt_trace =
+              st_w.mrt_trace }
+            | _ -> st_w)
+         | None -> st_w)
+      | _ -> st
+    in
+    (match find_rt_eff eid st_chk.mrt_effs with
+     | Some ef1 ->
+       (match ef1.mre_fresh with
+        | Dirty ->
+          let st_det = rt_detach_eff eid st_chk in
+          let Pair (p, dk) = rt_eval_expr fuel Z0 ef1.mre_body Nil Nil st_det
+          in
+          let Pair (p0, ds) = p in
+          let Pair (st_b, res) = p0 in
+          let st_att =
+            fold_left (fun acc k -> rt_attach_eff_key eid k acc) dk st_b
+          in
+          let out_v = match res with
+                      | Ok v -> v
+                      | Fail e -> e in
+          let ef_done = { mre_id = eid; mre_body = ef1.mre_body; mre_fresh =
+            Clean; mre_deps_sigs = ds; mre_deps_keys = dk; mre_runs = (S
+            ef1.mre_runs) }
+          in
+          { mrt_cfg = st_att.mrt_cfg; mrt_disposed = st_att.mrt_disposed;
+          mrt_batch = st_att.mrt_batch; mrt_sigs = st_att.mrt_sigs;
+          mrt_slots = st_att.mrt_slots; mrt_lru = st_att.mrt_lru;
+          mrt_dormant = st_att.mrt_dormant; mrt_effs =
+          (upsert_rt_eff ef_done st_att.mrt_effs); mrt_trace =
+          (app st_att.mrt_trace (Cons ((MObsEffectRun (eid, out_v)), Nil))) }
+        | _ -> st_chk)
+     | None -> st_chk)
+  | None -> st
+
+(** val rt_flush : nat -> mt_rt_state -> mt_rt_state **)
+
+let rt_flush fuel st =
+  match negb (Nat.eqb st.mrt_batch O) with
+  | True -> st
+  | False ->
+    let eids = map (fun m0 -> m0.mre_id) st.mrt_effs in
+    fold_left (fun acc eid -> rt_run_one_effect fuel eid acc) eids st
+
+(** val rt_exec_op : nat -> mt_op -> mt_rt_state -> mt_rt_state **)
+
+let rec rt_exec_op fuel op st =
+  match fuel with
+  | O -> st
+  | S f ->
+    (match op with
+     | MOpSetSignal (sid, v) ->
+       let same =
+         match assoc_lookup_nat sid st.mrt_sigs with
+         | Some cur -> Z.eqb cur v
+         | None -> False
+       in
+       (match same with
+        | True -> st
+        | False ->
+          let sigs' = assoc_set_nat sid v st.mrt_sigs in
+          let hit_slots =
+            filter (fun sl -> mem_nat sid sl.mrs_deps_sigs) st.mrt_slots
+          in
+          let slots1 =
+            map (fun sl ->
+              match mem_nat sid sl.mrs_deps_sigs with
+              | True ->
+                { mrs_key = sl.mrs_key; mrs_fresh = Dirty; mrs_payload =
+                  sl.mrs_payload; mrs_weight = sl.mrs_weight; mrs_deps_sigs =
+                  sl.mrs_deps_sigs; mrs_deps_keys = sl.mrs_deps_keys;
+                  mrs_obs_effs = sl.mrs_obs_effs; mrs_obs_keys =
+                  sl.mrs_obs_keys; mrs_runs = sl.mrs_runs; mrs_pins =
+                  sl.mrs_pins; mrs_active = sl.mrs_active }
+              | False -> sl) st.mrt_slots
+          in
+          let effs1 =
+            fold_left (fun acc sl -> mark_eff_list_check sl.mrs_obs_effs acc)
+              hit_slots st.mrt_effs
+          in
+          let effs2 =
+            map (fun ef ->
+              match mem_nat sid ef.mre_deps_sigs with
+              | True ->
+                { mre_id = ef.mre_id; mre_body = ef.mre_body; mre_fresh =
+                  Dirty; mre_deps_sigs = ef.mre_deps_sigs; mre_deps_keys =
+                  ef.mre_deps_keys; mre_runs = ef.mre_runs }
+              | False -> ef) effs1
+          in
+          let st1 = { mrt_cfg = st.mrt_cfg; mrt_disposed = st.mrt_disposed;
+            mrt_batch = st.mrt_batch; mrt_sigs = sigs'; mrt_slots = slots1;
+            mrt_lru = st.mrt_lru; mrt_dormant = st.mrt_dormant; mrt_effs =
+            effs2; mrt_trace = st.mrt_trace }
+          in
+          let st2 =
+            fold_left (fun acc sl ->
+              propagate_slot_check f sl.mrs_obs_keys acc) hit_slots st1
+          in
+          rt_flush f st2)
+     | MOpGet k ->
+       let Pair (st1, res) = rt_get_slot f k st in
+       { mrt_cfg = st1.mrt_cfg; mrt_disposed = st1.mrt_disposed; mrt_batch =
+       st1.mrt_batch; mrt_sigs = st1.mrt_sigs; mrt_slots = st1.mrt_slots;
+       mrt_lru = st1.mrt_lru; mrt_dormant = st1.mrt_dormant; mrt_effs =
+       st1.mrt_effs; mrt_trace =
+       (app st1.mrt_trace (Cons ((MObsGet (k, res)), Nil))) }
+     | MOpTryGet k ->
+       let Pair (st1, res) = rt_get_slot f k st in
+       { mrt_cfg = st1.mrt_cfg; mrt_disposed = st1.mrt_disposed; mrt_batch =
+       st1.mrt_batch; mrt_sigs = st1.mrt_sigs; mrt_slots = st1.mrt_slots;
+       mrt_lru = st1.mrt_lru; mrt_dormant = st1.mrt_dormant; mrt_effs =
+       st1.mrt_effs; mrt_trace =
+       (app st1.mrt_trace (Cons ((MObsGet (k, res)), Nil))) }
+     | MOpPureCallerGet k ->
+       let Pair (st1, res) = rt_get_slot f k st in
+       { mrt_cfg = st1.mrt_cfg; mrt_disposed = st1.mrt_disposed; mrt_batch =
+       st1.mrt_batch; mrt_sigs = st1.mrt_sigs; mrt_slots = st1.mrt_slots;
+       mrt_lru = st1.mrt_lru; mrt_dormant = st1.mrt_dormant; mrt_effs =
+       st1.mrt_effs; mrt_trace =
+       (app st1.mrt_trace (Cons ((MObsGet (k, res)), Nil))) }
+     | MOpEvict k -> rt_evict_one_key k st
+     | MOpFlush -> rt_flush f st
+     | MOpBatch ops ->
+       let st_in = { mrt_cfg = st.mrt_cfg; mrt_disposed = st.mrt_disposed;
+         mrt_batch = (S st.mrt_batch); mrt_sigs = st.mrt_sigs; mrt_slots =
+         st.mrt_slots; mrt_lru = st.mrt_lru; mrt_dormant = st.mrt_dormant;
+         mrt_effs = st.mrt_effs; mrt_trace = st.mrt_trace }
+       in
+       let st_mid =
+         fold_left (fun acc sub0 -> rt_exec_op f sub0 acc) ops st_in
+       in
+       let st_out = { mrt_cfg = st_mid.mrt_cfg; mrt_disposed =
+         st_mid.mrt_disposed; mrt_batch = (pred st_mid.mrt_batch); mrt_sigs =
+         st_mid.mrt_sigs; mrt_slots = st_mid.mrt_slots; mrt_lru =
+         st_mid.mrt_lru; mrt_dormant = st_mid.mrt_dormant; mrt_effs =
+         st_mid.mrt_effs; mrt_trace = st_mid.mrt_trace }
+       in
+       rt_flush f st_out
+     | MOpAddEffect (eid, body) ->
+       let ef = { mre_id = eid; mre_body = body; mre_fresh = Dirty;
+         mre_deps_sigs = Nil; mre_deps_keys = Nil; mre_runs = O }
+       in
+       let st1 = { mrt_cfg = st.mrt_cfg; mrt_disposed = st.mrt_disposed;
+         mrt_batch = st.mrt_batch; mrt_sigs = st.mrt_sigs; mrt_slots =
+         st.mrt_slots; mrt_lru = st.mrt_lru; mrt_dormant = st.mrt_dormant;
+         mrt_effs = (upsert_rt_eff ef st.mrt_effs); mrt_trace = st.mrt_trace }
+       in
+       rt_flush f st1
+     | MOpDisposeTable ->
+       { mrt_cfg = st.mrt_cfg; mrt_disposed = True; mrt_batch = st.mrt_batch;
+         mrt_sigs = st.mrt_sigs; mrt_slots = Nil; mrt_lru = Nil;
+         mrt_dormant = Nil; mrt_effs = st.mrt_effs; mrt_trace = st.mrt_trace })
+
+(** val mt_observed :
+    nat -> mt_config -> (nat, z) prod list -> mt_op list -> mt_obs_item list **)
+
+let mt_observed fuel cfg init_sigs ops =
+  let st0 = { mrt_cfg = cfg; mrt_disposed = False; mrt_batch = O; mrt_sigs =
+    init_sigs; mrt_slots = Nil; mrt_lru = Nil; mrt_dormant = Nil; mrt_effs =
+    Nil; mrt_trace = Nil }
+  in
+  let st_end = fold_left (fun acc op -> rt_exec_op fuel op acc) ops st0 in
+  let resident_cnt =
+    length
+      (filter (fun sl ->
+        match sl.mrs_payload with
+        | SlotResident (_, _) -> True
+        | _ -> False) st_end.mrt_slots)
+  in
+  app st_end.mrt_trace (Cons ((MObsTableStats ((length st_end.mrt_slots),
+    resident_cnt, (rt_total_weight st_end.mrt_slots st_end.mrt_lru))), Nil))
 
 type node_view = { v_id : node_id; v_kind : kind; v_value : val0;
                    v_status : status; v_failure : val0 option;

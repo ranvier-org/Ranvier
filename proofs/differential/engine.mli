@@ -20,6 +20,10 @@ type 'a option =
 
 val option_map : ('a1 -> 'a2) -> 'a1 option -> 'a2 option
 
+type ('a, 'b) sum =
+| Inl of 'a
+| Inr of 'b
+
 type ('a, 'b) prod =
 | Pair of 'a * 'b
 
@@ -60,10 +64,16 @@ module Nat :
  sig
   val eqb : nat -> nat -> bool
 
+  val leb : nat -> nat -> bool
+
+  val ltb : nat -> nat -> bool
+
   val max : nat -> nat -> nat
 
   val eq_dec : nat -> nat -> sumbool
  end
+
+val map : ('a1 -> 'a2) -> 'a1 list -> 'a2 list
 
 val seq : nat -> nat -> nat list
 
@@ -82,6 +92,8 @@ val fold_right : ('a2 -> 'a1 -> 'a1) -> 'a1 -> 'a2 list -> 'a1
 val existsb : ('a1 -> bool) -> 'a1 list -> bool
 
 val forallb : ('a1 -> bool) -> 'a1 list -> bool
+
+val filter : ('a1 -> bool) -> 'a1 list -> 'a1 list
 
 val le_lt_dec : nat -> nat -> sumbool
 
@@ -118,9 +130,9 @@ val singleton0 : ('a1, 'a2) singleton -> 'a1 -> 'a2
 val list_to_set :
   ('a1, 'a2) singleton -> 'a2 empty -> 'a2 union -> 'a1 list -> 'a2
 
-type ('a, 'b) filter = __ -> ('a -> decision) -> 'b -> 'b
+type ('a, 'b) filter0 = __ -> ('a -> decision) -> 'b -> 'b
 
-val filter0 : ('a1, 'a2) filter -> ('a1 -> decision) -> 'a2 -> 'a2
+val filter1 : ('a1, 'a2) filter0 -> ('a1 -> decision) -> 'a2 -> 'a2
 
 type 'm mBind = __ -> __ -> (__ -> 'm) -> 'm -> 'm
 
@@ -301,15 +313,25 @@ module Z :
 
   val compare : z -> z -> comparison
 
+  val leb : z -> z -> bool
+
   val ltb : z -> z -> bool
 
   val eqb : z -> z -> bool
+
+  val max : z -> z -> z
 
   val to_nat : z -> nat
 
   val of_nat : nat -> z
 
   val of_N : n -> z
+
+  val pos_div_eucl : positive -> z -> (z, z) prod
+
+  val div_eucl : z -> z -> (z, z) prod
+
+  val modulo : z -> z -> z
 
   val quotrem : z -> z -> (z, z) prod
 
@@ -1177,6 +1199,163 @@ val osettle_flush : nat -> unit0 m
 val orun_flush : nat -> unit0 m
 
 val odrain : nat -> unit0 m
+
+val cycle_detected_failure : val0
+
+val disposed_table_failure : val0
+
+type slot_payload =
+| SlotNonValue
+| SlotResident of val0 * val0 option
+| SlotEvicted of val0 option
+
+type mt_rule_expr =
+| MREConst of z
+| MREKey
+| MRESig of nat
+| MREGet of mt_rule_expr
+| MREAdd of mt_rule_expr * mt_rule_expr
+| MREMul of mt_rule_expr * mt_rule_expr
+| MREMod2 of mt_rule_expr
+| MREIfPos of mt_rule_expr * mt_rule_expr * mt_rule_expr
+| MREThrow of z
+| MREImpureCreate
+
+type mt_cutoff_spec =
+| MCSByComparer
+| MCSByStampId
+| MCSByStampMod10
+| MCSByStampConst0
+| MCSByStampThrowOn of z * z
+
+type mt_cycle_spec =
+| MCYThrow
+| MCYRecoverConst of z
+| MCYRecoverKeyPlus of z
+
+type mt_weigh_spec =
+| MWUnit
+| MWValueClamp
+| MWThrowOn of z * z
+
+type mt_config = { mtc_max_weight : nat; mtc_max_dormant : nat;
+                   mtc_cutoff : mt_cutoff_spec; mtc_cycle : mt_cycle_spec;
+                   mtc_weigh : mt_weigh_spec; mtc_body : mt_rule_expr }
+
+type mt_op =
+| MOpSetSignal of nat * z
+| MOpGet of z
+| MOpTryGet of z
+| MOpPureCallerGet of z
+| MOpEvict of z
+| MOpFlush
+| MOpBatch of mt_op list
+| MOpAddEffect of nat * mt_rule_expr
+| MOpDisposeTable
+
+type mt_obs_item =
+| MObsGet of z * outcome
+| MObsEffectRun of nat * z
+| MObsSlotRuns of z * nat
+| MObsTableStats of nat * nat * nat
+
+type mt_rt_slot = { mrs_key : z; mrs_fresh : freshness;
+                    mrs_payload : slot_payload; mrs_weight : nat;
+                    mrs_deps_sigs : nat list; mrs_deps_keys : z list;
+                    mrs_obs_effs : nat list; mrs_obs_keys : z list;
+                    mrs_runs : nat; mrs_pins : nat; mrs_active : bool }
+
+type mt_rt_eff = { mre_id : nat; mre_body : mt_rule_expr;
+                   mre_fresh : freshness; mre_deps_sigs : nat list;
+                   mre_deps_keys : z list; mre_runs : nat }
+
+type mt_rt_state = { mrt_cfg : mt_config; mrt_disposed : bool;
+                     mrt_batch : nat; mrt_sigs : (nat, z) prod list;
+                     mrt_slots : mt_rt_slot list; mrt_lru : z list;
+                     mrt_dormant : z list; mrt_effs : mt_rt_eff list;
+                     mrt_trace : mt_obs_item list }
+
+val assoc_lookup_nat : nat -> (nat, 'a1) prod list -> 'a1 option
+
+val assoc_set_nat : nat -> 'a1 -> (nat, 'a1) prod list -> (nat, 'a1) prod list
+
+val find_rt_slot : z -> mt_rt_slot list -> mt_rt_slot option
+
+val upsert_rt_slot : mt_rt_slot -> mt_rt_slot list -> mt_rt_slot list
+
+val delete_rt_slot : z -> mt_rt_slot list -> mt_rt_slot list
+
+val mem_nat : nat -> nat list -> bool
+
+val mem_Z : z -> z list -> bool
+
+val add_nodup_nat : nat -> nat list -> nat list
+
+val add_nodup_Z : z -> z list -> z list
+
+val remove_Z : z -> z list -> z list
+
+val touch_mru_Z : z -> z list -> z list
+
+val eval_mt_stamp : mt_cutoff_spec -> z -> outcome
+
+val eval_mt_weigh : mt_weigh_spec -> z -> (nat, z) sum option
+
+val rt_total_weight : mt_rt_slot list -> z list -> nat
+
+val rt_evict_one_key : z -> mt_rt_state -> mt_rt_state
+
+val find_tail_evictable : mt_rt_slot list -> z list -> z option
+
+val rt_trim_lru : nat -> mt_rt_state -> mt_rt_state
+
+val rt_retire_one_key : z -> mt_rt_state -> mt_rt_state
+
+val find_tail_retirable : mt_rt_slot list -> z list -> z option
+
+val rt_trim_dormant : nat -> mt_rt_state -> mt_rt_state
+
+val mark_eff_list_dirty : nat list -> mt_rt_eff list -> mt_rt_eff list
+
+val mark_eff_list_check : nat list -> mt_rt_eff list -> mt_rt_eff list
+
+val propagate_slot_check : nat -> z list -> mt_rt_state -> mt_rt_state
+
+val propagate_slot_dirty :
+  nat -> nat list -> z list -> mt_rt_state -> mt_rt_state
+
+val rt_set_pin : z -> z -> mt_rt_state -> mt_rt_state
+
+val rt_link_slot_observer_key : z -> z -> mt_rt_state -> mt_rt_state
+
+val rt_detach_slot_from_keys : z -> mt_rt_state -> mt_rt_state
+
+val rt_eval_expr :
+  nat -> z -> mt_rule_expr -> nat list -> z list -> mt_rt_state ->
+  (((mt_rt_state, outcome) prod, nat list) prod, z list) prod
+
+val rt_ensure_current : nat -> z -> mt_rt_state -> mt_rt_state
+
+val rt_recompute_slot : nat -> z -> bool -> mt_rt_state -> mt_rt_state
+
+val rt_get_slot : nat -> z -> mt_rt_state -> (mt_rt_state, outcome) prod
+
+val rt_detach_eff : nat -> mt_rt_state -> mt_rt_state
+
+val rt_attach_eff_key : nat -> z -> mt_rt_state -> mt_rt_state
+
+val find_rt_eff : nat -> mt_rt_eff list -> mt_rt_eff option
+
+val upsert_rt_eff : mt_rt_eff -> mt_rt_eff list -> mt_rt_eff list
+
+val rt_run_one_effect : nat -> nat -> mt_rt_state -> mt_rt_state
+
+val rt_flush : nat -> mt_rt_state -> mt_rt_state
+
+val rt_exec_op : nat -> mt_op -> mt_rt_state -> mt_rt_state
+
+val mt_observed :
+  nat -> mt_config -> (nat, z) prod list -> mt_op list -> mt_obs_item list
 
 type node_view = { v_id : node_id; v_kind : kind; v_value : val0;
                    v_status : status; v_failure : val0 option;

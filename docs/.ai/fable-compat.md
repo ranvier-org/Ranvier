@@ -32,7 +32,7 @@ Excluded tests exercise a .NET-only facility and are compiled out with `#if !FAB
 | Async.fs | 56 | 50 | 50 | 56 | 50 | 50 | 4 | 0 |
 | AsyncSplit.fs | 8 | 8 | 8 | 9 | 9 | 9 | 0 | 0 |
 | Boundaries.fs | 27 | 27 | 27 | 27 | 27 | 27 | 1 | 0 |
-| Threading.fs | 9 | 9 | 9 | 9 | 9 | 9 | 42 | 0 |
+| Threading.fs | 9 | 9 | 9 | 9 | 9 | 9 | 47 | 0 |
 | Edges.fs | 5 | 5 | 5 | 5 | 5 | 5 | 0 | 0 |
 | Invalidation.fs | 7 | 7 | 7 | 7 | 7 | 7 | 0 | 0 |
 | Lifetime.fs | 6 | 6 | 6 | 6 | 6 | 6 | 0 | 0 |
@@ -57,6 +57,7 @@ Excluded tests exercise a .NET-only facility and are compiled out with `#if !FAB
 | Projections.fs | 126 | 126 | 126 | 126 | 126 | 126 | 10 | 0 |
 | TrimmedPass.fs | 59 | 59 | 59 | 59 | 59 | 59 | 0 | 0 |
 | Lookups.fs | 32 | 32 | 32 | 32 | 32 | 32 | 0 | 0 |
+| MemoTables.fs | 14 | 14 | 14 | 14 | 14 | 14 | 1 | 0 |
 | MemoScopes.fs | 28 | 28 | 28 | 28 | 28 | 28 | 0 | 0 |
 | MemoPurity.fs | 13 | 13 | 13 | 13 | 13 | 13 | 0 | 0 |
 | ScopeContexts.fs | 11 | 11 | 11 | 11 | 11 | 11 | 0 | 0 |
@@ -92,7 +93,7 @@ Excluded tests exercise a .NET-only facility and are compiled out with `#if !FAB
 | Conformance.fs | 104 | 104 | 104 | 104 | 104 | 104 | 0 | 0 |
 | Streams.fs (sources) | 10 | 10 | 10 | 10 | 10 | 10 | 0 | 0 |
 | Streams.fs (traces) | 0 | 0 | 0 | 3 | 3 | 3 | 0 | 0 |
-| **Total** | 1882 | 1868 | 1865 | 2110 | 2092 | 2089 | 161 | 4 |
+| **Total** | 1896 | 1882 | 1879 | 2124 | 2106 | 2103 | 167 | 4 |
 
 ## Tests.fs
 
@@ -485,6 +486,11 @@ Excluded tests exercise a .NET-only facility and are compiled out with `#if !FAB
 | a pump flushes the effects the drained work invalidated | JavaScript has one thread. |
 | the inbox is drained in arrival order | JavaScript has one thread. |
 | a throwing continuation does not strand the rest of the inbox | JavaScript has one thread. |
+| off-thread work queued before a posted drain starts shares that drain | JavaScript has one thread. |
+| a posted drain that raises off the owning thread leaves the next off-thread item to post | JavaScript has one thread. |
+| every off-thread Dispatch through an ImmediateDispatcher under Guarded raises and stays queued | JavaScript has one thread. |
+| a Serialised graph posts a drain for every off-thread item | JavaScript has one thread. |
+| off-thread work from concurrent producers is drained with no lost wake | JavaScript has one thread. |
 | pumping from the wrong thread raises | JavaScript has one thread. |
 | a graph built under a synchronisation context posts to it | JavaScript has one thread. |
 | an AsyncMemo settling on the pool lands after a pump | JavaScript has one thread. |
@@ -1518,6 +1524,31 @@ Excluded tests exercise a .NET-only facility and are compiled out with `#if !FAB
 - a selector over record keys matches them by structure
 - a lookup keeps None and Some cells apart
 - repeated transitions with overlapping failed and affected keys recompute each key once and clear pooled state
+
+</details>
+
+## MemoTables.fs
+
+| Excluded | Reason |
+| --- | --- |
+| evicted payloads and oversized R5 reads release GC references while keeping live observers wired (T3, T22, T26) | System.WeakReference and GC.Collect have no Fable implementation. |
+
+<details><summary>14 passed in every build and delivery that runs them</summary>
+
+- hot cache hit, LRU eviction, and Clean refill keep live observers subscribed (T3, T6, T19, T23)
+- ByStamp retains stamp across payload eviction so downstream Effect run counts are 100% invariant (R2, T8, T9a)
+- ByComparer drops cutoff on eviction and conservatively wakes observer while preserving settled values (R2, T9b, W4)
+- Get on cache miss succeeds inside pure createMemo and inside untrack without caller scope capture (T1, W6)
+- direct and mutual cycles throw CycleDetectedException with Key by default and recover cleanly with onCycle (R1, T15)
+- reentrant fan-out under maxWeight = 1 and maxDormantNodes = 0 preserves upstream edges via pre-Track pinning (T13, T14, W3)
+- oversized single values (w > maxWeight and maxWeight = 0) return directly without flushing warm cache (R5, T22)
+- exceptions in compute, stampOf, weigh, comparer, Pending async, and Ok->Evict->Error->Ok stamp clearing (T16, T17, T18, W5)
+- passive Dispose tears down without reentrant flushes, raises ObjectDisposedException afterwards, and obeys createRoot (R3, T2, T5)
+- custom keyComparer and null/Option keys work seamlessly
+- explicit graph parameter works without ambient Graph.Activate across all MemoTable.Create* overloads
+- memoTable CE supports maxEntries, maxWeight, stamp, stampComparer, comparer, keyComparer, maxDormant, onCycle, and reentrant key stacking (T30)
+- MemoTable.at, MemoTable.tryAt, and tryRead compose naturally across memo, effect, editable, draft, boundary, row, asyncMemo, and stream (T29)
+- randomized 100-seed differential trace fuzzer vs unbounded Dictionary<K, Memo<V>> oracle (T9a & T9b)
 
 </details>
 

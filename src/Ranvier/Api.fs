@@ -1011,6 +1011,140 @@ module Api =
     let createSelector (source: unit -> 'K) : Lookup<'K, bool> =
         new SelectorLookup<'K> (Graph.Current, source) :> Lookup<'K, bool>
 
+    let private createValueMemoTableCore<'K, 'V when 'K: equality>
+        (graph: Graph)
+        (valueEqual: IEqualityComparer<'V>)
+        (weighOpt: ('V -> int64) voption)
+        (maxWeight: int64)
+        (maxDormantNodes: int)
+        (keyComparer: IEqualityComparer<'K> voption)
+        (onCycle: ('K -> 'V) voption)
+        (compute: 'K -> 'V)
+        : MemoTable<'K, 'V> =
+        if Platform.isNull (box compute) then
+            nullArg (nameof compute)
+
+        graph.Entered (
+            "Creating a node",
+            fun () ->
+                let tbl =
+                    new ValueMemoTable<'K, 'V> (graph, compute, valueEqual, weighOpt, maxWeight, maxDormantNodes, keyComparer, onCycle)
+
+                tbl.AttachToEnclosingOwner ()
+                tbl :> MemoTable<'K, 'V>
+        )
+
+    let private createStampMemoTableCore<'K, 'V, 'Stamp when 'K: equality>
+        (graph: Graph)
+        (stampOf: 'V -> 'Stamp)
+        (stampEqual: IEqualityComparer<'Stamp>)
+        (weighOpt: ('V -> int64) voption)
+        (maxWeight: int64)
+        (maxDormantNodes: int)
+        (keyComparer: IEqualityComparer<'K> voption)
+        (onCycle: ('K -> 'V) voption)
+        (compute: 'K -> 'V)
+        : MemoTable<'K, 'V> =
+        if Platform.isNull (box stampOf) then
+            nullArg (nameof stampOf)
+
+        if Platform.isNull (box compute) then
+            nullArg (nameof compute)
+
+        graph.Entered (
+            "Creating a node",
+            fun () ->
+                let tbl =
+                    new StampMemoTable<'K, 'V, 'Stamp> (
+                        graph,
+                        compute,
+                        stampOf,
+                        stampEqual,
+                        weighOpt,
+                        maxWeight,
+                        maxDormantNodes,
+                        keyComparer,
+                        onCycle
+                    )
+
+                tbl.AttachToEnclosingOwner ()
+                tbl :> MemoTable<'K, 'V>
+        )
+
+    /// <summary>
+    /// A bounded reactive memoization table holding at most <c>maxEntries</c> resident values under the graph's
+    /// equality policy. Evicted keys keep lightweight reactive slots for live observers and refill on demand.
+    /// </summary>
+    let createMemoTable<'K, 'V when 'K: equality> (maxEntries: int) (compute: 'K -> 'V) : MemoTable<'K, 'V> =
+        if maxEntries < 0 then
+            invalidArg (nameof maxEntries) "maxEntries must be non-negative."
+
+        let g = Graph.Current
+
+        createValueMemoTableCore g (g.EncodedComparer<'V>()) ValueNone (int64 maxEntries) Int32.MaxValue ValueNone ValueNone compute
+
+    /// <summary>
+    /// A bounded reactive memoization table holding at most <c>maxEntries</c> resident values, comparing resident
+    /// recomputations with <c>comparer</c>.
+    /// </summary>
+    let createMemoTableWithComparer<'K, 'V when 'K: equality>
+        (comparer: IEqualityComparer<'V>)
+        (maxEntries: int)
+        (compute: 'K -> 'V)
+        : MemoTable<'K, 'V> =
+        if Platform.isNull comparer then
+            nullArg (nameof comparer)
+
+        if maxEntries < 0 then
+            invalidArg (nameof maxEntries) "maxEntries must be non-negative."
+
+        let g = Graph.Current
+
+        createValueMemoTableCore g (ComparerSentinel.encode comparer) ValueNone (int64 maxEntries) Int32.MaxValue ValueNone ValueNone compute
+
+    /// <summary>
+    /// A weighted bounded reactive memoization table whose resident payloads stay within <c>maxWeight</c> using
+    /// <c>weigh</c> (negative weights clamp to <c>0L</c>; single values exceeding <c>maxWeight</c> return directly
+    /// without evicting warm entries).
+    /// </summary>
+    let createMemoTableWeighted<'K, 'V when 'K: equality> (maxWeight: int64) (weigh: 'V -> int64) (compute: 'K -> 'V) : MemoTable<'K, 'V> =
+        if Platform.isNull (box weigh) then
+            nullArg (nameof weigh)
+
+        let g = Graph.Current
+
+        createValueMemoTableCore g (g.EncodedComparer<'V>()) (ValueSome weigh) maxWeight Int32.MaxValue ValueNone ValueNone compute
+
+    /// <summary>
+    /// A bounded reactive memoization table holding at most <c>maxEntries</c> resident payloads while retaining
+    /// each slot's lightweight <c>'Stamp</c> across payload eviction so downstream cutoff and effect run counts
+    /// are completely invariant to eviction.
+    /// </summary>
+    let createMemoTableByStamp<'K, 'V, 'Stamp when 'K: equality> (maxEntries: int) (stampOf: 'V -> 'Stamp) (compute: 'K -> 'V) : MemoTable<'K, 'V> =
+        if maxEntries < 0 then
+            invalidArg (nameof maxEntries) "maxEntries must be non-negative."
+
+        let g = Graph.Current
+
+        createStampMemoTableCore g stampOf (g.EncodedComparer<'Stamp>()) ValueNone (int64 maxEntries) Int32.MaxValue ValueNone ValueNone compute
+
+    /// <summary>
+    /// A weighted bounded reactive memoization table using <c>stampOf</c> for eviction-invariant cutoff and
+    /// <c>weigh</c> against <c>maxWeight</c> for resident payload budgeting.
+    /// </summary>
+    let createMemoTableByStampWeighted<'K, 'V, 'Stamp when 'K: equality>
+        (maxWeight: int64)
+        (weigh: 'V -> int64)
+        (stampOf: 'V -> 'Stamp)
+        (compute: 'K -> 'V)
+        : MemoTable<'K, 'V> =
+        if Platform.isNull (box weigh) then
+            nullArg (nameof weigh)
+
+        let g = Graph.Current
+
+        createStampMemoTableCore g stampOf (g.EncodedComparer<'Stamp>()) (ValueSome weigh) maxWeight Int32.MaxValue ValueNone ValueNone compute
+
     /// <summary>
     /// A memo holding <c>select ()</c>. While the inner value stays equal under the graph's equality policy, the memo
     /// keeps its previous <c>Some</c> instance and its dependents stay asleep.
@@ -1653,6 +1787,342 @@ module Array =
                 let copy = Array.copy xs
                 copy[index] <- y
                 copy
+
+#if FABLE_COMPILER
+/// <summary>Pointwise tracked read descriptor for <c>table.Get key</c> and <c>table.TryGet key</c>.</summary>
+[<Sealed; NoEquality; NoComparison; System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)>]
+type MemoTableAt<'K, 'V when 'K: equality>(key: 'K, table: MemoTable<'K, 'V>) =
+    do
+        if isNull (box table) then
+            nullArg (nameof table)
+
+    interface IReactive<'V> with
+        member _.Graph = table.Graph
+
+        member _.ReadTracked() =
+            table.Get key
+
+    interface ITryReactive<'V> with
+        member _.ReadTryTracked() =
+            table.TryGet key
+
+/// <summary>Pointwise non-throwing tracked read descriptor for <c>table.TryGet key</c>.</summary>
+[<Sealed; NoEquality; NoComparison; System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)>]
+type MemoTableTryAt<'K, 'V when 'K: equality>(key: 'K, table: MemoTable<'K, 'V>) =
+    do
+        if isNull (box table) then
+            nullArg (nameof table)
+
+    interface IReactive<Reading<'V>> with
+        member _.Graph = table.Graph
+
+        member _.ReadTracked() =
+            table.TryGet key
+#else
+/// <summary>Pointwise tracked read descriptor for <c>table.Get key</c> and <c>table.TryGet key</c>.</summary>
+[<Struct; NoEquality; NoComparison; System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)>]
+type MemoTableAt<'K, 'V when 'K: equality> =
+    val private key: 'K
+    val private table: MemoTable<'K, 'V>
+
+    /// <summary>Creates a pointwise <c>MemoTable.Get</c> and <c>MemoTable.TryGet</c> descriptor.</summary>
+    new(key: 'K, table: MemoTable<'K, 'V>) =
+        if isNull (box table) then
+            nullArg (nameof table)
+
+        { key = key; table = table }
+
+    interface IReactive<'V> with
+        member this.Graph = this.table.Graph
+
+        member this.ReadTracked() =
+            this.table.Get this.key
+
+    interface ITryReactive<'V> with
+        member this.ReadTryTracked() =
+            this.table.TryGet this.key
+
+/// <summary>Pointwise non-throwing tracked read descriptor for <c>table.TryGet key</c>.</summary>
+[<Struct; NoEquality; NoComparison; System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)>]
+type MemoTableTryAt<'K, 'V when 'K: equality> =
+    val private key: 'K
+    val private table: MemoTable<'K, 'V>
+
+    /// <summary>Creates a pointwise <c>MemoTable.TryGet</c> descriptor.</summary>
+    new(key: 'K, table: MemoTable<'K, 'V>) =
+        if isNull (box table) then
+            nullArg (nameof table)
+
+        { key = key; table = table }
+
+    interface IReactive<Reading<'V>> with
+        member this.Graph = this.table.Graph
+
+        member this.ReadTracked() =
+            this.table.TryGet this.key
+#endif
+
+/// <summary>Configurable factories and functional helpers over <see cref="T:Ranvier.MemoTable`2"/>.</summary>
+[<AbstractClass; Sealed>]
+type MemoTable private () =
+    static member private UnwrapOpt(o: 'A option) =
+        match o with
+        | Some x ->
+            if Platform.isNull (box x) then
+                invalidArg "option" "Optional callback or comparer cannot be null."
+
+            ValueSome x
+        | None -> ValueNone
+
+    static member private ResolveGraph(graph: Graph option) : Graph =
+        match graph with
+        | Some g ->
+            if Platform.isNull (box g) then
+                nullArg (nameof graph)
+
+            g
+        | None -> Graph.Current
+
+    /// <summary>
+    /// Creates an entry-bounded <see cref="T:Ranvier.MemoTable`2"/> with optional value comparer, key comparer,
+    /// dormant-slot cap, cycle recovery callback, and explicit graph.
+    /// </summary>
+    static member Create<'K, 'V when 'K: equality>
+        (
+            maxEntries: int,
+            compute: 'K -> 'V,
+            ?comparer: IEqualityComparer<'V>,
+            ?keyComparer: IEqualityComparer<'K>,
+            ?maxDormantNodes: int,
+            ?onCycle: 'K -> 'V,
+            ?graph: Graph
+        ) : MemoTable<'K, 'V> =
+        if maxEntries < 0 then
+            invalidArg (nameof maxEntries) "maxEntries must be non-negative."
+
+        if Platform.isNull (box compute) then
+            nullArg (nameof compute)
+
+        let g = MemoTable.ResolveGraph graph
+
+        let valEq =
+            match comparer with
+            | Some c ->
+                if Platform.isNull c then
+                    nullArg (nameof comparer)
+
+                ComparerSentinel.encode c
+            | None -> g.EncodedComparer<'V>()
+
+        let maxDorm = defaultArg maxDormantNodes Int32.MaxValue
+        let keyCmp = MemoTable.UnwrapOpt keyComparer
+        let cyc = MemoTable.UnwrapOpt onCycle
+
+        g.Entered (
+            "Creating a node",
+            fun () ->
+                let tbl =
+                    new ValueMemoTable<'K, 'V> (g, compute, valEq, ValueNone, int64 maxEntries, maxDorm, keyCmp, cyc)
+
+                tbl.AttachToEnclosingOwner ()
+                tbl :> MemoTable<'K, 'V>
+        )
+
+    /// <summary>
+    /// Creates a weight-bounded <see cref="T:Ranvier.MemoTable`2"/> with optional value comparer, key comparer,
+    /// dormant-slot cap, cycle recovery callback, and explicit graph.
+    /// </summary>
+    static member CreateWeighted<'K, 'V when 'K: equality>
+        (
+            maxWeight: int64,
+            weigh: 'V -> int64,
+            compute: 'K -> 'V,
+            ?comparer: IEqualityComparer<'V>,
+            ?keyComparer: IEqualityComparer<'K>,
+            ?maxDormantNodes: int,
+            ?onCycle: 'K -> 'V,
+            ?graph: Graph
+        ) : MemoTable<'K, 'V> =
+        if Platform.isNull (box weigh) then
+            nullArg (nameof weigh)
+
+        if Platform.isNull (box compute) then
+            nullArg (nameof compute)
+
+        let g = MemoTable.ResolveGraph graph
+
+        let valEq =
+            match comparer with
+            | Some c ->
+                if Platform.isNull c then
+                    nullArg (nameof comparer)
+
+                ComparerSentinel.encode c
+            | None -> g.EncodedComparer<'V>()
+
+        let maxDorm = defaultArg maxDormantNodes Int32.MaxValue
+        let keyCmp = MemoTable.UnwrapOpt keyComparer
+        let cyc = MemoTable.UnwrapOpt onCycle
+
+        g.Entered (
+            "Creating a node",
+            fun () ->
+                let tbl =
+                    new ValueMemoTable<'K, 'V> (g, compute, valEq, ValueSome weigh, maxWeight, maxDorm, keyCmp, cyc)
+
+                tbl.AttachToEnclosingOwner ()
+                tbl :> MemoTable<'K, 'V>
+        )
+
+    /// <summary>
+    /// Creates an entry-bounded <see cref="T:Ranvier.MemoTable`2"/> with eviction-invariant <c>'Stamp</c> cutoff
+    /// and optional stamp comparer, key comparer, dormant-slot cap, cycle recovery callback, and explicit graph.
+    /// </summary>
+    static member CreateByStamp<'K, 'V, 'Stamp when 'K: equality>
+        (
+            maxEntries: int,
+            stampOf: 'V -> 'Stamp,
+            compute: 'K -> 'V,
+            ?stampComparer: IEqualityComparer<'Stamp>,
+            ?keyComparer: IEqualityComparer<'K>,
+            ?maxDormantNodes: int,
+            ?onCycle: 'K -> 'V,
+            ?graph: Graph
+        ) : MemoTable<'K, 'V> =
+        if maxEntries < 0 then
+            invalidArg (nameof maxEntries) "maxEntries must be non-negative."
+
+        if Platform.isNull (box stampOf) then
+            nullArg (nameof stampOf)
+
+        if Platform.isNull (box compute) then
+            nullArg (nameof compute)
+
+        let g = MemoTable.ResolveGraph graph
+
+        let stEq =
+            match stampComparer with
+            | Some c ->
+                if Platform.isNull c then
+                    nullArg (nameof stampComparer)
+
+                ComparerSentinel.encode c
+            | None -> g.EncodedComparer<'Stamp>()
+
+        let maxDorm = defaultArg maxDormantNodes Int32.MaxValue
+        let keyCmp = MemoTable.UnwrapOpt keyComparer
+        let cyc = MemoTable.UnwrapOpt onCycle
+
+        g.Entered (
+            "Creating a node",
+            fun () ->
+                let tbl =
+                    new StampMemoTable<'K, 'V, 'Stamp> (g, compute, stampOf, stEq, ValueNone, int64 maxEntries, maxDorm, keyCmp, cyc)
+
+                tbl.AttachToEnclosingOwner ()
+                tbl :> MemoTable<'K, 'V>
+        )
+
+    /// <summary>
+    /// Creates a weight-bounded <see cref="T:Ranvier.MemoTable`2"/> with eviction-invariant <c>'Stamp</c> cutoff
+    /// and optional stamp comparer, key comparer, dormant-slot cap, cycle recovery callback, and explicit graph.
+    /// </summary>
+    static member CreateByStampWeighted<'K, 'V, 'Stamp when 'K: equality>
+        (
+            maxWeight: int64,
+            weigh: 'V -> int64,
+            stampOf: 'V -> 'Stamp,
+            compute: 'K -> 'V,
+            ?stampComparer: IEqualityComparer<'Stamp>,
+            ?keyComparer: IEqualityComparer<'K>,
+            ?maxDormantNodes: int,
+            ?onCycle: 'K -> 'V,
+            ?graph: Graph
+        ) : MemoTable<'K, 'V> =
+        if Platform.isNull (box weigh) then
+            nullArg (nameof weigh)
+
+        if Platform.isNull (box stampOf) then
+            nullArg (nameof stampOf)
+
+        if Platform.isNull (box compute) then
+            nullArg (nameof compute)
+
+        let g = MemoTable.ResolveGraph graph
+
+        let stEq =
+            match stampComparer with
+            | Some c ->
+                if Platform.isNull c then
+                    nullArg (nameof stampComparer)
+
+                ComparerSentinel.encode c
+            | None -> g.EncodedComparer<'Stamp>()
+
+        let maxDorm = defaultArg maxDormantNodes Int32.MaxValue
+        let keyCmp = MemoTable.UnwrapOpt keyComparer
+        let cyc = MemoTable.UnwrapOpt onCycle
+
+        g.Entered (
+            "Creating a node",
+            fun () ->
+                let tbl =
+                    new StampMemoTable<'K, 'V, 'Stamp> (g, compute, stampOf, stEq, ValueSome weigh, maxWeight, maxDorm, keyCmp, cyc)
+
+                tbl.AttachToEnclosingOwner ()
+                tbl :> MemoTable<'K, 'V>
+        )
+
+    /// <summary>Tracked read of <c>key</c> from <c>table</c>.</summary>
+    static member inline get (key: 'K) (table: MemoTable<'K, 'V>) : 'V =
+        if Platform.isNull (box table) then
+            nullArg (nameof table)
+
+        table.Get key
+
+    /// <summary>Non-throwing tracked read of <c>key</c> from <c>table</c>.</summary>
+    static member inline tryGet (key: 'K) (table: MemoTable<'K, 'V>) : Reading<'V> =
+        if Platform.isNull (box table) then
+            nullArg (nameof table)
+
+        table.TryGet key
+
+    /// <summary>Explicitly evicts <c>key</c>'s payload if resident, unpinned, and idle.</summary>
+    static member inline evict (key: 'K) (table: MemoTable<'K, 'V>) : bool =
+        if Platform.isNull (box table) then
+            nullArg (nameof table)
+
+        table.Evict key
+
+    /// <summary>Trims resident payloads to <c>MaxWeight</c> and dormant slots to <c>MaxDormantNodes</c>.</summary>
+    static member inline trim(table: MemoTable<'K, 'V>) : unit =
+        if Platform.isNull (box table) then
+            nullArg (nameof table)
+
+        table.Trim ()
+
+    /// <summary>Passively disposes <c>table</c>.</summary>
+    static member inline dispose(table: MemoTable<'K, 'V>) : unit =
+        if Platform.isNull (box table) then
+            nullArg (nameof table)
+
+        table.Dispose ()
+
+    /// <summary>Pointwise bindable tracked read descriptor for <c>table.Get key</c> (also compatible with <c>tryRead</c>).</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>table</c> is null.</exception>
+    static member inline at (key: 'K) (table: MemoTable<'K, 'V>) : MemoTableAt<'K, 'V> =
+        if Platform.isNull (box table) then
+            nullArg (nameof table)
+
+        MemoTableAt<'K, 'V>(key, table)
+
+    /// <summary>Pointwise bindable tracked read descriptor returning <c>Reading&lt;'V&gt;</c> via <c>table.TryGet key</c>.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>table</c> is null.</exception>
+    static member inline tryAt (key: 'K) (table: MemoTable<'K, 'V>) : MemoTableTryAt<'K, 'V> =
+        if Platform.isNull (box table) then
+            nullArg (nameof table)
+
+        MemoTableTryAt<'K, 'V>(key, table)
 
 [<AutoOpen>]
 module GraphExtensions =
