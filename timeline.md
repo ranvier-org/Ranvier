@@ -203,6 +203,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 64,962 | 164,989 | 1,531,067 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 64,955 | 165,009 | 1,531,067 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 64,939 | 165,002 | 1,531,112 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 65,081 | 164,956 | 1,531,102 |
 
 ## app-table
 
@@ -407,6 +408,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 2,078,882 | 4,223,726 | 61,337,537 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 2,079,805 | 4,224,540 | 61,336,528 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 2,079,745 | 4,224,588 | 61,336,521 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 2,071,288 | 4,224,985 | 61,336,466 |
 
 ## async-recover
 
@@ -611,6 +613,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 92,254 | 25,743 | 311,840 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 92,225 | 25,742 | 311,835 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 92,225 | 25,739 | 311,838 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 92,157 | 25,742 | 311,832 |
 
 ## async-resolve
 
@@ -815,6 +818,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 2,707,398 | 614,681 | 7,631,147 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 2,706,463 | 614,792 | 7,631,153 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 2,706,462 | 614,792 | 7,631,130 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 2,704,462 | 614,795 | 7,631,134 |
 
 ## batch
 
@@ -1019,6 +1023,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | — | — | — | — | — | — | — | — |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 30,026 | 1,724 | 13,934 | 7,005 | 3,591 | 19,693 | 115,933 | 67,375 | 178,910 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 30,026 | 1,724 | 13,934 | 7,007 | 3,591 | 19,693 | 115,933 | 67,375 | 178,910 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 30,026 | 1,624 | 13,934 | 7,005 | 3,591 | 19,694 | 115,933 | 67,375 | 178,910 |
 
 ## chain
 
@@ -1223,6 +1228,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 13,019 | 318 | 1,240 | — | — | 4,419 | 2,709 | — | 72,358 | 58,608 | — |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 13,081 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,222 | 80,917 | 58,609 | 174,427 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,221 | 80,917 | 58,608 | 174,427 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,222 | 80,917 | 58,608 | 174,427 |
 
 ## chain-affinity
 
@@ -1427,6 +1433,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 1,240 | 1,985 | 1,447 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 1,240 | 1,985 | 1,447 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,240 | 1,985 | 1,447 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,240 | 1,985 | 1,447 |
 
 ## chain-map
 
@@ -1631,6 +1638,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 468 | — | 726 | — | 18,900 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 468 | 4,700 | 726 | 82,024 | 18,900 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 468 | 4,700 | 726 | 82,024 | 18,900 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 468 | 4,700 | 726 | 82,024 | 18,900 |
 
 ## chain-on
 
@@ -1835,6 +1843,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 2,021 | 4,449 | 85,379 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 2,021 | 4,449 | 85,379 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 2,021 | 4,449 | 85,379 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 2,021 | 4,449 | 85,379 |
 
 ## control
 
@@ -2039,6 +2048,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 74,708 | 462,685 | 2,270,396 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 74,682 | 475,562 | 2,269,549 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 74,682 | 475,560 | 2,269,582 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 74,682 | 475,591 | 2,269,545 |
 
 ## create
 
@@ -2243,6 +2253,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 13,479,892 | 2,892,677 | 1,579,620 | — | — | 4,443,458 | 1,661,965 | — | 32,788,887 | 33,522,912 | — |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 13,455,991 | 2,840,177 | 1,575,921 | 9,400,338 | 5,318,266 | 2,075,653 | 1,662,026 | 3,971,216 | 33,406,260 | 33,521,945 | 44,664,828 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 13,440,108 | 2,840,177 | 1,575,936 | 9,400,336 | 5,350,263 | 2,075,718 | 1,661,978 | 3,970,007 | 33,406,419 | 33,522,027 | 44,664,809 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 13,456,019 | 2,840,176 | 1,581,937 | 9,400,336 | 5,350,261 | 2,075,383 | 1,662,048 | 3,971,758 | 33,406,187 | 33,522,927 | 44,664,823 |
 
 ## create-on
 
@@ -2447,6 +2458,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 1,887,766 | 2,001,898 | 39,082,697 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 1,882,368 | 2,001,773 | 39,081,870 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,882,382 | 2,001,700 | 39,083,131 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,888,382 | 2,001,740 | 39,082,104 |
 
 ## cutoff
 
@@ -2651,6 +2663,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 1,182 | 50 | 14 | — | — | 65 | 56 | — | 1,095 | 830 | — |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
 
 ## derive-effect
 
@@ -2855,6 +2868,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 268 | — | — | 597 | — | 12,928 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 268 | 5,174 | 1,542 | 597 | 21,723 | 12,928 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 268 | 5,174 | 1,539 | 597 | 21,723 | 12,928 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 268 | 5,174 | 1,542 | 597 | 21,723 | 12,928 |
 
 ## derive-on
 
@@ -3059,6 +3073,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | — | 276 | — | — | — | 589 | — | — | 13,663 | — |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 9,949 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,521 | 29,881 | 13,663 | 67,256 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 9,933 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,520 | 29,881 | 13,663 | 67,257 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 9,933 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,522 | 29,881 | 13,663 | 67,256 |
 
 ## dispose
 
@@ -3263,6 +3278,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 2,707,644 | 806,290 | 284,345 | — | — | 479,998 | 856,830 | — | 11,184,958 | 7,328,948 | — |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 2,705,986 | 806,290 | 284,345 | 75,676,523 | 2,556,541 | 479,804 | 856,885 | 522,447 | 11,184,178 | 7,328,798 | 6,828,360 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 2,705,982 | 806,290 | 284,345 | 75,676,523 | 2,556,540 | 479,834 | 856,869 | 522,670 | 11,184,445 | 7,329,260 | 6,828,302 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 2,705,984 | 806,290 | 284,345 | 75,676,522 | 2,556,542 | 480,003 | 856,872 | 522,733 | 11,184,313 | 7,329,006 | 6,828,360 |
 
 ## dispose-on
 
@@ -3467,6 +3483,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 284,345 | 856,619 | 7,329,281 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 284,345 | 856,934 | 7,329,220 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 284,345 | 856,767 | 7,329,320 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 284,345 | 856,954 | 7,329,158 |
 
 ## editable-edit
 
@@ -3671,6 +3688,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 73,409 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 73,409 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 73,409 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 73,609 |
 
 ## editable-upstream
 
@@ -3875,6 +3893,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 128,609 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 128,609 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 128,609 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 128,809 |
 
 ## fail-recompute
 
@@ -4079,6 +4098,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 54,467 | 723 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 54,243 | 723 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 54,242 | 723 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 54,434 | 725 |
 
 ## flight
 
@@ -4283,6 +4303,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | — | — | — | 9,286 | 5,239 | 5,245 | 9,557 | 9,089 | 9,740 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 4,032 | 8,589 | 9,165 | 9,365 | 9,244 | 5,218 | 5,224 | 9,515 | 9,047 | 9,698 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 4,032 | 8,589 | 9,165 | 9,365 | 9,244 | 5,218 | 5,224 | 9,515 | 9,047 | 9,698 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 4,032 | 8,589 | 9,165 | 9,365 | 9,249 | 5,223 | 5,229 | 9,520 | 9,052 | 9,703 |
 
 ## keyed-insert
 
@@ -4487,6 +4508,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | — | 1,112,545 | 26,225 | 26,838 | 2,149,602 | 469,346 | 476,871 | — | 36,885,134 | 2,602,089 | 2,620,487 | — |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 1,503,201 | 13,063,782 | 1,112,470 | 26,215 | 26,819 | 2,116,729 | 469,378 | 476,829 | 5,055,938 | 36,831,979 | 2,602,024 | 2,620,423 | 51,609,682 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,503,199 | 13,063,799 | 1,112,468 | 26,215 | 26,819 | 2,116,683 | 469,356 | 476,836 | 5,055,897 | 36,832,028 | 2,602,106 | 2,620,402 | 51,609,626 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,503,205 | 13,063,785 | 1,114,474 | 26,216 | 26,825 | 2,116,665 | 469,040 | 476,830 | 5,055,986 | 36,832,038 | 2,602,061 | 2,620,441 | 51,609,662 |
 
 ## keyed-remove
 
@@ -4691,6 +4713,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | — | 1,112,111 | 23,539 | 24,742 | 2,141,262 | 413,217 | 425,094 | — | 36,855,586 | 1,907,345 | 1,938,209 | — |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 1,501,982 | 13,311,951 | 1,112,097 | 23,525 | 24,674 | 2,141,027 | 413,222 | 425,099 | 4,758,066 | 36,802,359 | 1,907,369 | 1,937,894 | 47,855,270 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,501,982 | 13,007,140 | 1,112,105 | 23,510 | 24,674 | 2,141,043 | 413,186 | 425,091 | 4,758,075 | 36,802,036 | 1,907,307 | 1,937,928 | 47,855,155 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,501,982 | 13,023,155 | 1,114,115 | 23,510 | 24,677 | 2,140,998 | 413,245 | 425,040 | 4,757,998 | 36,801,933 | 1,907,353 | 1,937,962 | 47,855,141 |
 
 ## keyed-swap
 
@@ -4895,6 +4918,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | — | 1,092,749 | 30,636 | 31,021 | 2,690,978 | 366,660 | 91,651 | — | 37,450,094 | 691,020 | 704,092 | — |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 1,463,756 | 1,584,690 | 1,092,737 | 30,624 | 31,004 | 2,690,807 | 366,625 | 91,660 | 5,548,556 | 37,455,024 | 690,992 | 704,048 | 49,798,212 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,463,756 | 1,584,680 | 1,092,749 | 30,624 | 31,004 | 2,690,800 | 366,659 | 91,633 | 5,548,642 | 37,455,003 | 690,952 | 704,088 | 49,798,159 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,463,756 | 1,584,691 | 1,094,752 | 30,624 | 31,004 | 2,690,707 | 366,642 | 91,699 | 5,548,563 | 37,459,348 | 690,967 | 704,060 | 49,798,228 |
 
 ## mvu-dispatch
 
@@ -5099,6 +5123,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 32,385 | 345 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 32,358 | 345 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 32,358 | 345 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 32,486 | 345 |
 
 ## persist-write
 
@@ -5303,6 +5328,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | — |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | — | — |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | — | — |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | — | — |
 
 ## project-chain
 
@@ -5507,6 +5533,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 58,774 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 58,868 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 58,749 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 58,708 |
 
 ## project-churn
 
@@ -5711,6 +5738,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 23,235 | 21,246 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 23,214 | 21,228 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 23,214 | 21,227 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 23,214 | 21,228 |
 
 ## project-edit
 
@@ -5915,6 +5943,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 22,470 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 22,488 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 22,472 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 22,474 |
 
 ## project-reorder
 
@@ -6119,6 +6148,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 239,699 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 239,698 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 239,666 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 239,666 |
 
 ## select
 
@@ -6323,6 +6353,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 11,064,897 | 3,824 | 272,512 | 5,030,110 | 786,386 | 29,350 | 462,103 | 3,559,561 | 70,962 | 15,525,724 | 103,161 | 10,030,262 | 35,021,512 | 239,622 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 11,064,897 | 3,808 | 272,512 | 5,030,110 | 786,374 | 29,352 | 462,045 | 3,559,589 | 70,956 | 15,525,720 | 103,152 | 10,030,276 | 35,021,392 | 239,580 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 11,064,897 | 3,810 | 274,514 | 5,030,110 | 786,386 | 29,352 | 462,090 | 3,559,509 | 70,937 | 15,525,723 | 103,138 | 10,030,259 | 35,021,438 | 239,615 |
 
 ## server-render
 
@@ -6527,6 +6558,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | — | — |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | — | — | — |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | — | — | — |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | — | — | — |
 
 ## shape-diamond
 
@@ -6731,6 +6763,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | 45,940 | — | — | 82,554 | — | — | 1,544,580 | — |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 434,651 | 45,940 | 8,013,850 | 142,629 | 82,554 | 492,071 | 2,406,088 | 1,544,581 | 4,805,256 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 434,651 | 45,940 | 8,013,850 | 142,629 | 82,554 | 492,072 | 2,406,088 | 1,544,581 | 4,805,215 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 434,651 | 44,476 | 8,013,850 | 142,630 | 82,554 | 492,263 | 2,406,089 | 1,544,581 | 4,805,218 |
 
 ## shape-dynamic
 
@@ -6935,6 +6968,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | — | 44,340 | — | — | 86,820 | — | — | 1,604,704 | — |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 992,401 | 95,651 | 44,340 | 670,191 | 226,662 | 86,817 | 650,730 | 2,850,778 | 1,604,707 | 5,598,428 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 992,401 | 95,651 | 44,340 | 670,191 | 226,661 | 86,817 | 650,746 | 2,850,778 | 1,604,709 | 5,598,555 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 992,401 | 95,651 | 44,640 | 670,191 | 226,654 | 86,817 | 650,657 | 2,850,778 | 1,604,709 | 5,598,536 |
 
 ## stream-burst-1
 
@@ -7139,6 +7173,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | 1,193 | 823 | 1,690 | — | 12,417 | 4,337 | 12,601 | 35,056 | 33,256 | 43,786 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 188 | 1,192 | 823 | 1,692 | 183 | 12,417 | 4,337 | 12,601 | 35,054 | 33,256 | 43,789 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 188 | 1,192 | 823 | 1,692 | 183 | 12,417 | 4,337 | 12,601 | 35,054 | 33,256 | 43,789 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 188 | 1,194 | 825 | 1,694 | 183 | 12,417 | 4,337 | 12,601 | 35,054 | 33,255 | 43,789 |
 
 ## stream-burst-16
 
@@ -7343,6 +7378,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | 2,453 | 12,958 | 3,280 | — | 13,477 | 26,615 | 13,645 | 81,481 | 521,628 | 77,760 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 2,723 | 2,452 | 12,958 | 3,282 | 2,643 | 13,477 | 26,618 | 13,645 | 81,474 | 521,628 | 77,761 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 2,723 | 2,452 | 12,958 | 3,282 | 2,643 | 13,477 | 26,618 | 13,645 | 81,474 | 521,628 | 77,761 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 2,723 | 2,454 | 12,990 | 3,284 | 2,643 | 13,477 | 26,618 | 13,645 | 81,475 | 521,628 | 77,761 |
 
 ## stream-burst-256
 
@@ -7547,6 +7583,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | 22,589 | 207,118 | 28,699 | — | 83,748 | 410,559 | 57,672 | 822,038 | 8,331,780 | 620,655 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 43,283 | 22,589 | 207,118 | 28,701 | 42,003 | 83,803 | 410,557 | 57,672 | 821,848 | 8,331,783 | 620,684 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 43,283 | 22,589 | 207,118 | 28,701 | 42,003 | 83,803 | 410,551 | 57,672 | 821,860 | 8,331,782 | 620,684 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 43,283 | 22,591 | 207,630 | 28,703 | 42,003 | 83,803 | 410,551 | 57,672 | 821,848 | 8,331,767 | 620,680 |
 
 ## stream-restart
 
@@ -7751,6 +7788,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 3,186 | 3,509 | 17,066 | 14,812 | 39,956 | 66,903 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 3,175 | 3,504 | 17,063 | 14,810 | 39,956 | 66,906 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 3,175 | 3,504 | 17,064 | 14,809 | 39,953 | 66,906 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 3,177 | 3,508 | 17,064 | 14,809 | 39,956 | 66,903 |
 
 ## timed-admit-both
 
@@ -7955,6 +7993,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | 83,107 | 112,711 | 2,282,404 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 34,759 | 83,107 | 112,716 | 2,282,493 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 34,759 | 83,107 | 112,717 | 2,282,493 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 34,759 | 83,107 | 112,716 | 2,282,493 |
 
 ## timed-admit-debounce
 
@@ -8159,6 +8198,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | 82,595 | — | 110,361 | 2,256,664 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 35,207 | 82,595 | 183,863 | 110,350 | 2,256,601 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 35,207 | 82,595 | 183,864 | 110,361 | 2,256,601 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 35,207 | 82,595 | 183,863 | 110,363 | 2,256,601 |
 
 ## timed-admit-first
 
@@ -8363,6 +8403,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | 45,668 | 62,483 | 1,407,797 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 34,695 | 45,668 | 62,484 | 1,407,798 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 34,695 | 45,668 | 62,482 | 1,407,798 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 34,695 | 45,668 | 62,484 | 1,407,798 |
 
 ## timed-admit-last
 
@@ -8567,6 +8608,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | 82,851 | 111,704 | 2,266,712 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 34,951 | 82,851 | 111,694 | 2,266,649 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 34,951 | 82,851 | 111,709 | 2,266,649 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 34,951 | 82,851 | 111,694 | 2,266,675 |
 
 ## timed-capture-both
 
@@ -8771,6 +8813,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | 25,291 | 40,074 | 749,069 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 12,655 | 25,291 | 40,061 | 749,178 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 12,655 | 25,291 | 40,067 | 749,179 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 12,655 | 25,291 | 40,070 | 749,161 |
 
 ## timed-capture-debounce
 
@@ -8975,6 +9018,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | 24,971 | — | 38,607 | 734,800 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 18,927 | 24,971 | 85,526 | 38,607 | 734,803 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 18,927 | 24,971 | 85,525 | 38,607 | 734,800 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 18,927 | 24,971 | 85,526 | 38,607 | 734,800 |
 
 ## timed-capture-first
 
@@ -9179,6 +9223,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | 24,075 | 34,446 | 677,904 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 12,399 | 24,075 | 34,446 | 677,906 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 12,399 | 24,075 | 34,446 | 677,904 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 12,399 | 24,075 | 34,446 | 677,904 |
 
 ## timed-capture-last
 
@@ -9383,6 +9428,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | 25,035 | 38,671 | 732,432 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 12,655 | 25,035 | 38,670 | 732,432 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 12,655 | 25,035 | 38,670 | 732,432 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 12,655 | 25,035 | 38,671 | 732,432 |
 
 ## update
 
@@ -9587,6 +9633,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 1,088,990 | 38,805 | 28,306 | — | — | 196,836 | 71,299 | — | 2,533,098 | 1,334,492 | — |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 1,087,297 | 38,805 | 28,306 | 567,370 | 66,005 | 209,982 | 71,274 | 846,302 | 2,872,748 | 1,334,501 | 7,042,769 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,087,297 | 38,805 | 28,306 | 567,380 | 66,005 | 209,941 | 71,299 | 846,317 | 2,872,710 | 1,334,504 | 7,039,519 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,087,297 | 38,805 | 28,506 | 567,370 | 66,005 | 209,968 | 71,299 | 846,228 | 2,872,688 | 1,334,504 | 7,042,667 |
 
 ## update-on
 
@@ -9791,6 +9838,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | 35,406 | 82,599 | 1,633,641 |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 35,406 | 82,599 | 1,633,605 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 35,406 | 82,599 | 1,633,643 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 35,606 | 82,599 | 1,633,640 |
 
 ## work-form
 
@@ -9995,6 +10043,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | 87,492 | 79,896 | — | — | — | — | 255,162 | 269,281 | — | — | — | — | 3,956,621 | 4,028,347 | — | — |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 1,928,662 | 87,492 | 79,896 | 1,014,209 | 1,141,350 | 720,609 | 648,409 | 255,162 | 269,261 | 1,507,267 | 1,569,293 | 10,378,143 | 9,432,167 | 3,956,619 | 4,028,358 | 12,439,607 | 11,828,172 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,928,662 | 87,492 | 79,896 | 1,014,210 | 1,141,350 | 720,572 | 648,770 | 255,162 | 269,257 | 1,507,276 | 1,569,295 | 10,378,156 | 9,432,169 | 3,956,607 | 4,028,347 | 12,439,230 | 11,834,597 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,930,662 | 79,637 | 72,041 | 1,014,209 | 1,141,350 | 720,609 | 648,392 | 255,162 | 269,239 | 1,507,254 | 1,569,332 | 10,378,155 | 9,432,184 | 3,956,629 | 4,028,344 | 12,439,263 | 11,823,560 |
 
 ## work-status
 
@@ -10199,6 +10248,7 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | — | 51,446 | 31,786 | — | — | — | — | 181,546 | 79,440 | — | — | — | 1,594,506 | 1,389,116 | — |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 998,227 | 25,204 | 51,429 | 31,785 | 481,831 | 542,278 | 253,482 | 288,956 | 181,566 | 79,617 | 946,740 | 3,233,325 | 2,602,048 | 1,594,448 | 1,389,404 | 7,056,028 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 996,627 | 25,204 | 51,429 | 31,785 | 481,831 | 542,278 | 253,483 | 288,999 | 181,583 | 79,642 | 946,727 | 3,233,330 | 2,602,066 | 1,594,515 | 1,389,415 | 7,055,794 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 996,627 | 25,204 | 51,629 | 31,985 | 481,832 | 542,278 | 253,482 | 288,997 | 181,619 | 79,578 | 946,718 | 3,233,326 | 2,602,057 | 1,594,535 | 1,389,222 | 7,063,649 |
 
 ## work-value
 
@@ -10403,4 +10453,5 @@
 | `c68fe95` | 2026-11-27 | fix(docs): reference Fable.Core in the docs projects that Fable compiles (#401) | — | — | 58,570 | 65,870 | — | — | — | — | 181,824 | 198,135 | — | — | — | 1,579,215 | 1,877,083 | — |
 | `ad97972` | 2026-11-27 | feat(bench): latest comparator versions, Solid 2 and more .NET libraries, comparable scenarios across domains (#402) | 1,028,094 | 57,642 | 58,543 | 65,842 | 1,008,376 | 550,545 | 412,318 | 289,237 | 181,815 | 198,141 | 947,055 | 4,595,704 | 2,586,641 | 1,579,160 | 1,877,041 | 7,045,081 |
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,026,494 | 57,642 | 58,543 | 65,843 | 1,008,376 | 550,551 | 412,316 | 289,209 | 181,761 | 198,178 | 947,055 | 4,595,720 | 2,586,646 | 1,579,210 | 1,877,081 | 7,045,018 |
+| `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,026,494 | 57,642 | 58,743 | 66,042 | 1,008,376 | 550,551 | 412,306 | 289,238 | 181,817 | 198,162 | 947,058 | 4,595,720 | 2,586,667 | 1,579,167 | 1,876,897 | 7,050,282 |
 
