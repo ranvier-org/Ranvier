@@ -3,138 +3,66 @@ title: Ecosystem
 order: 4
 ---
 
-Ranvier combines fine-grained dependency tracking with a propagating [pending channel](suspension.md).
-Signals hold state, memos derive it, and boundaries turn loading and failures into display values.
-It targets .NET and Fable, with an F# API and a C# facade.
+Ranvier pairs fine-grained push-mark/pull-verify reactivity with a propagating [three-state async channel](architecture.md#three-state-channel) across .NET and [Fable](../fable/index.md), exposing both [`Ranvier.CE`](../guide/memos-and-ce.md) computation expressions for F# and delegate/XAML adapters in [`Ranvier.CSharp`](../guide/csharp.md).
 
-## Ranvier packages
+## Packages
 
-- [Ranvier.View](https://ranvier-org.github.io/Ranvier.View/): template components for the browser
-  DOM, server HTML and hydration, motion over anime.js, and the analyzers.
-  Source: [ranvier-org/Ranvier.View](https://github.com/ranvier-org/Ranvier.View).
-- [Ranvier.Css](https://ranvier-org.github.io/Ranvier.Css/): typed CSS bindings, composite utilities,
-  static extraction and reactive styles for views.
-  Source: [ranvier-org/Ranvier.Css](https://github.com/ranvier-org/Ranvier.Css).
-- [Ranvier.Persistence](https://ranvier-org.github.io/Ranvier.Persistence/): persisted signals and
-  collections, with Marten and KurrentDB stores.
-  Source: [ranvier-org/Ranvier.Persistence](https://github.com/ranvier-org/Ranvier.Persistence).
-- [Ranvier.Dag](https://github.com/ranvier-org/Ranvier.Dag): multi-core, content-addressed incremental
-  demand graphs (`Session`, `Fork`/`Join`, firewall rules, weighted LRU eviction, and `.Traced` diagnostics)
-  for compilers, analyzers, and build pipelines.
-  Source: [ranvier-org/Ranvier.Dag](https://github.com/ranvier-org/Ranvier.Dag).
+- **Core repository ([ranvier-org/Ranvier](https://github.com/ranvier-org/Ranvier)):** `Ranvier` and `Ranvier.Traced` (core graph, `Ranvier.CE`, `MemoTable`, [tracing and journal](../guide/tracing-and-journal.md)), [`Ranvier.CSharp`](../guide/csharp.md) (C# factories, `ReactiveBindings`, `ReactiveCommand`, `AsObservableCollection`), [`Ranvier.Query`](../guide/queries.md) (shared lease caching and mutation reconciliation), and [`Ranvier.Elmish`](../guide/integrations.md), [`Ranvier.Dom`](../guide/integrations.md), [`Ranvier.Wire`](../guide/integrations.md) (MVU bridge, shared DOM contracts, bounded JSON codecs).
+- **[Ranvier.View](https://ranvier-org.github.io/Ranvier.View/) ([source](https://github.com/ranvier-org/Ranvier.View)):** reactive HTML/DOM templates, server rendering, hydration, anime.js motion, and F# analyzers (`RAN001`–`RAN016`).
+- **[Ranvier.Css](https://ranvier-org.github.io/Ranvier.Css/) ([source](https://github.com/ranvier-org/Ranvier.Css)):** typed CSS rules, static extraction, and reactive view styles.
+- **[Ranvier.Persistence](https://ranvier-org.github.io/Ranvier.Persistence/) ([source](https://github.com/ranvier-org/Ranvier.Persistence)):** persisted signals and keyed collections backed by Marten and KurrentDB.
+- **[Ranvier.Dag](https://github.com/ranvier-org/Ranvier.Dag):** multi-core, content-addressed incremental demand graphs (`Session`, `Fork`/`Join`, 128-bit firewall hashes, weighted LRU eviction) for compilers and build pipelines; pairs with UI-thread `Ranvier.Graph` via `Graph.Dispatch`.
 
-## Related libraries
+## Related libraries and tradeoffs
 
-- [FSharp.Data.Adaptive](https://fsprojects.github.io/FSharp.Data.Adaptive/) provides adaptive sets,
-  maps and indexed lists with an established incremental operator family. Compare the operators
-  and update patterns your application needs. The [desktop walkthrough](../blog/desktop-adaptive.md)
-  shows both APIs.
-- [SignalsDotnet](https://github.com/fedeAlterio/SignalsDotnet) connects signals to .NET MVVM and R3.
-  Its async API exposes `IsComputing` and configurable exception handling; Ranvier propagates pending
-  and failed reads through dependent computations to a boundary.
-- [R3](https://github.com/Cysharp/R3) and [System.Reactive](https://github.com/dotnet/reactive) compose
-  event streams with a broad operator vocabulary. Ranvier settles a graph of derived state.
-  Streams can represent state too; the diamond example below shows where their delivery contracts differ.
-- [Fable.Ripple](https://github.com/fable-hub/Fable.Ripple) offers fine-grained Fable reactivity with
-  its own DOM layer, forms and router. Compare its
-  [application-managed async state](https://github.com/fable-hub/Fable.Ripple/blob/main/docs/content/ripple-dom/async-data.md)
-  with Ranvier's pending propagation.
-- [Solid 2's async design](https://github.com/solidjs/solid/tree/next/documentation/solid-2.0)
-  informs Ranvier's pending channel and boundaries. The projects have separate renderers,
-  schedulers and APIs.
-
-Use each project's own documentation for current versions and integrations.
-
-## Collection tradeoffs
-
-Ranvier's [editable keyed sources](../guide/collection-updates.fsx#direct-edits) add, update, and
-remove keys in O(1) without rescanning a source list, and reuse the prior `Keys` array across
-net-empty add+remove batches. Map views consume membership deltas and retain unchanged rows;
-`filter`, `choose`, `partition`, and `distinctBy` update sparse row edits and tail appends in O(log N)
-via Fenwick binary-indexed trees. `sortBy` and `sortWith` skip equal-rank edits in O(1) and binary-search
-changed-rank keys in O(log N) comparisons; `minBy`/`maxBy` maintain tournament winner trees in O(log N),
-and group/fold aggregates update incrementally per changed key (with `Projection.fold` recomputing across
-cached rows on pure reorder). Non-tail structural inserts and upstream reorders fall back to full key
-rebuilds or array shifts; whole-list sources reconcile on input change, and `AsObservableCollection` diffs
-trimmed ranges. Readers coalesce changes and recover from overflow with a reset. See
-[view costs](../guide/collection-views.fsx), [aggregates](../guide/aggregates.fsx), and
-[reader costs](../guide/projections.fsx#reading-changes).
-
-Adaptive offers a broader established collection API; Ranvier combines keyed rows with ownership,
-pending and failed states. Delta support alone does not establish change-proportional costs for
-every operator, or comparative performance.
+- **[FSharp.Data.Adaptive](https://fsprojects.github.io/FSharp.Data.Adaptive/):** adaptive sets (`aset`), maps (`amap`), and `alist` with a rich incremental operator algebra (compare side by side in the [desktop walkthrough](../blog/desktop-adaptive.md)). Ranvier trades full persistent-tree `alist` splicing (`O(log N)` Fenwick/tournament updates on filter, sort, and min/max; array copy on non-tail structural inserts — see [Collections](../guide/collections.fsx) and [Views and aggregates](../guide/collection-views-and-aggregates.fsx)) for hierarchical [ownership](contracts.md#ownership), bounded `MemoTable` eviction, and transparent `Pending`/`Failed` boundaries.
+- **[R3](https://github.com/Cysharp/R3) and [System.Reactive](https://github.com/dotnet/reactive):** push event streams (`IObservable<'T>`) suited to discrete temporal pipelines; Ranvier settles derived state without diamond glitches and bridges external streams via [`stream { ... }`](../guide/streams-and-threading.md).
+- **[SignalsDotnet](https://github.com/fedeAlterio/SignalsDotnet) and [Fable.Ripple](https://github.com/fable-hub/Fable.Ripple):** .NET MVVM signals and Fable-focused fine-grained DOM reactivity; both manage async loading explicitly per node rather than propagating a pending channel to boundaries.
+- **[Solid 2](https://github.com/solidjs/solid/tree/next/documentation/solid-2.0):** inspired Ranvier's propagating pending channel and ownership model, with independent schedulers, APIs, and .NET/Fable targets.
 
 ## Diamonds without glitches
 
-A diamond is two derived values that read one source, and a third value that reads both. In Ranvier, one
-write to `a` runs `d` once, and `d` reads `b` and `c` from the same write.
+When two memos derive from one signal and a downstream node reads both, Ranvier marks readers first and pulls dependencies on demand so `d` runs **once** per write with consistent inputs:
 
 ```fsharp
-let a = createSignal 1
-let b = createMemo (fun _ -> a.Value + 1)
-let c = createMemo (fun _ -> a.Value * 10)
-let d = createMemo (fun _ -> b.Value + c.Value)
-createEffect (fun () -> printfn "d = %d" d.Value)
+open Ranvier
+open Ranvier.CE
 
-a.Value <- 2
-a.Value <- 3
+let a = signal { return 1 }
+let b =
+    memo {
+        let! x = a
+        return x + 1
+    }
+let c =
+    memo {
+        let! x = a
+        return x * 10
+    }
+let d =
+    memo {
+        let! left = b
+        and! right = c
+        return left + right
+    }
+
+effect {
+    let! total = d
+    printfn "d = %d" total
+}
+
+a.Value <- 2   // logs d = 23 (after initial d = 12)
+a.Value <- 3   // logs d = 34
 ```
 
-```text
-d = 12
-d = 23
-d = 34
-```
-
-In the following synchronous System.Reactive subscription topology, `CombineLatest` emits once per leg. The first emission after each
-write combines the new `b` with the old `c`, a state the source never had.
-
-```fsharp
-let a = new BehaviorSubject<int> (1)
-let b = a.Select (fun x -> x + 1)
-let c = a.Select (fun x -> x * 10)
-Observable.CombineLatest(b, c, fun b c -> b + c).Subscribe (printfn "d = %d")
-
-a.OnNext 2
-a.OnNext 3
-```
-
-```text
-d = 12
-d = 13
-d = 23
-d = 24
-d = 34
-```
-
-These intermediate emissions follow `CombineLatest`'s stream contract. This example does not imply every
-Rx architecture produces inconsistent state: an application can derive both branches from one combined
-state emission. Buffering or scheduling also changes delivery, but is not by itself a graph-consistency
-guarantee. Ranvier marks downstream readers for dirty or check propagation and pulls dependencies on demand,
-so `d` refreshes both `b` and `c` before running once. Two writes that
-belong together go in one [`batch`](../guide/batch.md).
+By contrast, an unbuffered synchronous `Observable.CombineLatest(b, c, (+))` subscription over `BehaviorSubject<int>(1)` emits per leg (`12`, `13`, `23`, `24`, `34`), exposing transient states (`13`, `24`) where new `b` combines with stale `c`. Group related multi-signal updates in [`batched { ... }`](../guide/signals.md#batching-writes) so effects observe one atomic transition.
 
 ## Owners instead of hooks
 
-Ranvier node identity belongs to the node object and does not depend on a render-time hook call position.
-An owning body, such as `createMemoWith` or an effect, may create owned nodes inside branches and loops;
-each run may create a different set. Pure memo bodies have stricter creation rules. Owned nodes belong to
-the [owner](contracts.md#ownership) current at creation, and its next run disposes them. Signals and async
-sources are unowned. State that must survive a body's re-run lives outside that body.
+Node identity in Ranvier belongs to the allocated object rather than a render-time hook call index. Owning bodies (`effect`, `boundary`, `memo { owning; ... }`) may create child computations inside `if` branches and `for` loops; each child attaches to the active [`Owner`](contracts.md#ownership) and is disposed in LIFO order before the body's next run, while signals and async sources live outside re-running bodies.
 
-## Rendering and host integration
+## Exploratory directions
 
-- **Browser and server HTML:** [Ranvier.View](https://ranvier-org.github.io/Ranvier.View/view/) uses Ranvier signals directly.
-  Templates support DOM mounting, [server rendering](https://ranvier-org.github.io/Ranvier.View/server/) and hydration.
-- **XAML view models:** [Ranvier.CSharp](../guide/csharp.md#binding-to-xaml) supplies
-  `ReactiveBindings`, `ReactiveCommand` and `AsObservableCollection`. Existing WPF, Avalonia, MAUI,
-  Uno and WinUI hosts render through their own toolkits. The [Avalonia workbench](../guide/examples.md)
-  demonstrates these adapters.
-- **Blazor Server:** one graph per circuit with `ThreadAffinity.Serialised` follows the renderer's
-  context across pool threads. See [Blazor Server](../guide/blazor-server.md).
-- **Shared models:** the same F# core can run on .NET and through Fable. Read the
-  [target differences](../fable/index.md), especially equality, promise delivery and post-await reads.
-- **Deterministic tests:** [manual dispatch](../guide/testing.md) lets tests choose when flights
-  settle and assert `Pending`, `Ready` and `Failed` without a UI thread.
-
-The [roadmap](roadmap.md) separates available features from exploratory work.
+- **`Ranvier.Mcp`:** experimental in-repo [MCP inspection bridge](../guide/integrations.md) over selected signals and Elmish messages (unpacked source experiment).
+- **Sublinear persistent key storage:** eliminating `Keys` array shifts on arbitrary mid-collection structural inserts.
+- **Selective branch tracing:** paying tracing overhead on opted-in subgraphs only ([#69](https://github.com/ranvier-org/Ranvier/issues/69)).

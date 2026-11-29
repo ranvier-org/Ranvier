@@ -6,13 +6,12 @@ layout: splash
 
 <section class="rv-hero">
 <div class="rv-hero__copy">
-<span class="rv-hero__status"><span class="rv-badge">Pre-1.0</span> APIs may change while `0.x` evolves.</span>
 <h1 class="rv-hero__title">ranvier</h1>
 <p class="rv-hero__line">Fine-grained reactive computation for .NET.</p>
 <p class="rv-hero__sub">Store state in signals, derive values with memos, and handle loading and errors at boundaries. Build browser views with Ranvier.View or connect the graph to a .NET UI.<br/>Trace a development build to see why each computation ran.</p>
 <div class="rv-hero__actions">
 <a class="rv-btn rv-btn--primary" href="/Ranvier/guide/getting-started/">Get started <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
-<a class="rv-btn rv-btn--secondary" href="/Ranvier/guide/async-and-pending/">Async and pending</a>
+<a class="rv-btn rv-btn--secondary" href="/Ranvier/guide/async-and-boundaries/">Async and boundaries</a>
 </div>
 </div>
 <figure class="rv-demo" data-rv-demo aria-label="A boundary moving through its states as its source settles, fails and settles again">
@@ -25,12 +24,14 @@ layout: splash
 <span class="k">use</span> _ = graph.Activate ()
 <span></span>
 <span class="k">let</span> price = createAsyncSource&lt;<span class="t">int</span>&gt; ()
-<span class="k">let</span> total = createMemo (<span class="k">fun</span> _ -&gt; price.Value * <span class="n">3</span>)
+<span class="k">let</span> total = memo { <span class="k">let!</span> p = price <span class="k">in return</span> p * <span class="n">3</span> }
 <span class="k">let</span> view =
-    createBoundary
-        (<span class="k">fun</span> _ -&gt; <span class="s">"Loading…"</span>)
-        (<span class="k">fun</span> ex _ -&gt; <span class="s">"Unavailable: "</span> + ex.Message)
-        (<span class="k">fun</span> () -&gt; sprintf <span class="s">"Total %d"</span> total.Value)
+    boundary {
+        pending (<span class="k">fun</span> _ -&gt; <span class="s">"Loading…"</span>)
+        failed (<span class="k">fun</span> ex _ -&gt; <span class="s">"Unavailable: "</span> + ex.Message)
+        <span class="k">let!</span> t = total
+        <span class="k">return</span> sprintf <span class="s">"Total %d"</span> t
+    }
 <span></span>
 <span class="rv-demo__step" data-step="0"><span class="c">// view: Fallback</span></span>
 <span class="rv-demo__step" data-step="1">price.Settle <span class="n">4</span></span>
@@ -314,19 +315,19 @@ controls [
 ]
 ```
 
-<p class="rv-map-edit"><a href="/Ranvier/guide/timing/">Explore debounce and throttle</a> · <a href="/Ranvier/guide/signal-maps/#edit-a-map">Build your own map in the browser</a></p>
+<p class="rv-map-edit"><a href="/Ranvier/guide/equality-and-timing/#debounce-and-throttle">Explore debounce and throttle</a> · <a href="/Ranvier/guide/signal-maps/#edit-a-map">Build your own map in the browser</a></p>
 
 <div class="rv-trace">
 <p class="rv-trace__lead">The same log answers questions a call stack cannot. An untraced build compiles it out, IL for IL.</p>
 <div class="rv-trace__grid">
-<a class="rv-trace__q" href="/Ranvier/guide/tracing/#why-did-it-run"><span>Why did this run?</span><code>Trace.why</code></a>
-<a class="rv-trace__q" href="/Ranvier/guide/tracing/#why-did-it-not-run"><span>Why did this not run?</span><code>Trace.whyNot</code></a>
-<a class="rv-trace__q" href="/Ranvier/guide/tracing/#what-did-each-run-do"><span>What did each run do?</span><code>Trace.history</code></a>
-<a class="rv-trace__q" href="/Ranvier/guide/tracing/#what-is-it-waiting-on"><span>What is it waiting on?</span><code>Trace.waitingOn</code></a>
-<a class="rv-trace__q" href="/Ranvier/guide/tracing/#where-did-it-come-from"><span>Where did this node come from?</span><code>Trace.origin</code></a>
-<a class="rv-trace__q" href="/Ranvier/guide/tracing/#what-the-graph-looks-like"><span>What does the graph look like?</span><code>Trace.snapshot</code></a>
+<a class="rv-trace__q" href="/Ranvier/guide/tracing-and-journal/#why-did-it-run"><span>Why did this run?</span><code>Trace.why</code></a>
+<a class="rv-trace__q" href="/Ranvier/guide/tracing-and-journal/#why-did-it-not-run"><span>Why did this not run?</span><code>Trace.whyNot</code></a>
+<a class="rv-trace__q" href="/Ranvier/guide/tracing-and-journal/#what-did-each-run-do"><span>What did each run do?</span><code>Trace.history</code></a>
+<a class="rv-trace__q" href="/Ranvier/guide/tracing-and-journal/#what-is-it-waiting-on"><span>What is it waiting on?</span><code>Trace.waitingOn</code></a>
+<a class="rv-trace__q" href="/Ranvier/guide/tracing-and-journal/#where-did-it-come-from"><span>Where did this node come from?</span><code>Trace.origin</code></a>
+<a class="rv-trace__q" href="/Ranvier/guide/tracing-and-journal/#what-the-graph-looks-like"><span>What does the graph look like?</span><code>Trace.snapshot</code></a>
 </div>
-<a class="rv-trace__more" href="/Ranvier/guide/tracing/">Read the tracing guide <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
+<a class="rv-trace__more" href="/Ranvier/guide/tracing-and-journal/">Read the tracing guide <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></a>
 </div>
 
 ## Why Ranvier
@@ -334,17 +335,17 @@ controls [
 The parts of reactive state that .NET developers most often rebuild by hand, built into the library.
 
 <div class="rv-cards">
-<a class="rv-card" href="/Ranvier/guide/async-and-pending/"><strong class="rv-card__title">Loading and errors, derived</strong><p>Pending and failure travel on their own channel. They pass from an async source through every memo that reads it to the nearest boundary, which shows a fallback or a recovered value. A flight policy decides what happens when inputs change during a request: cancel the flight, keep only the latest, queue it, finish it and run once more, or discard the change. During a refresh <code>Peek</code> keeps the last value.</p></a>
+<a class="rv-card" href="/Ranvier/guide/async-and-boundaries/"><strong class="rv-card__title">Loading and errors, derived</strong><p>Pending and failure travel on their own channel. They pass from an async source through every memo that reads it to the nearest boundary, which shows a fallback or a recovered value. A flight policy decides what happens when inputs change during a request: cancel the flight, keep only the latest, queue it, finish it and run once more, or discard the change. During a refresh <code>Peek</code> keeps the last value.</p></a>
 <a class="rv-card" href="/Ranvier/concepts/contracts/#error-recovery"><strong class="rv-card__title">Recoverable error state</strong><p>A failed node stores an exception; a boundary can show a recovered value. Dependencies read during the failed run remain tracked, and a later successful run clears the failure. <code>ErrorOrigin</code> names the node it started in.</p></a>
 <a class="rv-card" href="/Ranvier/concepts/contracts/#ownership"><strong class="rv-card__title">Owned lifetimes</strong><p>Memos, effects and projection rows belong to owners. Disposing an owner releases child nodes and cleanups together in reverse acquisition order. Register external resources with <code>onCleanup</code>, and dispose the enclosing scope when its lifetime ends.</p></a>
-<a class="rv-card" href="/Ranvier/guide/bindings/"><strong class="rv-card__title">One source, one target</strong><p><code>bindSignal</code> and <code>bindMemo</code> copy a fixed source into a target without tracking reads in the writer. Bindings batch with the graph and stop when their owner is disposed. Use an effect when dependencies need to change.</p></a>
-<a class="rv-card" href="/Ranvier/concepts/ecosystem/#diamonds-without-glitches"><strong class="rv-card__title">Glitch-free diamonds</strong><p>Derived reads settle both paths from a shared source before combining them. Use <code>batch</code> when several source writes belong to one update.</p></a>
+<a class="rv-card" href="/Ranvier/guide/effects-and-bindings/#one-source-bindings"><strong class="rv-card__title">One source, one target</strong><p><code>bindSignal</code>, <code>bindMemo</code>, and cross-graph <code>bridge</code> expressions copy or project values into a target without tracking reads in the writer. Bindings batch with the graph and stop when their owner is disposed.</p></a>
+<a class="rv-card" href="/Ranvier/concepts/ecosystem/#diamonds-without-glitches"><strong class="rv-card__title">Glitch-free diamonds</strong><p>Derived reads settle both paths from a shared source before combining them. Use <code>batched</code> when several source writes belong to one update.</p></a>
 <a class="rv-card" href="/Ranvier/guide/csharp/#binding-to-xaml"><strong class="rv-card__title">Built for C# and XAML</strong><p><code>ReactiveBindings</code> raises <code>PropertyChanged</code> for derived properties with no dependency attributes. <code>ReactiveCommand</code> derives <code>CanExecute</code> and <code>IsRunning</code> from the graph. C# callers need no F# option types.</p></a>
-<a class="rv-card" href="/Ranvier/guide/projections/#reading-changes"><strong class="rv-card__title">Incremental collections</strong><p>Editable keyed sources remove keys in O(1) and write rows directly. Map membership, Fenwick-backed filters, tournament extreme-value aggregates, group views and change readers update incrementally across key deltas; a bound <code>ObservableCollection</code> diffs trimmed ranges without a full rebuild.</p></a>
+<a class="rv-card" href="/Ranvier/guide/collections/#reading-changes"><strong class="rv-card__title">Incremental collections</strong><p>Editable keyed sources remove keys in O(1) and write rows directly. Map membership, Fenwick-backed filters, tournament extreme-value aggregates, group views and change readers update incrementally across key deltas; a bound <code>ObservableCollection</code> diffs trimmed ranges without a full rebuild.</p></a>
 <a class="rv-card" href="/Ranvier/concepts/contracts/#threading"><strong class="rv-card__title">A written threading contract</strong><p>A graph checks that it is called from its own thread, and the contract lists which calls may come from other threads. <code>Serialised</code> mode accepts a Blazor Server circuit's changing threads and raises on genuine concurrency.</p></a>
 <a class="rv-card" href="/Ranvier/guide/testing/"><strong class="rv-card__title">Deterministic async tests</strong><p><code>ManualDispatcher</code> and <code>Settle</code> let a test decide when each flight lands. Loading, failure and cancellation are tested with no timers, sleeps or polling.</p></a>
-<a class="rv-card" href="/Ranvier/guide/installation/#native-aot-and-trimming"><strong class="rv-card__title">Portable, with no platform package</strong><p>One core for <code>net10.0</code> and <code>netstandard2.1</code>, with no UI-framework dependency. CI validates Native AOT and trimming on .NET 10 for traced and untraced smoke apps, and packages include Fable sources for JavaScript consumers.</p></a>
-<a class="rv-card" href="/Ranvier/guide/elmish/"><strong class="rv-card__title">Adopt it one view at a time</strong><p><code>Ranvier.Elmish</code> keeps an existing <code>init</code> and <code>update</code> and reads the model through selector memos. Editable values cover forms seeded from upstream data.</p></a>
+<a class="rv-card" href="/Ranvier/guide/getting-started/#native-aot-and-trimming"><strong class="rv-card__title">Portable, with no platform package</strong><p>One core for <code>net10.0</code> and <code>netstandard2.1</code>, with no UI-framework dependency. CI validates Native AOT and trimming on .NET 10 for traced and untraced smoke apps, and packages include Fable sources for JavaScript consumers.</p></a>
+<a class="rv-card" href="/Ranvier/guide/integrations/#elmish"><strong class="rv-card__title">Adopt it one view at a time</strong><p><code>Ranvier.Elmish</code> keeps an existing <code>init</code> and <code>update</code> and reads the model through selector memos. Editable values cover forms seeded from upstream data.</p></a>
 <a class="rv-card" href="/Ranvier/guide/queries/"><strong class="rv-card__title">Shared remote data</strong><p><code>Ranvier.Query</code> shares acquired queries across pages, retains accepted data during refresh and reconciles mutation receipts across loaded queries in one batch. Loading is explicit; reads start no IO.</p></a>
 </div>
 

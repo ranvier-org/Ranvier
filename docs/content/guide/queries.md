@@ -3,60 +3,61 @@ title: Queries and mutations
 order: 24
 ---
 
-`Ranvier.Query` keeps **visited remote data** consistent across pages. Results stay
-ordinary records; History and unsaved drafts stay in your Elmish model.
+`Ranvier.Query` keeps **visited remote data** consistent across pages while leaving navigation history and unsaved drafts in your application model. Fetched results remain ordinary immutable records; reads never start I/O.
 
 ```fsharp
-let client = new QueryClient(graph)
-let index = client.Define(loadIndex)
-let sections = client.Define(loadSection)
-let words = client.Define(loadWord)
+open Ranvier
+open Ranvier.CE
+open Ranvier.Query
 
-let page = sections.AcquireOwned(sectionId, pageOwner)
-let loading = page.EnsureAsync()
+let client = new QueryClient(graph)
+let index = client.Define(loadIndex)       // unit -> CancellationToken -> Task<Index>
+let sections = client.Define(loadSection)  // int -> CancellationToken -> Task<Section>
+let words = client.Define(loadWord)        // int -> CancellationToken -> Task<Word>
+
+let lease = sections.AcquireOwned(sectionId, pageOwner)
+let loading = lease.EnsureAsync()
 ```
 
-Loaders: `key -> CancellationToken -> Task<record>`. Define families once per client;
-acquire once per page (`Acquire` and `AcquireOwned` call `Ensure()` synchronously to start
-missing or stale loads; call `EnsureAsync()` when you need a `Task<T>` to await publication).
-Only acquired keys load. Same key, same accepted record/request. Reads never start IO.
+## Acquisition, staleness, and retained refresh
 
-`Define(fetch)` creates a `QueryFamily<'Key,'T>` using `EqualityComparer<'Key>.Default`. Use
-`Define(keyComparer, fetch)` when distinct representations identify the same remote resource. A
-`QueryLease<'T>` exposes a `QuerySnapshot<'T>` through `State`. `FetchStatus.Fetching` can coexist with
-accepted `Data` during a refresh. `FetchStatus.Idle` means there is no active request. `RefreshAsync ()`
-completes after publication. Disposing the lease releases its interest in that key. See the
-[query API reference](/reference/ranvier-query/index.md).
+Define each `QueryFamily<'Key, 'T>` once on a `QueryClient` (`Define(fetch)` uses `EqualityComparer<'Key>.Default`; pass `Define(keyComparer, fetch)` when distinct key representations name the same resource). Acquire a `QueryLease<'T>` per consumer (`Acquire` attaches to the ambient `Owner`; `AcquireOwned(key, owner)` attaches to an explicit page scope).
 
-## Loading without losing cached data
+- **Explicit demand & prefetching:** `Acquire` and `AcquireOwned` call `Ensure()` synchronously to start missing or stale loads. To prefetch ahead of navigation, acquire a short-lived lease on the upcoming key (its data stays warm while any lease holds it; final lease disposal evicts the entry: [`query_lease_dispose_idempotent_refcount`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#query_lease_dispose_idempotent_refcount), [`query_lease_dispose_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#query_lease_dispose_spec)).
+- **`Value` vs `State`:** `lease.Value` is a tracked read that suspends during initial load and throws on initial failure. `lease.State` is a tracked read of `QuerySnapshot<'T>` (`{ Data; FetchStatus; Error; IsStale }`); metadata transitions (`FetchStatus.Fetching` / `Idle`, refresh errors, `IsStale`) leave `Value` readers quiet ([`publication_comparer_guarded_refines_cutoff`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#publication_comparer_guarded_refines_cutoff)).
+- **Retained refresh & fenced publication:** `Ensure` / `EnsureAsync` load missing or stale entries or join an active flight; `Refresh` / `RefreshAsync` supersede the flight while keeping accepted `Data` visible across reloads and failures ([`query_refresh_retains_data`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#query_refresh_retains_data), [`query_start_refresh_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#query_start_refresh_spec)). Async variants complete *after* graph publication; superseded flights or disposed leases cancel only their own waiters ([`query_publish_fenced`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#query_publish_fenced), [`query_publish_fenced_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#query_publish_fenced_spec)). See the [query API reference](/reference/ranvier-query/index.md).
 
-**Play** the refresh sequence. These maps use existing signal-map primitives as
-query macros: `fetch` represents a request, `cached` an accepted record, and `page`
-a consumer. They illustrate query behavior rather than exposing its internal graph.
-
-```fsharp map replay code=collapsed code-max-height=24rem
+```fsharp map replay code=collapsed code-max-height=22rem
 let desk = Desk<string>()
-let demand = createSignal 0
+let demand = signal { return 0 }
 let fetch = createAsync (fun _ _ -> desk.Quote demand.Value)
-let cached = createSignal "No data"
+let cached = signal { return "No data" }
 let outcome =
-    createBoundary
-        (fun _ -> None)
-        (fun error _ -> Some (Result.Error error.Message))
-        (fun () -> Some (Result.Ok fetch.Value))
-let publish =
-    createEffect (fun () ->
-        match outcome.Value with
-        | Some (Result.Ok value) -> cached.Value <- value
-        | _ -> ())
-let page =
-    createMemo (fun _ ->
-        let value = cached.Value
-        match outcome.Value with
+    boundary {
+        pending (fun _ -> None)
+        failed (fun error _ -> Some (Result.Error error.Message))
+        let! v = fetch
+        return Some (Result.Ok v)
+    }
+effect {
+    let! res = outcome
+    match res with
+    | Some (Result.Ok value) -> cached.Value <- value
+    | _ -> ()
+}
+let page = memo {
+    let! value = cached
+    and! res = outcome
+    return
+        match res with
         | None -> value + " (loading)"
         | Some (Result.Error error) -> value + " (" + error + ")"
-        | Some (Result.Ok _) -> value)
-createEffect (fun () -> printfn "%s" page.Value)
+        | Some (Result.Ok _) -> value
+}
+effect {
+    let! text = page
+    printfn "%s" text
+}
 
 controls [
     button "Answer initial load" (fun () -> desk.Settle "Tea")
@@ -65,9 +66,6 @@ controls [
     button "Refresh" (fun () -> demand.Value <- demand.Peek + 1)
     |> describe "Refresh starts a request; the accepted Tea record remains visible."
     |> expect "refresh retains data" (fun () -> cached.Peek = "Tea" && desk.Pending = 1)
-    button "Refresh again" (fun () -> demand.Value <- demand.Peek + 1)
-    |> describe "The replacement request retires the older flight."
-    |> expect "one current request" (fun () -> desk.Pending = 1 && fetch.Runs = 3)
     button "Fail refresh" (fun () -> desk.Fail "offline")
     |> describe "Failure is metadata: the page still has Tea."
     |> expect "failure retains data" (fun () -> cached.Peek = "Tea" && page.Peek.Contains "offline")
@@ -79,18 +77,9 @@ controls [
 ]
 ```
 
-- `Value`: tracked record; initial loading suspends, initial failure throws.
-- `State`: tracked `{ Data; FetchStatus; Error; IsStale }`, including during loading.
-  Metadata changes leave `Value` consumers quiet ([`publication_comparer_guarded_refines_cutoff`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#publication_comparer_guarded_refines_cutoff)).
-- `Ensure[Async]`: load missing/stale data or join the request; fresh data needs no IO.
-- `Refresh[Async]`: replace the request; keep accepted data on refresh/failure ([`query_refresh_retains_data`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#query_refresh_retains_data), [`query_start_refresh_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#query_start_refresh_spec), [`query_publish_fenced_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#query_publish_fenced_spec)).
-- Async variants return `Task<T>` **after publication**. Failure faults it;
-  request retirement or lease/client disposal cancels it ([`query_publish_fenced`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#query_publish_fenced)). Disposing one shared
-  lease cancels only its own waiters.
-
 ## Save once, reconcile loaded queries
 
-The server returns the saved word, section ID, and authoritative total count:
+`UpdateIfLoaded`, `SetIfLoaded`, `Invalidate`, and `InvalidateWhere` return deferred `QueryEdit` values applied atomically in one FIFO batch via `client.Commit(edits)` or `client.Mutate(input, send, reconcile)` ([`query_commit_atomic_staging`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#query_commit_atomic_staging), [`query_commit_staging_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#query_commit_staging_spec)):
 
 ```fsharp
 let reconcile saved = [
@@ -104,82 +93,107 @@ let reconcile saved = [
 let pending = client.Mutate(draft, saveWord, reconcile)
 ```
 
-In this macro, each cache node summarizes a whole query record; `commit` represents
-staged, batched publication. Edit Tea, then add Coffee: the unvisited Coffee detail
-stays absent. Arrows show tracked reads; the commit's writes flash the cache nodes.
+- **Loaded with data:** patches `Data` and retires any superseded in-flight request.
+- **Loaded without data:** retires its active request and marks the entry stale.
+- **Absent key:** stays absent — unvisited detail records are never allocated, and invalidation starts no I/O.
 
-```fsharp map replay code=collapsed code-max-height=24rem
-let indexQuery = createSignal 1
-let sectionQuery = createSignal [(42, "Tea")]
-let wordQuery = createSignal "Tea"
-let saved = createAsyncSource<int * string * int> ()
-let commit =
-    createEffect (fun () ->
-        let id, definition, total = saved.Value
-        let old = sectionQuery.Peek
-        let previews =
-            if old |> List.exists (fun (key, _) -> key = id) then
-                old |> List.map (fun (key, value) -> key, (if key = id then definition else value))
-            else old @ [(id, definition)]
-        batch (fun () ->
-            indexQuery.Value <- total
-            sectionQuery.Value <- previews
-            if id = 42 then wordQuery.Value <- definition))
-let indexPage = createMemo (fun _ -> sprintf "%d words" indexQuery.Value)
-let sectionPage = createMemo (fun _ -> sectionQuery.Value |> List.map snd |> String.concat ", ")
-let wordPage = createMemo (fun _ -> wordQuery.Value)
-createEffect (fun () -> printfn "%s / %s / %s" indexPage.Value sectionPage.Value wordPage.Value)
+Awaiting `Mutate` returns `MutationOutcome<'T>`:
 
-controls [
-    button "Edit Tea: server acknowledges" (fun () -> saved.Settle (42, "Green tea", 1))
-    |> describe "One receipt patches the loaded section and detail; the total stays unchanged."
-    |> expect "edit reconciles" (fun () -> sectionQuery.Peek = [(42, "Green tea")] && wordQuery.Peek = "Green tea")
-    button "Add Coffee: server acknowledges" (fun () -> saved.Settle (99, "Coffee", 2))
-    |> describe "The index and section update. No Coffee detail query is created."
-    |> expect "addition reconciles" (fun () ->
-        indexQuery.Peek = 2 && sectionQuery.Peek = [42, "Green tea"; 99, "Coffee"] && wordQuery.Peek = "Green tea")
-]
-```
+- `Applied saved`: server write and cache reconciliation both succeeded.
+- `RequestFailed error`: server call failed; cache is untouched (no automatic retry).
+- `ReconciliationFailed (saved, error)`: `Mutate` invalidates every cached query. **The server already committed the write — refresh active queries rather than repeating the mutation.**
+- Client disposal cancels `Mutate` (`OperationCanceledException`) so late replies from a prior session never overwrite a fresh session. Updaters must be pure and non-reentrant, and client methods must run on the graph thread ([Streams and threading](streams-and-threading.md)). See [query benchmarks](../benchmarks/queries.md) for commit and retirement measurements.
 
-**Edit factories are deferred.** `UpdateIfLoaded`, `SetIfLoaded`, `Invalidate`, and
-`InvalidateWhere` return `QueryEdit`; apply through `Commit` or `Mutate` reconciliation.
+## Navigation and pagination
 
-- Accepted data: patch it and retire any superseded request.
-- Existing entry without data: retire its request and mark stale.
-- Absent key: stay absent. Invalidation retains data and starts no IO.
-
-`upsertById` assumes a complete preview list. For filtered, sorted, or paginated
-results, include every request parameter in the key and invalidate matching entries:
+For filtered, sorted, or paginated endpoints, include every parameter (`SectionId`, `Filter`, `Cursor` / `Page`) in the query key and reconcile writes by invalidating matching pages:
 
 ```fsharp
+type SectionPageKey = { SectionId: int; Page: int; Filter: string }
+let pages = client.Define<SectionPageKey, SectionSlice>(loadSectionPage)
+
+// Inside mutation reconciliation:
 pages.InvalidateWhere(fun key -> key.SectionId = saved.SectionId)
 ```
 
-## Outcomes and contracts
+In multi-page workflows (see [`examples/Ranvier.Query.Dictionary`](https://github.com/ranvier-org/Ranvier/tree/master/examples/Ranvier.Query.Dictionary)), one session owns the `QueryClient`, each navigation stack entry owns its `Owner` and `QueryLease<_>` handles, and editors keep local drafts independent of cached records:
 
-Awaiting `Mutate` yields a `MutationOutcome<_>` with one of these cases.
+```fsharp
+type Editor = { SectionId: int; Detail: QueryLease<Word> option; Draft: Word option; Saving: bool }
+type Content = IndexPage of QueryLease<Index> | SectionPage of QueryLease<Section> | EditorPage of Editor
+type Page = { Owner: Owner; Content: Content; Error: exn option }
+```
 
-- `Applied saved`: accept the saved draft.
-- `RequestFailed error`: show the error; no reconciliation or automatic retry.
-- `ReconciliationFailed(saved, error)`: `Mutate` invalidates every cached query; retain
-  the receipt and refresh active queries. **The server saved it—do not repeat the write to repair the cache.**
-- Client disposal cancels the `Mutate` task: catch `OperationCanceledException`;
-  the server may already have written. Old replies cannot update a new session.
+```fsharp map replay code=collapsed code-max-height=22rem
+let sectionQuery = signal { return "Tea" }
+let saved = createAsyncSource<string> ()
+let currentPage = signal { return "editor" }
+let editorOwner, wordQuery, draft =
+    createRoot (fun owner ->
+        let wordQuery = Trace.named "wordQuery" (fun () -> signal { return "Tea" })
+        let draft = Trace.named "draft" (fun () -> signal { return wordQuery.Peek })
+        owner, wordQuery, draft)
+let mutable submitted = "Tea"
+effect {
+    let! value = saved
+    batched {
+        sectionQuery.Value <- value
+        if not editorOwner.IsDisposed then wordQuery.Value <- value
+    }
+}
+let view = memo {
+    let! pg = currentPage
+    if pg = "editor" then
+        let! d = draft
+        return "Draft: " + d
+    else
+        let! s = sectionQuery
+        return "Section: " + s
+}
+effect {
+    let! v = view
+    printfn "%s" v
+}
 
-Writes use one client-wide FIFO. Commit validates before publishing in one batch;
-repeated edits compose in order ([`query_commit_atomic_staging`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#query_commit_atomic_staging), [`query_commit_staging_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#query_commit_staging_spec)). Updaters must return immutable values and must not
-reenter the client. Call operations on the graph thread ([`guarded_enter_iff_owner`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Concurrency.html#guarded_enter_iff_owner)); async continuations
-post back through the graph's dispatcher. Await without blocking the dispatcher with `.Result`.
+controls [
+    button "Edit draft" (fun () -> if not editorOwner.IsDisposed then draft.Value <- "Green tea")
+    |> describe "Typing changes only the editor draft; shared fetched records stay unchanged."
+    |> expect "draft is independent" (fun () -> sectionQuery.Peek = "Tea" && wordQuery.Peek = "Tea")
+    button "Save" (fun () -> if not editorOwner.IsDisposed then submitted <- draft.Peek)
+    |> describe "The client owns the pending save; it has captured the draft."
+    button "Back" (fun () ->
+        batched {
+            currentPage.Value <- "section"
+            editorOwner.Dispose ()
+        })
+    |> describe "The draft and final detail lease disappear. The section and client-owned save remain."
+    |> expect "editor released" (fun () -> editorOwner.IsDisposed && view.Peek = "Section: Tea")
+    button "Server replies" (fun () -> saved.Settle submitted)
+    |> describe "Reconciliation updates the retained section, and its view follows the cache."
+    |> expect "view sees save after Back" (fun () -> view.Peek = "Section: Green tea" && sectionQuery.Peek = "Green tea")
+]
+```
 
-## View, ownership, and cost
+Combine navigation state and `lease.State` in a reactive view so UI updates fire on either message dispatch or query publication:
 
-[Dictionary navigation](query-navigation.md) shows the **view consuming the model**,
-page owners, independent drafts, Back/Home, and a save completing after Back.
-Use `Acquire` for ambient ownership or `AcquireOwned` for explicit page ownership;
-final release evicts the entry ([`query_lease_dispose_idempotent_refcount`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#query_lease_dispose_idempotent_refcount), [`query_lease_dispose_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#query_lease_dispose_spec)). Trace history can retain published values.
+```fsharp
+let renderSnapshot render (state: QuerySnapshot<_>) =
+    match state.Data, state.Error with
+    | Some data, Some err -> $"{render data} ({err.Message})"
+    | Some data, None when state.FetchStatus = FetchStatus.Fetching -> $"{render data} (refreshing)"
+    | Some data, None -> render data
+    | None, Some err -> $"Error: {err.Message}"
+    | None, None -> "Loading…"
 
-The [query benchmarks](../benchmarks/queries.md) isolate commit publication and request retirement,
-excluding I/O, acquisition, mutation tasks and rendering.
+let view = memo {
+    let! current = model
+    match current.History.Head.Content with
+    | IndexPage lease -> return renderSnapshot (fun idx -> $"{idx.TotalWordCount} words") lease.State
+    | SectionPage lease -> return renderSnapshot _.Name lease.State
+    | EditorPage ed -> return ed.Draft |> Option.map _.Def1 |> Option.defaultValue "Loading…"
+}
+```
 
-Query centralizes cache lifetime and reconciliation. Changed-record selectors still run;
-list rebuilding and family-wide predicate invalidation remain linear.
+- **Open:** create a page `Owner`, call `AcquireOwned(key, owner)`, and await `EnsureAsync` (seed `Draft` only if unset).
+- **Back:** dispose the popped page's `Owner` and call `Ensure()` on the revealed page; in-flight `client.Mutate` saves outlive the closed editor and reconcile retained queries on reply.
+- **Home / logout:** dispose the session `QueryClient` to fence all pending loads and mutations.

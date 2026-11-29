@@ -16,8 +16,8 @@ Max Paige asked:
 - **Considering Ranvier?** Look at its disposable owners, UI-thread graph, binding adapters and propagating pending/failure states.
 - **Building collection-heavy views?** Compare Adaptive's established set/list/map operators with Ranvier's keyed collection paths.
 
-:::info Pre-1.0 note
-Examples describe the current desktop APIs. This article makes no comparative performance claim for your application.
+:::info Scope note
+Examples describe the desktop APIs. This article makes no comparative performance claim for your application.
 :::
 
 ## What connects state to a desktop control?
@@ -107,7 +107,7 @@ controls [
 ]
 ```
 
-Signal maps draw **dependencies**, not the owner tree. See [Graphs](../guide/graph.fsx), [Roots and owners](../guide/roots.md) and [Cleanup](../guide/cleanup.md) for the complete contracts.
+Signal maps draw **dependencies**, not the owner tree. See [Lifetimes](../guide/lifetimes.md) for graphs, roots, owners and cleanup contracts.
 
 ### Then what is graph.Run()?
 
@@ -335,9 +335,9 @@ controls [
 ]
 ```
 
-Both results are `30`. Ranvier's batch groups updates but does not roll back writes if the callback throws; see [Batch](../guide/batch.md).
+Both results are `30`. Ranvier's batch groups updates but does not roll back writes if the callback throws; see [Batching writes](../guide/signals.md#batching-writes).
 
-For frequently edited forms, separate independently changing fields. [Forms](../guide/forms.md) and the [Elmish bridge](../guide/elmish.md) cover field signals and gradual adoption around an existing `update` function.
+For frequently edited forms, separate independently changing fields. [Forms](../guide/editable-and-forms.md#form-validation) and the [Elmish bridge](../guide/integrations.md#elmish) cover field signals and gradual adoption around an existing `update` function.
 
 ## Conditional panels: both track changing dependencies
 
@@ -439,7 +439,7 @@ The trade-offs depend on your operators:
 
 The [projection benchmarks](../benchmarks/projections.md) track current edit, filter, sort, and binding costs. The [Fable core timings](../benchmarks/counters.md#fable-core-follow-up) concern Node experiments and do not establish desktop .NET performance.
 
-See [collection bindings](../guide/csharp.md#editable-keyed-collections), [reader contracts](../guide/projections.fsx#reading-changes) and [current costs](../concepts/ecosystem.md). The [collection maps](../guide/signal-maps.md#collections) show per-row propagation.
+See [collection bindings](../guide/csharp.md#editable-keyed-collections), [reader contracts](../guide/collections.fsx#reading-changes) and [current costs](../concepts/ecosystem.md). The [collection maps](../guide/signal-maps.md#collections) show per-row propagation.
 
 ## Loading: explicit state or a propagating pending channel?
 
@@ -539,7 +539,7 @@ controls [
 
 - Read reactive request inputs before the first suspending `await`.
 - Create async nodes outside the boundary; nodes created inside its body are replaced on rerun.
-- See [Async memos](../guide/async-memos.md) and [Boundaries](../guide/boundaries.md) for flight policies and fallback choices.
+- See [Async memos](../guide/async-and-boundaries.md#async-memos) and [Boundaries](../guide/async-and-boundaries.md#error-and-suspense-boundaries) for flight policies and fallback choices.
 
 ## Background work and multiple windows
 
@@ -549,7 +549,7 @@ Publish a worker result on the Ranvier graph's thread:
 graph.Dispatch (fun () -> count.Value <- 42)
 ```
 
-With a captured GUI synchronization context, queued work drains there. Without a context or configured dispatcher, the owning thread must call `graph.Pump()`; see [Threading](../guide/threading.md).
+With a captured GUI synchronization context, queued work drains there. Without a context or configured dispatcher, the owning thread must call `graph.Pump()`; see [Streams and threading](../guide/streams-and-threading.md).
 
 For Adaptive, write inside `transact` and marshal control notifications through your UI adapter. A transaction is not a desktop dispatcher.
 

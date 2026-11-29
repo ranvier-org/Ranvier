@@ -1,42 +1,108 @@
 ---
 title: Getting started
+order: 2
 ---
 
-Create a graph, store state in signals, derive values with memos, and use effects to connect
-that state to your application. Install a package first via [Installation](installation.md).
+Install the package for your language or host, create a `Graph`, and wire reactive state with `Ranvier.CE` computation expressions (or `Ranvier.CSharp` delegates).
 
-Starting a desktop app, or comparing this with FSharp.Data.Adaptive? Read
-[Ranvier or Adaptive for a desktop app?](../blog/desktop-adaptive.md) for a complete window and practical workflows.
-[Examples](examples.md) lists complete F# and C# applications to clone and run.
+## From NuGet
 
-## A first graph
+Runtime libraries target **`net10.0`** (recommended) and **`netstandard2.1`** (.NET 8/9 compatible; omits `TimedClock.ofTimeProvider` and AOT annotations), and embed Fable sources compiled with `dotnet fickl` (see [Fable](../fable/index.md)).
+
+| Package | Version | Purpose | Guide |
+| --- | --- | --- | --- |
+| `Ranvier` / `Ranvier.Traced` | `0.2.6` | Core graph, `Ranvier.CE`, signals, memos, memo tables, async, streams, collections, journal | [Memos and CE](memos-and-ce.md) |
+| `Ranvier.CSharp` (`.Traced`) | `0.2.6` | C# delegates, LINQ operators, XAML `ReactiveBindings`, `ReactiveCommand` | [C#](csharp.md) |
+| `Ranvier.Query` (`.Traced`) | `0.2.6` | Shared remote query cache, leases, staged mutations | [Queries](queries.md) |
+| `Ranvier.Elmish` (`.Traced`) | `0.2.6` | MVU bridge (`Mvu`), selector memos, message journaling | [Integrations](integrations.md#elmish) |
+| `Ranvier.Dom` / `Fable.Ranvier.Dom` (`.Traced`) | `0.1.1` | Shared WebKit-derived DOM contracts and host services (.NET + Fable) | [Integrations](integrations.md#reactive-dom) |
+| `Ranvier.Wire` (`.Traced`) | `0.2.6` | Cross-target JSON wire codecs (.NET + Fable) with input bounds | [Integrations](integrations.md#wire-transport) |
+| `Ranvier.Mcp` | source | Expose live graph snapshots, MVU messages, and trace tools over MCP | [Integrations](integrations.md#model-context-protocol) |
+| `Ranvier.View` (+ `.Dom`, `.Anime`, `Ranvier.Analyzers`) | sibling | Reactive views, SSR/hydration, motion, and compile-time F# analyzers | [Ranvier.View](https://ranvier-org.github.io/Ranvier.View/) |
+| `Ranvier.Css` (+ `.Bindings`, `.View`, `.Build`) | sibling | Typed CSS properties, composite utilities, static CSS extraction | [Ranvier.Css](https://ranvier-org.github.io/Ranvier.Css/) |
+| `Ranvier.Persistence` (+ `.Marten`, `.KurrentDB`) | sibling | Persisted reactive inputs, snapshots, and journal restore | [Ranvier.Persistence](https://ranvier-org.github.io/Ranvier.Persistence/) |
+| `Ranvier.Dag` | sibling | Multi-core content-addressed incremental demand graphs | [Ranvier.Dag](https://github.com/ranvier-org/Ranvier.Dag) |
+
+::::tabs
+:::tab F#
+```bash
+dotnet add package Ranvier
+```
+:::
+:::tab C#
+```bash
+dotnet add package Ranvier.CSharp
+```
+:::
+:::tab Queries & Elmish
+```bash
+dotnet add package Ranvier.Query
+dotnet add package Ranvier.Elmish
+```
+:::
+::::
+
+## Views
+
+`Ranvier.View`, `Ranvier.View.Dom`, `Ranvier.View.Anime`, and `Ranvier.Analyzers` live in [ranvier-org/Ranvier.View](https://github.com/ranvier-org/Ranvier.View) (`Fable.Ranvier.Anime` lives in [ranvier-org/Ranvier.Anime](https://github.com/ranvier-org/Ranvier.Anime)). Their [documentation](https://ranvier-org.github.io/Ranvier.View/) covers installation, the `Xantham.*` feed, templates, server rendering, motion, and analyzer rules (`RAN001`–`RAN016`). Combine them with [typed CSS](https://ranvier-org.github.io/Ranvier.Css/view/css/) and [persisted inputs](https://ranvier-org.github.io/Ranvier.Persistence/guide/persistence/) when building full browser or native apps.
+
+## Native AOT and trimming
+
+All packable runtime libraries (`Ranvier`, `Ranvier.CSharp`, `Ranvier.Elmish`, `Ranvier.Query`, `Ranvier.Wire`, and `Ranvier.Dom`, plus their `.Traced` variants) carry trimming and Native AOT annotations on `net10.0` and publish cleanly with `<PublishAot>true</PublishAot>`. CI publishes traced and untraced Native AOT smoke apps with warnings as errors. View packages do not carry AOT annotations.
+
+Each runtime library ships an identical assembly under `<PackageId>.Traced` with the per-graph event log compiled in; switch between them behind an MSBuild condition without changing application code (see [Tracing and journal](tracing-and-journal.md)). In trimmed traced builds, payload previews format application values via `ToString` (up to 64 elements, 4 levels deep, 60 characters per line), so override `ToString` on custom records or unions when diagnostic text matters.
+
+## First graph
+
+Open `Ranvier` and `Ranvier.CE`. Activate a `Graph` with `graph { ... }` (or `use _ = graph.Activate ()`) when creating ambient sources (`signal`, `createAsyncSource`); derived builders (`memo`, `effect`, `boundary`, `asyncMemo`, `stream`, `bridge`) infer the graph directly from their Phase-1 `let!` / `and!` inputs and run their Phase-2 `return` body with tracking closed:
 
 ```fsharp
 open Ranvier
+open Ranvier.CE
 
-let graph = new Graph()
+use graph = new Graph ()
+
+graph {
+    let qty = signal { return 1 }
+    let unitPrice = createAsyncSource<int> ()
+
+    let total = memo {
+        let! q = qty
+        and! p = unitPrice
+        return q * p
+    }
+
+    let summary = boundary {
+        pending (fun _ -> "Quoting…")
+        failed (fun ex _ -> $"Unavailable: {ex.Message}")
+        let! t = total
+        return $"Total: {t}"
+    }
+
+    effect {
+        let! text = summary
+        printfn "%s" text
+    }
+
+    unitPrice.Settle 10 // prints: Total: 10
+
+    batched {
+        qty.Value <- 3
+        unitPrice.Settle 8
+    } // flushes once -> prints: Total: 24
+}
 ```
 
-A signal holds a value `let count = createSignal 1`{fsharp}.
-
-A memo derives a value `let doubled = createMemo (fun _ -> count.Value * 2)`{fsharp}.
-
-And an effect runs when what it read changes:
-
-```fsharp {4}
-graph.Run (fun () ->
-    let count = createSignal 1
-    let doubled = createMemo (fun _ -> count.Value * 2)
-    createEffect (fun () -> printfn "doubled = %d" doubled.Value)
-    count.Value <- 5
-    doubled)
-```
+Disposing `graph` tears down every node and runs registered `cleanup` actions. Step through a minimal `signal` → `memo` → `effect` update on the live signal map:
 
 ```fsharp map replay code=collapsed
-let count = createSignal 1
-let doubled = createMemo (fun _ -> count.Value * 2)
+let count = signal { return 1 }
+let doubled = memo { let! c = count in return c * 2 }
 
-createEffect (fun () -> printfn $"doubled = %d{doubled.Value}")
+effect {
+    let! d = doubled
+    printfn $"doubled = %d{d}"
+}
 
 controls [
     button "Set" (fun () -> count.Value <- 5)
@@ -45,37 +111,34 @@ controls [
 ]
 ```
 
-## Make the graph active
+Next, explore [Lifetimes](lifetimes.md), [Signals](signals.md), [Memos and computation expressions](memos-and-ce.md), [Async and boundaries](async-and-boundaries.md), or [Collections](collections.fsx).
 
-The `create*` functions use the active graph. `graph.Run` activates it for the body and restores
-the previous graph afterward. For a longer scope, keep the handle returned by `graph.Activate ()`:
+## Runnable examples
 
-```fsharp
-open Ranvier
+In this repository under [`examples/`](https://github.com/ranvier-org/Ranvier/tree/master/examples):
 
-use graph = new Graph ()
-use active = graph.Activate ()
+- **`examples/Ranvier.Query.Dictionary`** — multi-page dictionary navigation, scoped query leases, independent editor drafts, and post-navigation mutation reconciliation ([Queries](queries.md)).
+- **`examples/Ranvier.Mcp.Sample`** — live cart state, Elmish commands, and traced `explain`/`node` diagnostics served over stdio MCP ([Integrations](integrations.md#model-context-protocol)).
+- **`examples/Ranvier.FuncUI.Workload`** — desktop projection and per-row reactivity workload.
 
-let count = createSignal 1
-let doubled = createMemo (fun _ -> count.Value * 2)
-createEffect (fun () -> printfn "doubled = %d" doubled.Value)
+Browser UI playgrounds live in the [Ranvier.View examples](https://ranvier-org.github.io/Ranvier.View/examples/), and incident capture/replay is demonstrated in the [shop replay recipe](https://ranvier-org.github.io/Ranvier.Persistence/guide/shop-replay/).
 
-count.Value <- 5
+For full multi-project F# and C# desktop and console applications, clone [Ranvier.Examples](https://github.com/shayanhabibi/Ranvier.Examples), which runs four complete workflows both as self-checking console scenarios and as tabs of a shared Avalonia workbench:
+
+| Workflow | Stack | Console target | Guides |
+| --- | --- | --- | --- |
+| Support workbench | F# | `run-fsharp-console` | [Async and boundaries](async-and-boundaries.md), [Editable and forms](editable-and-forms.md), [Queries](queries.md) |
+| File processing | C# | `run-csharp-console` | [C#](csharp.md), [Streams and threading](streams-and-threading.md), [Equality and timing](equality-and-timing.md) |
+| Data quality | F# | `run-data-console` | [Collections](collections.fsx), [Collection views](collection-views-and-aggregates.fsx), [Editable and forms](editable-and-forms.md) |
+| Elmish expense review | F# + `Ranvier.Elmish` | `run-elmish-console` | [Integrations](integrations.md#elmish) |
+
+```shell
+git clone --recurse-submodules https://github.com/shayanhabibi/Ranvier.Examples.git
+cd Ranvier.Examples
+dotnet fsi --exec build.fsx -- build
+dotnet fsi --exec build.fsx -- test
+dotnet fsi --exec build.fsx -- run-fsharp-console
+dotnet fsi --exec build.fsx -- run-csharp-desktop
 ```
 
-Disposing the graph releases its computations and runs their cleanups. In an application, keep
-the graph alive for as long as its state is needed.
-
-## Choose the next concept
-
-- [Graphs](graph.fsx): activation, explicit construction and graph configuration.
-- [Signals](signals.fsx): tracked reads, writes and equality.
-- [Memos](memos.md): lazy derived values, previous values and dynamic dependencies.
-- [Effects](effects.md): external work, scheduling and failures.
-- [Roots and owners](roots.md) and [Cleanup](cleanup.md): lifetimes and resource release.
-- [Untrack](untrack.md): read current values without subscribing.
-- [Batch](batch.md): combine writes into one effect flush.
-- [Editable values](editable.md) and [Drafts](drafts.md): local edits over upstream state.
-
-Continue with [Async and pending](async-and-pending.md) for loading and errors, or
-[Collections](collections.fsx) for per-row reactivity and aggregates.
+Matching introductory order-pricing apps also run via `dotnet run --project src/Ranvier.Examples.FSharp.Console -- intro` (and `.CSharp.Console`, `.FSharp.Desktop -- --intro`, `.CSharp.Desktop -- --intro`). See [Ranvier or Adaptive for a desktop app?](../blog/desktop-adaptive.md) for architectural trade-offs.

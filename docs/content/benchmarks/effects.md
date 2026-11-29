@@ -36,7 +36,7 @@ Recorded 2026-09-28. Source: `Ranvier.Benchmarks.Effects.EffectBenchmarks` at co
 
 ## FieldWriteBenchmarks
 
-One field of a `Fields`-field model (8, 64 or 256) changed per write, with one effect per field. The model is an `int[]`, so a copy costs what copying a record of `Fields` fields costs. See [Elmish](../guide/elmish.md) for the patterns compared.
+One field of a `Fields`-field model (8, 64 or 256) changed per write, with one effect per field. The model is an `int[]`, so a copy costs what copying a record of `Fields` fields costs. See [Elmish](../guide/integrations.md#elmish) for the patterns compared.
 
 | Method | What it measures |
 | --- | --- |

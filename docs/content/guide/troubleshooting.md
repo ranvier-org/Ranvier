@@ -3,116 +3,82 @@ title: Troubleshooting
 order: 9
 ---
 
-Search for an exception message or symptom below. Each entry gives the **Cause**, the **Fix**, and a link to the full guide. [Contracts](../concepts/contracts.md) covers threading, error recovery, and ownership rules.
+Search for an exception message, analyzer diagnostic, or runtime symptom below. Each entry gives the **Cause**, the **Fix**, and the full guide reference. See [Contracts](../concepts/contracts.md) for threading, error recovery, and ownership guarantees.
 
-## Exceptions
+## Exceptions and analyzer diagnostics
 
 ### No ambient graph on this thread. Activate one with `use _ = graph.Activate ()`, or construct nodes against an explicit graph.
 
-- **Cause:** Calling an ambient-graph helper (`signal`, `memo`, `effect`, `createSignal`, `createMemo`, and so on) or triggering the first read of a lazy memo or projection factory on a thread with no active ambient `Graph`.
-- **Fix:** Wrap graph setup in `use _ = graph.Activate ()` (or `graph.ActivateAsync ()`), pass the `graph` instance explicitly to constructor / `Graph.*` APIs, or marshal lazy reads through `Graph.Dispatch`.
-- **See:** [Graphs](graph.fsx).
+- **Cause:** Calling an ambient-graph helper (`signal`, `createSignal`, `createMemo`, `createAsyncSource`, `memoTable` without `graph g`) or triggering the first lazy evaluation of an unbound node on a thread with no active ambient `Graph`.
+- **Fix:** Wrap setup in `graph { ... }` (on a `Graph` instance under `open Ranvier.CE`) or `use _ = graph.Activate ()`, pass `graph g` in a `memoTable` header, or bind inputs in Phase 1 (`let! x = src`) of `memo` / `effect` / `boundary` / `asyncMemo` / `stream` / `bridge` (which infer the `Graph` directly from bound sources without `Activate ()`).
+- **See:** [Lifetimes](lifetimes.md) and [Memos and computation expressions](memos-and-ce.md).
 
 ### &lt;operation&gt; ran on thread N, but this graph is owned by thread M. Marshal through Graph.Dispatch, or set GraphOptions.ThreadAffinity to Unchecked if affinity is guaranteed some other way.
 
-- **Cause:** An operation on a `Guarded` graph (`A signal write`, `A stale read`, `A batch`, `An editable write`, `Creating a node`, `Pump`, or a journal/trace call) ran on thread N instead of owning thread M — commonly after an `await` resumes on the thread pool under `ImmediateDispatcher`, or from a timer/background thread. [RAN013](https://ranvier-org.github.io/Ranvier.View/analyzers/ran013/) flags off-thread writes statically when using `Ranvier.Analyzers`.
-- **Fix:** Marshal operations back to the owning thread with `Graph.Dispatch`, use a UI/hosted dispatcher, or set `GraphOptions.ThreadAffinity = ThreadAffinity.Unchecked` if external synchronisation guarantees exclusive access.
-- **See:** [Threads and dispatch](threading.md) and [Contracts](../concepts/contracts.md#threading).
+- **Cause:** Mutating, creating/disposing nodes, pumping, or pulling a stale node on a `Guarded` graph off its owning thread M — commonly after an `await` resumes on the thread pool or inside a timer callback. [RAN013](https://ranvier-org.github.io/Ranvier.View/analyzers/ran013/) flags off-thread writes statically.
+- **Fix:** Marshal ordered commands via `Graph.Dispatch` (`dispatch graph { ... }`), post coalesced latest values via `SignalPort.Post` / `signal.Post`, or configure `ThreadAffinity.Unchecked` only when external locking guarantees single-threaded access.
+- **See:** [Streams and threading](streams-and-threading.md) and [Contracts](../concepts/contracts.md#threading).
 
 ### &lt;operation&gt; ran on thread N outside the synchronisation context this Serialised graph was constructed on. Marshal through Graph.Dispatch.
 
-- **Cause:** A `Serialised` graph was accessed on a thread running outside the `SynchronizationContext` captured when the graph was constructed.
-- **Fix:** Marshal work into the graph via `Graph.Dispatch` so execution runs inside its captured synchronisation context and gate.
-- **See:** [Contracts](../concepts/contracts.md#serialised-hosts).
+- **Cause:** Accessing a `ThreadAffinity.Serialised` graph from `Task.Run` or a `ConfigureAwait(false)` continuation outside the `SynchronizationContext` captured at graph construction.
+- **Fix:** Marshal work via `Graph.Dispatch` (`dispatch graph { ... }`) or the host component's `InvokeAsync`.
+- **See:** [Blazor Server](blazor-server.md) and [Contracts](../concepts/contracts.md#serialised-hosts).
 
 ### &lt;operation&gt; ran on thread N while thread M was inside this Serialised graph. Two threads entered it at once.
 
-- **Cause:** Concurrent entry into a `Serialised` graph — for example, re-entrant `Dispatch` calls from two threads or a host `SynchronizationContext` that allows concurrent inline execution (see `dotnet/aspnetcore#69323`).
-- **Fix:** Route external callers through `Graph.Dispatch` and never hold a lock or block synchronously across work that waits on another thread entering the same graph.
-- **See:** [Contracts](../concepts/contracts.md#serialised-hosts).
+- **Cause:** Genuine concurrent multi-thread entry into a `Serialised` graph (for example, re-entrant `SynchronizationContext` execution as in `dotnet/aspnetcore#69323`).
+- **Fix:** Route external callers through `Graph.Dispatch` and never block synchronously inside the graph while waiting on another thread entering the same graph.
+- **See:** [Blazor Server](blazor-server.md) and [Contracts](../concepts/contracts.md#serialised-hosts).
 
 ### NotReadyException
 
-- **Cause:** Reading `.Value` or deriving from an async source or async memo while its state is still `Pending`, outside a boundary.
-- **Fix:** Guard reads with a boundary, check `.Status` / pattern-match `AsyncState` before reading, or handle `Pending` explicitly.
-- **See:** [Error and suspense boundaries](boundaries.md) and [Async and pending](async-and-pending.md).
+- **Cause:** Reading `.Value` on an `AsyncSource`, `AsyncMemo`, `StreamMemo`, or downstream `Memo` while its state is `Pending`, outside a suspense `Boundary`.
+- **Fix:** Catch pending state with `boundary { pending (fun _ -> ...); ... }`, pattern-match `Reading<'T>` (`Ready` / `Pending` / `Failed`) via `.TryValue`, `TryRead`, or `let! r = tryRead source`, or check `.Status`.
+- **See:** [Async and boundaries](async-and-boundaries.md).
+
+### CycleDetectedException: A MemoTable dependency cycle was detected while evaluating key '&lt;k&gt;'.
+
+- **Cause:** Evaluating slot `<k>` of a `MemoTable` recursively demanded `<k>` again (directly or through mutually recursive keys) while `<k>` was already active on the evaluation stack, with no `onCycle` recovery configured.
+- **Fix:** Break the key dependency cycle, or supply a pure fallback via `onCycle (fun key -> fallback)` in `memoTable { ... }` (or `?onCycle` on `MemoTable.Create*`).
+- **See:** [Memo tables](memo-tables.md).
+
+### RAN016 / untracked `.Value` or `table.Get` inside Phase-2 `return` of a `Ranvier.CE` block
+
+- **Cause:** Reading `source.Value` or `table.Get key` directly inside the Phase-2 body (after Phase-1 `let!` / `and!` binds) of `memo`, `effect`, `boundary`, `asyncMemo`, `stream`, `row`, or `bridge`. Phase 2 runs with dependency tracking closed, so direct `.Value` / `.Get` reads there record no edge (and throw if the read encounters a pending source).
+- **Fix:** Bind every reactive dependency in Phase 1 using `let!` / `and!` — including memo-table keys via `let! v = table |> MemoTable.at key` (or `MemoTable.tryAt key`).
+- **See:** [Memos and computation expressions](memos-and-ce.md) and [Memo tables](memo-tables.md).
 
 ### A memo created by createMemo created an owned node in its body: a memo, effect, async value, boundary, root, projection, lookup, selector or onCleanup.
 
-- **Cause:** A computation without its own owner scope created a reactive node or registered `onCleanup`. This applies to `createMemo` / `createMemoWith`, `createAsync` / `createAsyncWith` factories, `createEffectOn` `compute` callbacks (only `act` is an owning scope), `createLookup` `f` and `affected` callbacks, and projection aggregate callbacks (`add`, `subtract`, `folder`). [RAN010](https://ranvier-org.github.io/Ranvier.View/analyzers/ran010/) catches this at compile time.
-- **Fix:** Move node creation or `onCleanup` to an owning scope (`createRoot`, an effect body, `createEffectOn`'s `act`, or a factory projection), or switch the memo to `createOwningMemo`.
-- **See:** [Pure and owning memos](memos.md#pure-and-owning-memos).
+- **Cause:** Allocating an owned node or `cleanup` inside a pure scope (`memo` without `owning`, `createMemo`, `createAsync`, `createEffectOn`'s `compute`, `createLookup` callbacks, or aggregate folders). [RAN010](https://ranvier-org.github.io/Ranvier.View/analyzers/ran010/) catches this statically.
+- **Fix:** Move allocations to an owning scope (`root`, `effect`, `boundary`), or opt into per-run child ownership with `memo { owning; ... }` / `createMemoWith` (`OwningMemo` in C#).
+- **See:** [Memos and computation expressions](memos-and-ce.md) and [Lifetimes](lifetimes.md).
 
-### A projection row's reader created an owned node: a memo, effect, async value, boundary, root, projection, lookup, selector or onCleanup.
+### A projection's map (or row's reader) created an owned node
 
-- **Cause:** A per-row reader passed to a projection operator allocated an owned node or registered `onCleanup` during evaluation.
-- **Fix:** Keep row readers pure, or use a factory projection when per-row reactive allocations and cleanup scopes are required.
-- **See:** [Projections](projections.fsx#the-factory-form).
+- **Cause:** Allocating owned nodes or `cleanup` inside a pure projection mapper (`createProjection`, `createIndexProjection`, `Projection.ofKeyed`, `Projection.map`) or inside the per-row `unit -> 'V` reader thunk returned by a factory projection.
+- **Fix:** Use a factory projection (`createProjectionWith`, `createIndexProjectionWith`, `Projection.mapKeyedWith`, `Projection.mapWith`), allocate per-key nodes once in the outer factory scope, and return a pure `row { ... }` reader.
+- **See:** [Collections](collections.fsx) and [Collection views and aggregates](collection-views-and-aggregates.fsx).
 
-### A projection's map created an owned node: a memo, effect, async value, boundary, root, projection, lookup, selector or onCleanup.
+### The projection produced the key &lt;k&gt; twice in one pass / factory read a pending source / has no key &lt;k&gt;
 
-- **Cause:** The mapper passed to a pure projection (`createKeyedProjection`, `createIndexProjection`, `Projection.map`) allocated an owned node or registered `onCleanup`.
-- **Fix:** Switch to the factory form (`createKeyedProjectionWith` / `Projection.mapWith`) so each row receives an owner disposed on removal, or keep the mapper pure.
-- **See:** [Projections](projections.fsx#the-factory-form).
+- **Duplicate key `<k>`:** ensure `keyOf` yields unique keys per pass or deduplicate upstream.
+- **Factory for key `<k>` read a pending source:** row factories run once untracked; move async reads inside the returned `row { ... }` reader, a child `memo`, or `TryValue` (`Reading<'T>`).
+- **No key `<k>`:** `Get(k)` throws `KeyNotFoundException` when `<k>` is absent; use `TryGet(k)` / `TryRead(k)` or guard with `ContainsKey(k)` (note that collection-wide delta cursors `NewKeyReader ()` and `NewValueReader ()` take `unit` `()`, not a key).
+- **See:** [Collections](collections.fsx).
 
-### The projection produced the key &lt;k&gt; twice in one pass. Keys must be unique; check the keyOf function.
+### Cannot access a disposed object (`LookupOf`, `Projection`, `GroupByView`)
 
-- **Cause:** Two elements in the source collection mapped to the same key `<k>` in a single pass.
-- **Fix:** Make `keyOf` return unique keys per element, or deduplicate keys upstream before passing items into the projection.
-- **See:** [Projections](projections.fsx#identity).
-
-### The projection's factory for key &lt;k&gt; read a pending source.
-
-- **Cause:** A row factory created inside a factory projection read an async source whose state was `Pending`, throwing `NotReadyException` before the row finished initialising.
-- **Fix:** Handle `Pending` via `.Status` / `AsyncState` inside the row, or isolate async reads inside a child memo or boundary rather than failing row construction.
-- **See:** [Projections](projections.fsx#the-factory-form) and [Error and suspense boundaries](boundaries.md).
-
-### The projection has no key &lt;k&gt;.
-
-- **Cause:** Calling `Get(k)` or `NewValueReader(k)` on a projection for a key `<k>` that is not currently present.
-- **Fix:** Call `TryGet(k)` when a key may be absent, or guard `Get(k)` / `NewValueReader(k)` with `Contains(k)`.
-- **See:** [Projections](projections.fsx#reading-a-projection).
-
-### Cannot access a disposed object. Object name: 'LookupOf`3'.
-
-- **Cause:** Reading or calling methods on a `Lookup` (`` `LookupOf`3` ``), `` `KeyedProjection`3` ``, `` `IndexProjection`2` ``, or an inner group view from `Projection.groupBy` (`GroupByView`) after its owning scope was disposed — or, for `groupBy`, after its last item was removed and the group key was removed and disposed.
-- **Fix:** Do not retain references to owned nodes beyond their owner scope, and do not hold inner `groupBy` `GroupByView` references across removals; re-read via `TryGet(groupKey)` while the group is present.
-- **See:** [Lookups](lookups.fsx) and [Collection views](collection-views.fsx#group-rows).
+- **Cause:** Reading a `Lookup`, `Projection`, or an inner `Projection.groupBy` view after its owning scope was disposed — or after the last item in a `groupBy` group was removed.
+- **Fix:** Do not retain references past their `Owner` lifetime, and re-acquire inner `groupBy` group views via `TryGet(groupKey)` rather than caching them across removals.
+- **See:** [Lookups and selectors](lookups-and-selectors.fsx) and [Collection views and aggregates](collection-views-and-aggregates.fsx).
 
 ## Symptoms
 
-### An async value stays Pending forever
-
-- **Cause:** Either a manual/queued dispatcher (`ManualDispatcher`) is not being drained, or `ImmediateDispatcher` is active on a `Guarded` graph so continuations hit the thread-affinity check off-thread instead of settling on the owning thread.
-- **Fix:** Pump queued work via `Graph.Pump ()` when using `ManualDispatcher`, or marshal async continuations via `Graph.Dispatch` / configure a host dispatcher that posts back to the owning thread.
-- **See:** [Threads and dispatch](threading.md) and [Async sources](async-sources.md).
-
-### An exception inside an effect disappears
-
-- **Cause:** Exceptions inside an effect body are captured into the effect's state (or surfaced via `new Effect (graph, body)` / `Status` / `Error`) rather than propagating out of the signal write that triggered the flush.
-- **Fix:** Observe `Error` / `Status`, configure a host exception handler, or place fallible reads inside a `Boundary`.
-- **See:** [Effects](effects.md) and [Error and suspense boundaries](boundaries.md).
-
-### A lookup returns an old value
-
-- **Cause:** The `affected prev next` predicate given to `createLookup` returned `false` even though the key's computed result changed, so the lookup skipped marking that key stale.
-- **Fix:** Widen `affected prev next` so it returns `true` whenever a source transition can affect that key's derived output.
-- **See:** [Lookups](lookups.fsx).
-
-### An async memo does not re-run when a value read after await changes
-
-- **Cause:** Dependency tracking stops at the first asynchronous suspension (`await`). Reactive reads performed after `await` happen after the tracking frame closes. [RAN012](https://ranvier-org.github.io/Ranvier.View/analyzers/ran012/) warns on reactive reads after `await`.
-- **Fix:** Capture all reactive reads into local values before the first `await` and pass those locals into the asynchronous step.
-- **See:** [Async memos](async-memos.md).
-
-### A boundary shows its fallback forever and starts a flight on every settle
-
-- **Cause:** An async source or async memo was created inside a reactive scope inside the boundary that re-executes when flights settle, recreating the node and launching a new flight in a loop. [RAN011](https://ranvier-org.github.io/Ranvier.View/analyzers/ran011/) warns on allocating reactive nodes inside reactive bodies that recreate them.
-- **Fix:** Hoist `createAsync` / async source creation outside the re-evaluating child scope so the boundary only reads it.
-- **See:** [Pure and owning memos](memos.md#pure-and-owning-memos) and [Error and suspense boundaries](boundaries.md).
-
-### An effect did not run inside batch
-
-- **Cause:** `batch` delays notification flushes until the outermost `batch` block finishes, so effects scheduled inside have not executed yet while execution is still inside `batch`.
-- **Fix:** Perform follow-up assertions or side effects after `batch` completes, or call `flush ()` explicitly when an intermediate flush is required.
-- **See:** [Batch](batch.md).
+- **An async value stays `Pending` forever:** `ManualDispatcher` is active without calling `graph.Pump ()`, or `ImmediateDispatcher` hit an off-thread `Guarded` check. Call `graph.Pump ()` in tests/CLI hosts or supply a UI `IGraphDispatcher`. See [Streams and threading](streams-and-threading.md) and [Testing](testing.md).
+- **An exception inside an `effect` disappears:** effect exceptions record into `Effect.Error` / `Status.Error` instead of unwinding signal writers. Inspect `Error` (`effect { node; ... }`) or guard fallible reads with `boundary`. See [Effects and bindings](effects-and-bindings.md) and [Async and boundaries](async-and-boundaries.md).
+- **A `Lookup` returns a stale value:** `affected prev next` returned `false` (or omitted a key) when the key's output actually changed. Widen `affected` to cover every potentially changed key. See [Lookups and selectors](lookups-and-selectors.fsx).
+- **An `asyncMemo` ignores changes to a signal read after `await`:** dynamic tracking closes at the first suspending `await` ([RAN012](https://ranvier-org.github.io/Ranvier.View/analyzers/ran012/)). Bind all reactive inputs with `let!` / `and!` in Phase 1 before awaiting tasks. See [Async and boundaries](async-and-boundaries.md).
+- **A `boundary` stays on its fallback in an infinite flight loop:** an `asyncMemo` or `AsyncSource` is being recreated inside a re-evaluating child scope ([RAN011](https://ranvier-org.github.io/Ranvier.View/analyzers/ran011/)). Hoist async node creation outside the re-running body so the boundary only reads it. See [Async and boundaries](async-and-boundaries.md).
+- **An `effect` did not run inside `batched`:** `batched` (`batch`) defers flushes until the outermost block exits; assert after `batched` returns or call `flush ()`. See [Lifetimes](lifetimes.md) and [Effects and bindings](effects-and-bindings.md).

@@ -21,7 +21,7 @@
 > [`Ranvier.Wire`](https://www.nuget.org/packages/Ranvier.Wire) provides cross-target JSON wire codecs, and
 > [`Ranvier.Dom`](https://www.nuget.org/packages/Ranvier.Dom) / [`Fable.Ranvier.Dom`](https://www.nuget.org/packages/Fable.Ranvier.Dom)
 > supply generated DOM contracts. Every packable library ships an untraced package and a `.Traced` variant.
-> See [Installation](docs/content/guide/installation.md) for package details, target frameworks, and Fable packaging.
+> See [Getting started](docs/content/guide/getting-started.md#from-nuget) for package details, target frameworks, and Fable packaging.
 
 ## Overview
 
@@ -76,10 +76,11 @@ Read the [full documentation](https://ranvier-org.github.io/Ranvier/).
 
 ## Features
 
-- [Owners and cleanup](docs/content/guide/roots.md) release child computations and cleanups together in reverse acquisition order.
-- [Fixed-dependency bindings](docs/content/guide/bindings.md) copy one signal or memo into a target without dynamic dependency tracking.
-- [Stream memos](docs/content/guide/streams.md) fold the items of a running stream into one node and restart the stream when its inputs change.
-- [Debounce and throttle](docs/content/guide/timing.md) control when captured values reach downstream readers and async requests.
+- [Lifetimes and cleanup](docs/content/guide/lifetimes.md) release child computations and cleanups together in reverse acquisition order.
+- [Bounded memo tables](docs/content/guide/memo-tables.md) memoize open or recursive key spaces under weighted LRU budgets with stamp cutoff across eviction.
+- [Effects, bindings, and bridges](docs/content/guide/effects-and-bindings.md) copy or project values across nodes and graphs with two-level input/output cutoff.
+- [Stream memos and threading](docs/content/guide/streams-and-threading.md) fold running streams and coalesce off-thread signal ports without steady-state allocation.
+- [Equality, debounce, and throttle](docs/content/guide/equality-and-timing.md) control value cutoffs and when captured values reach downstream readers and async requests.
 - [Collections](docs/content/guide/collections.fsx) provide editable keyed sources, per-row projections, change readers, views and aggregates.
 - [Queries and mutations](docs/content/guide/queries.md) share acquired remote data, retain accepted data during refresh, and reconcile loaded queries in one batch.
 - [Wire codecs](src/Ranvier.Wire/README.md) encode and decode matching JSON payloads across .NET (including NativeAOT) and Fable.
@@ -99,7 +100,7 @@ built on Ranvier, each as a console scenario and as a tab of an Avalonia desktop
 - **Elmish expense review** (F#, `Ranvier.Elmish`): an immutable model with commands, selectors, validation and undo/redo.
 
 The repository references Ranvier through a git submodule, so clone it with `git clone --recurse-submodules`.
-See [Examples](docs/content/guide/examples.md) in the guide for each workflow and how to run it.
+See [Runnable examples](docs/content/guide/getting-started.md#runnable-examples) in the guide for each workflow and how to run it.
 
 ## Origin
 

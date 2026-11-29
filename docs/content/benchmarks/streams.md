@@ -10,7 +10,7 @@ Recorded engine comparisons and commit trends ([chart controls and uncertainty](
 <link rel="stylesheet" href="/Ranvier/benchmarks/perf-charts.css">
 <script src="/Ranvier/benchmarks/perf-charts.js"></script>
 
-A [stream](../guide/streams.md) folds items from a long-running source into a value the graph reads. These scenarios measure Ranvier alone, on .NET and Node.js, and compare a stream with the nearest construction from other Ranvier primitives. Each variant is its own line. See [Benchmarks](index.md) for configuration, environment and caveats, and [Instruction counts](counters.md) for the counter methodology.
+A [stream](../guide/streams-and-threading.md#streams) folds items from a long-running source into a value the graph reads. These scenarios measure Ranvier alone, on .NET and Node.js, and compare a stream with the nearest construction from other Ranvier primitives. Each variant is its own line. See [Benchmarks](index.md) for configuration, environment and caveats, and [Instruction counts](counters.md) for the counter methodology.
 
 ## stream-burst
 

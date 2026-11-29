@@ -1,17 +1,14 @@
 ---
 title: Testing async state
 order: 11
+description: Test async flights, cancellation, boundaries, off-thread pumps, and timed gates deterministically without sleeps.
 ---
 
-Control when each async request completes, then assert its `Pending`, `Ready` or `Failed` state.
-Complete requests on the test thread to keep the tests deterministic.
+Control when each async flight or timer settles on the test thread, then assert `Pending`, `Ready`, or `Failed` directly. For the runtime contracts under test, see [Async sources, flights and boundaries](async-and-boundaries.md).
 
-For the behaviour being tested, see [Async and pending](async-and-pending.md).
+## Setup and fake services
 
-:::details Runnable examples
-Every sample on this page is an [Expecto](https://github.com/haf/expecto) test, and each one runs in
-the Ranvier suite as `tests/Ranvier.Tests/TestingGuide.fs`.
-:::
+Construct graphs with `ManualDispatcher` so completions on the test thread apply synchronously while any off-thread completion waits deterministically for `graph.Pump ()`. Replace remote IO with a fake recording each flight's input, `CancellationToken`, and `TaskCompletionSource<'T>` (constructed **without** `TaskCreationOptions.RunContinuationsAsynchronously` so `SetResult` / `SetException` run inline on the test thread):
 
 ```fsharp
 open System
@@ -19,35 +16,15 @@ open System.Threading
 open System.Threading.Tasks
 open Expecto
 open Ranvier
-```
+open Ranvier.CE
 
-## The setup
-
-Use a `ManualDispatcher`. A request completed on the test thread applies immediately; work from
-another thread waits until the test calls `graph.Pump ()`.
-
-:::details Graph helper
-
-```fsharp
-/// A graph under `policy` whose off-thread work waits for Pump.
 let newGraph (policy: FlightPolicy) =
     new Graph (
         { GraphOptions.Default with
             Dispatcher = Some (ManualDispatcher () :> IGraphDispatcher)
-            FlightPolicy = policy
-        }
+            FlightPolicy = policy }
     )
-```
 
-:::
-
-Replace the remote service with a fake returning a `TaskCompletionSource` task. Record each
-request's input and cancellation token, then complete its `Reply` when the test chooses.
-
-:::details Fake search service
-
-```fsharp
-/// A request to the fake service. The test lands it by completing `Reply`.
 type Call<'T> =
     {
         Query: string
@@ -55,184 +32,101 @@ type Call<'T> =
         Reply: TaskCompletionSource<'T>
     }
 
-/// A search over a fake service. `calls` holds one call per flight, in start order.
-let search (graph: Graph) =
-    graph.Run (fun () ->
-        let query = createSignal "a"
+let search (g: Graph) =
+    g {
+        let query = signal { return "a" }
         let calls = ResizeArray<Call<string list>>()
 
         let hits =
-            createAsync (fun _ token ->
-                let call =
-                    {
-                        Query = query.Value
-                        Token = token
-                        Reply = TaskCompletionSource<string list>()
-                    }
-
+            asyncMemo {
+                let! q = query
+                let! ct = asyncMemo.cancellationToken
+                let call = { Query = q; Token = ct; Reply = TaskCompletionSource<string list>() }
                 calls.Add call
-                call.Reply.Task)
+                return! call.Reply.Task
+            }
 
-        query, calls, hits)
+        return query, calls, hits
+    }
 ```
 
-:::
+## Landing flights, cancellation, and queues
 
-:::tip Complete continuations on the test thread
-Create `TaskCompletionSource` without `TaskCreationOptions.RunContinuationsAsynchronously`.
-That option sends the continuation to the thread pool, so the result waits for a pump.
-:::
-
-## Landing each flight
-
-Assert `TryValue` directly with `Expect.equal`. Its `Reading<'T>` supports structural equality;
-a `Failed` reading compares the original exception by reference.
+`Reading<'T>` (`TryValue`) uses structural equality (`Failed` compares exception instances by reference). An `AsyncSource<'T>` needs no fake — drive it directly with `Settle` and `Fail`:
 
 ```fsharp
-testCase "the test decides when each flight lands"
-<| fun () ->
-    use graph = newGraph FlightPolicy.CancelPrevious
-    let query, calls, hits = search graph
+testCase "flights land, cancel, and queue deterministically" <| fun () ->
+    use g = newGraph FlightPolicy.CancelPrevious
+    let query, calls, hits = search g
 
-    Expect.equal hits.TryValue Pending "the first read starts a flight"
+    Expect.equal hits.TryValue Pending "first read starts flight 0"
     calls[0].Reply.SetResult [ "ab"; "ac" ]
-    Expect.equal hits.TryValue (Ready [ "ab"; "ac" ]) "the flight landed"
+    Expect.equal hits.TryValue (Ready [ "ab"; "ac" ]) "flight 0 settled"
 
-    query.Value <- "x"
-    Expect.equal hits.TryValue Pending "a new query starts a new flight"
-    Expect.equal calls[1].Query "x" "the flight read the new query"
-    calls[1].Reply.SetException(TimeoutException "timed out")
+    query.Value <- "b"
+    hits.TryValue |> ignore
+    query.Value <- "c"
+    hits.TryValue |> ignore
+    Expect.isTrue calls[1].Token.IsCancellationRequested "superseded flight 1 cancelled"
+
+    calls[1].Reply.SetResult [ "stale" ]
+    Expect.equal hits.TryValue Pending "superseded result discarded"
+    calls[2].Reply.SetException (TimeoutException "timed out")
 
     match hits.TryValue with
-    | Failed e -> Expect.equal e.Message "timed out" "the fault is the original exception"
+    | Failed ex -> Expect.equal ex.Message "timed out" "preserves original exception"
     | other -> failtestf "expected Failed, got %A" other
 ```
 
-An `AsyncSource` needs no fake: `Settle` and `Fail` land it directly.
-
-:::details Test an AsyncSource directly
+Under `FlightPolicy.Queue`, complete out-of-order replies to verify start-order publication:
 
 ```fsharp
-testCase "an async source settles and fails by hand"
-<| fun () ->
-    use graph = newGraph FlightPolicy.CancelPrevious
-
-    let user, greeting =
-        graph.Run (fun () ->
-            let user = createAsyncSource<string>()
-            user, createMemo (fun _ -> "Hello, " + user.Value))
-
-    Expect.equal greeting.TryValue Pending "nothing settled yet"
-    let offline = exn "offline"
-    user.Fail offline
-    Expect.equal greeting.TryValue (Failed offline) "the failure reaches the memo"
-    user.Settle "Ada"
-    Expect.equal greeting.TryValue (Ready "Hello, Ada") "a settle clears the failure"
-```
-
-:::
-
-## Superseded flights
-
-Start a second flight before the first lands, then land them in the order under test. Under
-`CancelPrevious`, the first flight's token is cancelled and its late result is discarded:
-
-:::details Check cancellation and a late result
-
-```fsharp
-testCase "CancelPrevious discards the superseded flight"
-<| fun () ->
-    use graph = newGraph FlightPolicy.CancelPrevious
-    let query, calls, hits = search graph
-
-    hits.TryValue |> ignore
-    query.Value <- "b"
-    hits.TryValue |> ignore
-    Expect.isTrue calls[0].Token.IsCancellationRequested "the superseded token is cancelled"
-
-    calls[0].Reply.SetResult [ "a1" ]
-    Expect.equal hits.TryValue Pending "the superseded result is discarded"
-    calls[1].Reply.SetResult [ "b1" ]
-    Expect.equal hits.TryValue (Ready [ "b1" ]) "the newest flight lands"
-```
-
-:::
-
-Under `Queue`, results apply in start order even when they complete in reverse order.
-
-:::details Check queued results
-
-The effect records applied values and starts the second flight on its re-run. Complete the second
-request first, assert that it waits, then complete the first:
-
-```fsharp
-testCase "Queue applies every flight in start order"
-<| fun () ->
-    use graph = newGraph FlightPolicy.Queue
-    let query, calls, hits = search graph
+testCase "Queue publishes every flight in start order" <| fun () ->
+    use g = newGraph FlightPolicy.Queue
+    let query, calls, hits = search g
     let seen = ResizeArray<string list>()
-    graph.Run (fun () -> createEffect (fun () -> seen.Add hits.Value))
+    g { effect { let! items = hits in seen.Add items } }
 
     query.Value <- "b"
     calls[1].Reply.SetResult [ "b1" ]
-    Expect.isEmpty seen "the second result waits for the first"
+    Expect.isEmpty seen "second flight waits behind first"
     calls[0].Reply.SetResult [ "a1" ]
-    Expect.equal (List.ofSeq seen) [ [ "a1" ]; [ "b1" ] ] "both results, in start order"
+    Expect.equal (List.ofSeq seen) [ [ "a1" ]; [ "b1" ] ] "applied in start order"
 ```
 
-:::
+## Boundaries and retained values
 
-## Boundaries
-
-A boundary's `Value` and `IsWaiting` are ordinary reads. This boundary keeps its last value while a
-refresh is in progress:
-
-:::details Assert the value and loading state together
+Assert `(view.Value, view.IsWaiting)` together across initial fallback, settlement, and refresh retention:
 
 ```fsharp
-testCase "a boundary shows its fallback while a flight is in progress"
-<| fun () ->
-    use graph = newGraph FlightPolicy.CancelPrevious
-    let query, calls, hits = search graph
+testCase "boundary retains previous result while refreshing" <| fun () ->
+    use g = newGraph FlightPolicy.CancelPrevious
+    let query, calls, hits = search g
 
     let results =
-        graph.Run (fun () -> createSuspense (fun last -> ValueOption.defaultValue [] last) (fun () -> hits.Value))
+        g {
+            return
+                boundary {
+                    pending (ValueOption.defaultValue [])
+                    let! items = hits
+                    return items
+                }
+        }
 
-    Expect.equal (results.Value, results.IsWaiting) ([], true) "the fallback before the first result"
+    Expect.equal (results.Value, results.IsWaiting) ([], true) "initial fallback"
     calls[0].Reply.SetResult [ "a1" ]
-    Expect.equal (results.Value, results.IsWaiting) ([ "a1" ], false) "the body's value"
+    Expect.equal (results.Value, results.IsWaiting) ([ "a1" ], false) "settled"
     query.Value <- "b"
-    Expect.equal (results.Value, results.IsWaiting) ([ "a1" ], true) "the last value while refreshing"
+    Expect.equal (results.Value, results.IsWaiting) ([ "a1" ], true) "retained during refresh"
 ```
-
-:::
 
 ## Work on other threads
 
-Prefer a fake completed by the test. It controls result order without involving the thread pool.
+Keep each test as a synchronous `testCase` on the graph's owning thread — in a `task { ... }` test, continuations after `let!` can resume on another thread-pool thread and trip `ThreadAffinity.Guarded` on the next write.
 
-:::details When the test must use real IO
-On .NET with manual dispatch, wait until `graph.PendingWork` is above zero, then call `graph.Pump ()` on the test thread to apply
-the queued result. See [Dispatcher selection](threading.md#dispatcher-selection).
-Under Fable, promise continuations arrive on later microtasks and do not use the graph's inbox;
-`PendingWork` stays zero. Await the test's controlled promise delivery instead of waiting for inbox work.
-:::
+- **Real off-thread IO on .NET:** wait until `graph.PendingWork > 0`, then call `graph.Pump ()` on the test thread before asserting (see [Dispatcher selection](streams-and-threading.md#dispatcher-selection)).
+- **Under [Fable](../fable/index.md):** JavaScript promise continuations run on microtasks without using the cross-thread inbox (`PendingWork` stays `0`); yield to the microtask queue before asserting.
 
-:::warning Keep the test on the graph's thread
-Write each test as a synchronous `testCase`. In a `task` test, the code after an `await` can
-resume on another thread, and the graph's thread guard raises on the next write.
-:::
+## Virtual time for debounce and throttle
 
-## Time
-
-The async settlement tests above control flights directly and need no wall-clock timer.
-[Debounce and throttle](timing.md) do use time: inject a monotonic `TimedClock` through `TimedOptions<'T>`
-and decide when its armed one-shot timers fire. Advancing that clock and delivering its callbacks lets
-the test check admission at a deadline without sleeping. The timing guide's signal maps demonstrate this
-with a manual clock.
-
-The `net10.0` build adds `TimedClock.ofTimeProvider`, which adapts a host or test `TimeProvider`; .NET 8
-and 9 apps use the `netstandard2.1` build, which omits it. A timer callback
-delivered from another thread still uses the graph's dispatcher; pump manual dispatch on the graph's
-thread before checking the admitted value. The same timing options are available under Fable, where
-callback delivery is governed by the JavaScript event loop.
+Timed gates ([Equality, buffers and timing](equality-and-timing.md#debounce-and-throttle)) accept an injected monotonic `TimedClock` via `TimedOptions<'T>` (`debouncedWith`, `throttled*With`) or the `clock` CE header — or `TimedClock.ofTimeProvider` on `net10.0` to wrap `Microsoft.Extensions.Time.Testing.FakeTimeProvider` — so tests advance deadlines and fire due callbacks deterministically without `Thread.Sleep` or `Task.Delay` (see [Signal maps](signal-maps.md) for `MapClock`).

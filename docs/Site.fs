@@ -81,11 +81,9 @@ let theme =
                     "Introduction"
                     [
                         Menu.page "guide/index.md"
-                        Menu.page "guide/installation.md"
                         Menu.page "guide/getting-started.md"
                         Menu.page "guide/csharp.md"
                         Menu.page "guide/blazor-server.md"
-                        Menu.page "guide/examples.md"
                     ]
                 Menu.section
                     "Core"
@@ -93,62 +91,35 @@ let theme =
                         Menu.section
                             "Core concepts"
                             [
-                                Menu.page "guide/graph.fsx"
-                                Menu.page "guide/signals.fsx"
-                                Menu.page "guide/memos.md"
+                                Menu.page "guide/lifetimes.md"
+                                Menu.page "guide/signals.md"
+                                Menu.page "guide/memos-and-ce.md"
                                 Menu.page "guide/memo-tables.md"
-                                Menu.page "guide/computation-expressions.md"
-                                Menu.page "guide/timing.md"
-                                Menu.page "guide/effects.md"
-                                Menu.page "guide/bindings.md"
-                                Menu.page "guide/roots.md"
-                                Menu.page "guide/cleanup.md"
-                                Menu.page "guide/untrack.md"
-                                Menu.page "guide/batch.md"
-                                Menu.page "guide/editable.md"
-                                Menu.page "guide/drafts.md"
-                                Menu.page "guide/equality.md"
+                                Menu.page "guide/effects-and-bindings.md"
+                                Menu.page "guide/editable-and-forms.md"
+                                Menu.page "guide/equality-and-timing.md"
                             ]
                         Menu.section
-                            "Async and pending"
+                            "Async, streams and threading"
                             [
-                                Menu.page "guide/async-and-pending.md"
-                                Menu.page "guide/async-sources.md"
-                                Menu.page "guide/async-memos.md"
-                                Menu.page "guide/streams.md"
-                                Menu.page "guide/boundaries.md"
-                                Menu.page "guide/threading.md"
+                                Menu.page "guide/async-and-boundaries.md"
+                                Menu.page "guide/streams-and-threading.md"
                                 Menu.page "guide/testing.md"
                             ]
                         Menu.section
                             "Collections"
                             [
                                 Menu.page "guide/collections.fsx"
-                                Menu.page "guide/projections.fsx"
-                                Menu.page "guide/lookups.fsx"
-                                Menu.page "guide/selectors.fsx"
-                                Menu.page "guide/collection-updates.fsx"
-                                Menu.page "guide/collection-views.fsx"
-                                Menu.page "guide/aggregates.fsx"
+                                Menu.page "guide/collection-views-and-aggregates.fsx"
+                                Menu.page "guide/lookups-and-selectors.fsx"
                             ]
-                        Menu.section "Recipes" [ Menu.page "guide/forms.md" ]
                     ]
-                Menu.section
-                    "Extensions"
-                    [
-                        Menu.section "Ranvier.Query" [ Menu.page "guide/queries.md"; Menu.page "guide/query-navigation.md" ]
-                        Menu.section "Ranvier.Elmish" [ Menu.page "guide/elmish.md" ]
-                        Menu.section "Ranvier.Dom" [ Menu.page "guide/dom.md" ]
-                        Menu.section "Ranvier.Wire" [ Menu.page "guide/wire.md" ]
-                        Menu.section "Ranvier.Mcp" [ Menu.page "guide/mcp.md" ]
-                    ]
+                Menu.section "Extensions" [ Menu.page "guide/queries.md"; Menu.page "guide/integrations.md" ]
                 Menu.section
                     "Reference"
                     [
-                        Menu.page "guide/tracing.md"
-                        Menu.page "guide/journal.md"
+                        Menu.page "guide/tracing-and-journal.md"
                         Menu.page "guide/signal-maps.md"
-                        Menu.page "guide/nacara.md"
                         Menu.page "guide/troubleshooting.md"
                     ]
             ]
@@ -159,11 +130,9 @@ let theme =
                     "Concepts"
                     [
                         Menu.page "concepts/index.md"
-                        Menu.page "concepts/suspension.md"
-                        Menu.page "concepts/async-graph.md"
+                        Menu.page "concepts/architecture.md"
                         Menu.page "concepts/contracts.md"
                         Menu.page "concepts/ecosystem.md"
-                        Menu.page "concepts/roadmap.md"
                     ]
             ]
         >> Theme.menu
@@ -199,7 +168,7 @@ let theme =
         >> Theme.footer (
             Html.p
                 [
-                    Html.text "Ranvier · Pre-1.0 · "
+                    Html.text "Ranvier · "
                     Html.a [ prop.href "https://github.com/ranvier-org/Ranvier"; prop.text "GitHub" ]
                     Html.text " · Built with Nacara"
                 ]
@@ -221,42 +190,24 @@ let private ogCards =
     let pending = "async", "Async and pending: boundary states along a nerve fibre"
 
     [
-        yield "guide/nacara", "nacara", "Runnable Ranvier documentation: components, signal maps and editable examples"
-        for page in [ "async-and-pending"; "async-sources"; "async-memos"; "boundaries" ] -> $"guide/{page}", fst pending, snd pending
-        yield "guide/tracing", "tracing", "Tracing: a cause chain traced back along a nerve fibre"
+        yield "guide/async-and-boundaries", fst pending, snd pending
+        yield "guide/tracing-and-journal", "tracing", "Tracing: a cause chain traced back along a nerve fibre"
         yield "guide/signal-maps", "signal-maps", "Signal maps: a traced graph drawn live, a write travelling its edges"
-        yield "guide/timing", "timing", "Debounce and throttle: capture changes now, admit them after quiet or at a fixed deadline"
+        yield "guide/equality-and-timing", "timing", "Debounce and throttle: capture changes now, admit them after quiet or at a fixed deadline"
 
         for page in
             [
-                "graph"
+                "lifetimes"
                 "signals"
-                "memos"
+                "memos-and-ce"
                 "memo-tables"
-                "computation-expressions"
-                "effects"
-                "bindings"
-                "roots"
-                "cleanup"
-                "untrack"
-                "batch"
-                "editable"
-                "drafts"
-                "equality"
+                "effects-and-bindings"
+                "editable-and-forms"
             ] -> $"guide/{page}", fst core, snd core
 
-        for page in
-            [
-                "collections"
-                "projections"
-                "lookups"
-                "selectors"
-                "collection-updates"
-                "collection-views"
-                "aggregates"
-            ] -> $"guide/{page}", fst collections, snd collections
+        for page in [ "collections"; "collection-views-and-aggregates"; "lookups-and-selectors" ] -> $"guide/{page}", fst collections, snd collections
 
-        for page in [ "queries"; "query-navigation"; "elmish"; "dom"; "wire"; "mcp" ] -> $"guide/{page}", fst extensions, snd extensions
+        for page in [ "queries"; "integrations" ] -> $"guide/{page}", fst extensions, snd extensions
         yield "guide", "guide", "Ranvier guide: build with signals"
         yield "concepts", "concepts", "Ranvier concepts: how the graph works"
         yield "fable", "fable", "Ranvier on Fable: the JavaScript target"
