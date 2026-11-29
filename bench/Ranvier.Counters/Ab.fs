@@ -344,7 +344,7 @@ let private scratch body =
 
 let private command executable args =
     let info =
-        ProcessStartInfo (executable, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false)
+        ProcessStartInfo (executable, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true)
 
     for arg in args do
         info.ArgumentList.Add arg

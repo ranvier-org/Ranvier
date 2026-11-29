@@ -40,6 +40,7 @@ let runWorker (host: string, prefix: string list) (scale: int) (only: string opt
         info.ArgumentList.Add arg
 
     info.UseShellExecute <- false
+    info.CreateNoWindow <- true
 
     for name, value in workerEnvironment do
         info.Environment[name] <- value

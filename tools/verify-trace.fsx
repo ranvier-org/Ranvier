@@ -82,7 +82,15 @@ let check (name: string) (violations: string list) (detail: string) =
 /// <summary>Runs a process with <c>RanvierTrace</c> and <c>RanvierCounters</c> removed from its environment, plus <c>env</c>.</summary>
 let run (dir: string) (env: (string * string) list) (file: string) (arguments: string list) : int * string =
     let info =
-        ProcessStartInfo (file, arguments, WorkingDirectory = dir, RedirectStandardOutput = true, RedirectStandardError = true)
+        ProcessStartInfo (
+            file,
+            arguments,
+            WorkingDirectory = dir,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        )
 
     info.Environment.Remove "RanvierTrace" |> ignore
 

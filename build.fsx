@@ -1,4 +1,4 @@
-﻿#r "nuget: Partas.Build, 0.8.2"
+#r "nuget: Partas.Build, 0.8.2"
 #r "nuget: Partas.Build.Baked, 0.3.0"
 #r "nuget: Partas.TypeProvider.BuildHelper, 0.2.5"
 #r "nuget: Fake.IO.FileSystem"
@@ -733,7 +733,13 @@ module private Perf =
 
     let private gitOutput (arguments: string list) =
         let info =
-            Diagnostics.ProcessStartInfo ("git", WorkingDirectory = __REPOSITORY_DIRECTORY__, RedirectStandardOutput = true, UseShellExecute = false)
+            Diagnostics.ProcessStartInfo (
+                "git",
+                WorkingDirectory = __REPOSITORY_DIRECTORY__,
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            )
 
         for argument in arguments do
             info.ArgumentList.Add argument
@@ -1027,7 +1033,8 @@ module private Perf =
                 command,
                 WorkingDirectory = __REPOSITORY_DIRECTORY__,
                 RedirectStandardOutput = true,
-                UseShellExecute = false
+                UseShellExecute = false,
+                CreateNoWindow = true
             )
 
         for argument in arguments do

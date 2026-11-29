@@ -15,7 +15,7 @@ let project = Path.Combine (root, "tests", "Ranvier.Tests", "Ranvier.Tests.fspro
 
 let run (write: bool) (args: string) =
     let info =
-        ProcessStartInfo ("dotnet", args, WorkingDirectory = root, UseShellExecute = false)
+        ProcessStartInfo ("dotnet", args, WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true)
 
     info.Environment["RanvierTrace"] <- "true"
     info.Environment["RANVIER_WRITE_FIXTURES"] <- if write then "1" else ""

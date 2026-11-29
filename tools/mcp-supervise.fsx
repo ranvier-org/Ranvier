@@ -91,6 +91,7 @@ let start () =
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             UseShellExecute = false,
+            CreateNoWindow = true,
             StandardOutputEncoding = UTF8Encoding false
         )
 
