@@ -6736,6 +6736,32 @@ type Graph(options: GraphOptions) =
             untrackedHost <- previousHost
             untrackedInBody <- previousInBody
 
+    member internal _.EnterResumeTracked(observer: IComputation) : struct (IComputation * Node * IScopeHost * bool) =
+        let saved = struct (current, currentNode, untrackedHost, untrackedInBody)
+        untrackedHost <- Platform.nil ()
+        untrackedInBody <- false
+
+#if !FABLE_COMPILER || !RANVIER_TRACE
+        match box observer with
+        | :? Node as n ->
+            current <- Platform.nil ()
+            currentNode <- n
+        | _ ->
+            current <- observer
+            currentNode <- Platform.nil ()
+#else
+        current <- observer
+        currentNode <- Platform.nil ()
+#endif
+        saved
+
+    member internal _.ExitResumeTracked(saved: struct (IComputation * Node * IScopeHost * bool)) : unit =
+        let struct (previous, previousNode, previousHost, previousInBody) = saved
+        current <- previous
+        currentNode <- previousNode
+        untrackedHost <- previousHost
+        untrackedInBody <- previousInBody
+
 #if !FABLE_COMPILER
     /// <summary>
     /// Detaches a flight continuation starting on the graph thread from the
@@ -7290,6 +7316,36 @@ type Graph(options: GraphOptions) =
         ownerPending <- saved.PreviousPending
         untrackedHost <- saved.PreviousHost
         untrackedInBody <- saved.PreviousInBody
+
+    [<System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)>]
+    member internal _.EnterUntrackedOwning() : struct (IComputation * Node * IScopeHost * bool) =
+        let previous = current
+        let previousNode = currentNode
+        let previousHost = untrackedHost
+        let previousInBody = untrackedInBody
+
+        if not (obj.ReferenceEquals (previousNode, null)) then
+            untrackedInBody <- true
+
+            if ownerPending || Platform.isNull (box currentOwner) then
+                untrackedHost <- previousNode :> IScopeHost
+        elif not (Platform.isNull (box previous)) then
+            untrackedInBody <- true
+
+            if ownerPending || Platform.isNull (box currentOwner) then
+                untrackedHost <- previous :?> IScopeHost
+
+        current <- Unchecked.defaultof<IComputation>
+        currentNode <- Unchecked.defaultof<Node>
+        struct (previous, previousNode, previousHost, previousInBody)
+
+    [<System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)>]
+    member internal _.LeaveUntrackedOwning(saved: struct (IComputation * Node * IScopeHost * bool)) =
+        let struct (previous, previousNode, previousHost, previousInBody) = saved
+        current <- previous
+        currentNode <- previousNode
+        untrackedHost <- previousHost
+        untrackedInBody <- previousInBody
 
     [<System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)>]
     member internal _.EnterStaticRefresh(host: Node) : StaticRefreshFrame =
@@ -11492,7 +11548,7 @@ and Signal<'T> private (graph: Graph, initial: 'T, equal: IEqualityComparer<'T>)
 #if FABLE_COMPILER
         unbox<SignalPort<'T>>(graph.GetOrCreateSignalPortObj (box this, fun () -> box (new SignalPort<'T> (this))))
 #else
-        unbox<SignalPort<'T>>(graph.GetOrCreateSignalPortObj (box this, SignalPort<'T>.CreateCallback))
+        unbox<SignalPort<'T>>(graph.GetOrCreateSignalPortObj (box this, SignalPort<'T>.GetCreateCallback()))
 #endif
 
     /// <summary>
@@ -11633,17 +11689,33 @@ and [<Struct; NoEquality; NoComparison>] ReadOnlySignal<'T> =
 /// drain overwrites one pending value slot and enqueues at most one pre-allocated drain callback into the target
 /// graph's inbox. Posts to a disposed target graph are silent no-ops.
 /// </remarks>
-and [<Sealed>] SignalPort<'T> internal (signal: Signal<'T>) as this =
+and [<Sealed>] SignalPort<'T> internal (signal: Signal<'T>) =
     let graph = signal.Graph
 #if !FABLE_COMPILER
     let mutable inInbox = false
     let mutable hasPending = false
     let mutable pendingValue = Unchecked.defaultof<'T>
     let mutable pendingAttributed: obj = null
-    let drainFn = fun () -> this.Drain ()
+    let mutable drainFn: unit -> unit = Unchecked.defaultof<_>
 
-    static member val internal CreateCallback =
-        System.Runtime.CompilerServices.ConditionalWeakTable<obj, obj>.CreateValueCallback(fun s -> box (new SignalPort<'T> (s :?> Signal<'T>)))
+    [<DefaultValue>]
+    static val mutable private createCb: System.Runtime.CompilerServices.ConditionalWeakTable<obj, obj>.CreateValueCallback
+
+    [<System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)>]
+    static member private InitCreateCallback() : System.Runtime.CompilerServices.ConditionalWeakTable<obj, obj>.CreateValueCallback =
+        let cb =
+            System.Runtime.CompilerServices.ConditionalWeakTable<obj, obj>.CreateValueCallback(fun s -> box (new SignalPort<'T> (s :?> Signal<'T>)))
+
+        SignalPort<'T>.createCb <- cb
+        cb
+
+    static member internal GetCreateCallback() : System.Runtime.CompilerServices.ConditionalWeakTable<obj, obj>.CreateValueCallback =
+        let cb = SignalPort<'T>.createCb
+
+        if obj.ReferenceEquals (cb, null) then
+            SignalPort<'T>.InitCreateCallback()
+        else
+            cb
 #endif
 
     /// <summary>The target signal written by this port.</summary>
@@ -11653,7 +11725,7 @@ and [<Sealed>] SignalPort<'T> internal (signal: Signal<'T>) as this =
     member _.Graph: Graph = graph
 
 #if !FABLE_COMPILER
-    member internal _.PostInline(v: 'T) : unit =
+    member internal this.PostInline(v: 'T) : unit =
         Monitor.Enter this
 
         try
@@ -11668,7 +11740,7 @@ and [<Sealed>] SignalPort<'T> internal (signal: Signal<'T>) as this =
             signal.Value <- v
 
     [<System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)>]
-    member internal _.PostOff(v: 'T) : unit =
+    member internal this.PostOff(v: 'T) : unit =
         let attr = graph.CaptureJournalAttribution ()
         let mutable postDrain = false
         Monitor.Enter this
@@ -11681,7 +11753,14 @@ and [<Sealed>] SignalPort<'T> internal (signal: Signal<'T>) as this =
 
                 if not inInbox then
                     inInbox <- true
-                    graph.EnqueueInboxRaw drainFn
+
+                    let mutable fn = drainFn
+
+                    if obj.ReferenceEquals (fn, null) then
+                        fn <- this.Drain
+                        drainFn <- fn
+
+                    graph.EnqueueInboxRaw fn
                     postDrain <- true
         finally
             Monitor.Exit this
@@ -11689,7 +11768,7 @@ and [<Sealed>] SignalPort<'T> internal (signal: Signal<'T>) as this =
         if postDrain then
             graph.PostDrainOnce ()
 
-    member private _.Drain() : unit =
+    member private this.Drain() : unit =
         let mutable take = false
         let mutable v = Unchecked.defaultof<'T>
         let mutable attr: obj = null
@@ -11718,7 +11797,7 @@ and [<Sealed>] SignalPort<'T> internal (signal: Signal<'T>) as this =
     /// Posts <c>value</c> to the target signal from any thread, coalescing off-thread bursts until the target graph
     /// drains its inbox. Silent no-op when the target graph is disposed.
     /// </summary>
-    member _.Post(value: 'T) : unit =
+    member this.Post(value: 'T) : unit =
 #if FABLE_COMPILER
         if not graph.IsRootDisposed then
             signal.Value <- value
@@ -11730,7 +11809,7 @@ and [<Sealed>] SignalPort<'T> internal (signal: Signal<'T>) as this =
 #endif
 
     interface ISignalTarget<'T> with
-        member _.ResolvePort() = this
+        member this.ResolvePort() = this
 
 /// <summary>
 /// A source whose value arrives later.

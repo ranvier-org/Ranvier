@@ -171,7 +171,7 @@ module internal EntryCache =
 /// <c>KeyedProjection</c>.
 /// </summary>
 type internal MapView<'K, 'V, 'U when 'K: equality>
-    (graph: Graph, upstream: Projection<'K, 'V>, map: 'K -> 'U, mapValue: 'V -> 'U, factory: 'K -> (unit -> 'U), withHeldOut: bool) as this =
+    (graph: Graph, upstream: Projection<'K, 'V>, map: 'K -> 'U, mapValue: 'V -> 'U, factory: 'K -> (unit -> 'U), withHeldOut: bool) =
     inherit
         RowsByKey<'K, 'U>(
             graph,
@@ -194,9 +194,9 @@ type internal MapView<'K, 'V, 'U when 'K: equality>
         else
             null
 
-    let reader = graph.RunOwned (this.Scope, upstream.NewKeyReader)
+    member internal this.Init() : MapView<'K, 'V, 'U> =
+        let reader = graph.RunOwned (this.Scope, upstream.NewKeyReader)
 
-    do
         this.ReadDelta <-
             if Platform.isNull heldOut then
                 reader.Read
@@ -208,6 +208,7 @@ type internal MapView<'K, 'V, 'U when 'K: equality>
                     delta
 
         this.VisitDelta <- fun key -> this.VisitTagged (key, box (upstream.Entries.Find key))
+        this
 
     /// <summary>The keys <c>upstream</c> held out of its <c>Keys</c> at the last pass. A tracked read.</summary>
     member _.HeldOut = heldOut.Keys
@@ -1556,8 +1557,7 @@ type internal InclusionCore<'K, 'V, 'U, 'T when 'K: equality>
 /// A pending predicate keeps the key's last settled membership. A failed predicate leaves the key out of <c>Keys</c> and
 /// keeps its row, which raises the failure.
 /// </remarks>
-type internal FilterView<'K, 'V when 'K: equality>(graph: Graph, upstream: Projection<'K, 'V>, inclusion: Projection<'K, bool> ref, admit: bool) as this
-    =
+type internal FilterView<'K, 'V when 'K: equality>(graph: Graph, upstream: Projection<'K, 'V>, inclusion: Projection<'K, bool> ref, admit: bool) =
     inherit
         RowsByKey<'K, 'V>(
             graph,
@@ -1572,8 +1572,9 @@ type internal FilterView<'K, 'V when 'K: equality>(graph: Graph, upstream: Proje
         )
 
     let heldOut = HeldOut<'K> graph
+    let mutable core: InclusionCore<'K, 'V, 'V, bool> = Unchecked.defaultof<_>
 
-    let core =
+    member internal this.Init() : FilterView<'K, 'V> =
         let resolve key =
             let entry = inclusion.Value.Entries.Find key
 
@@ -1582,7 +1583,8 @@ type internal FilterView<'K, 'V when 'K: equality>(graph: Graph, upstream: Proje
             else
                 ValueSome entry.Row
 
-        InclusionCore<'K, 'V, 'V, bool>(graph, upstream, this, heldOut, (fun () -> inclusion.Value), resolve, admit)
+        core <- InclusionCore<'K, 'V, 'V, bool>(graph, upstream, this, heldOut, (fun () -> inclusion.Value), resolve, admit)
+        this
 
     /// <summary>
     /// The upstream keys whose predicate has never settled, in upstream order, followed by the keys <c>upstream</c> holds
@@ -1627,7 +1629,7 @@ type internal ChoiceGate<'K, 'U when 'K: equality>(key: 'K, source: Memo<'U opti
 /// Each key's boolean gate cuts off <c>Some</c>-to-<c>Some</c> edits before the view pass without maintaining a second
 /// projection, and retires with its <c>choices</c> row via <c>Memo.Adopt</c>.
 /// </remarks>
-type internal ChooseView<'K, 'V, 'U when 'K: equality>(graph: Graph, upstream: Projection<'K, 'V>, choices: Projection<'K, 'U option> ref) as this =
+type internal ChooseView<'K, 'V, 'U when 'K: equality>(graph: Graph, upstream: Projection<'K, 'V>, choices: Projection<'K, 'U option> ref) =
     inherit
         RowsByKey<'K, 'U>(
             graph,
@@ -1650,8 +1652,9 @@ type internal ChooseView<'K, 'V, 'U when 'K: equality>(graph: Graph, upstream: P
 
     let heldOut = HeldOut<'K> graph
     let gates = Platform.KeyMap<'K, ChoiceGate<'K, 'U>>()
+    let mutable core: InclusionCore<'K, 'V, 'U, 'U option> = Unchecked.defaultof<_>
 
-    let core =
+    member internal this.Init() : ChooseView<'K, 'V, 'U> =
         let resolve key =
             let entry = choices.Value.Entries.Find key
 
@@ -1677,7 +1680,8 @@ type internal ChooseView<'K, 'V, 'U when 'K: equality>(graph: Graph, upstream: P
 
                 ValueSome companion.Gate
 
-        InclusionCore<'K, 'V, 'U, 'U option>(graph, upstream, this, heldOut, (fun () -> choices.Value), resolve, true)
+        core <- InclusionCore<'K, 'V, 'U, 'U option>(graph, upstream, this, heldOut, (fun () -> choices.Value), resolve, true)
+        this
 
     /// <summary>
     /// The upstream keys whose chooser has never settled, in upstream order, followed by the keys <c>upstream</c> holds
@@ -4550,7 +4554,7 @@ type internal SortView<'K, 'V, 'S when 'K: equality and 'S: comparison>
         queue.CheckNotified <- false
         queue.DirtyNotified <- false
 
-type internal GroupView<'K, 'V when 'K: equality>(graph: Graph, upstream: Projection<'K, 'V>, readMembers: unit -> 'K[]) as this =
+type internal GroupView<'K, 'V when 'K: equality>(graph: Graph, upstream: Projection<'K, 'V>, readMembers: unit -> 'K[]) =
     inherit
         RowsByKey<'K, 'V>(
             graph,
@@ -4567,7 +4571,9 @@ type internal GroupView<'K, 'V when 'K: equality>(graph: Graph, upstream: Projec
     let mutable pendingRangePrevEnd = 0
     let mutable pendingRangeEnd = 0
 
-    do this.GetRaisesDisposed <- true
+    member internal this.Init() : GroupView<'K, 'V> =
+        this.GetRaisesDisposed <- true
+        this
 
     override this.Enumerate() =
         pendingRangeValid <- false
@@ -4655,7 +4661,7 @@ type internal Group<'G, 'K, 'V when 'G: equality and 'K: equality> =
         let members = Signal<'K[]>(graph, Array.empty)
 
         let view =
-            new GroupView<'K, 'V> (graph, upstream, (fun () -> readCell members)) :> Projection<'K, 'V>
+            (new GroupView<'K, 'V> (graph, upstream, (fun () -> readCell members))).Init() :> Projection<'K, 'V>
 
         {
             Key = key
@@ -4778,6 +4784,32 @@ and [<Sealed>] internal GroupSlot<'G, 'K, 'V when 'G: equality and 'K: equality>
                 if not q.CheckNotified && not q.DirtyNotified then
                     q.ViewNode.MarkCheck ()
                     q.CheckNotified <- q.IsCheckQueued ()
+
+[<Sealed>]
+type internal GroupFirstIdxComparer<'G, 'K, 'V when 'G: equality and 'K: equality>() =
+    [<DefaultValue>]
+    static val mutable private cached: System.Collections.Generic.IComparer<Group<'G, 'K, 'V>>
+
+    [<System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)>]
+    static member private Init() =
+        let c =
+            GroupFirstIdxComparer<'G, 'K, 'V>() :> System.Collections.Generic.IComparer<Group<'G, 'K, 'V>>
+
+        GroupFirstIdxComparer<'G, 'K, 'V>.cached <- c
+        c
+
+    [<System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)>]
+    static member internal GetInstance() =
+        let c = GroupFirstIdxComparer<'G, 'K, 'V>.cached
+
+        if obj.ReferenceEquals (c, null) then
+            GroupFirstIdxComparer<'G, 'K, 'V>.Init()
+        else
+            c
+
+    interface System.Collections.Generic.IComparer<Group<'G, 'K, 'V>> with
+        member _.Compare(a, b) =
+            a.FirstIdx.CompareTo b.FirstIdx
 
 /// <summary>
 /// A projection keyed by group key, ordered by the upstream position of each group's first member, whose row is the inner
@@ -4980,23 +5012,33 @@ type Grouping<'G, 'K, 'V when 'G: equality and 'K: equality> internal (graph: Gr
     let sortOrderedGroups () =
         let n = orderedGroups.Count
 
-        for i in 1 .. n - 1 do
-            let g = Platform.entryAt i orderedGroups
-            let keyIdx = g.FirstIdx
-            let mutable j = i - 1
+        if n <= 16 then
+            for i in 1 .. n - 1 do
+                let g = Platform.entryAt i orderedGroups
+                let keyIdx = g.FirstIdx
+                let mutable j = i - 1
 
-            while j >= 0
-                  && (Platform.entryAt j orderedGroups).FirstIdx > keyIdx do
-                let prev = Platform.entryAt j orderedGroups
-                orderedGroups[j + 1] <- prev
-                prev.OrderIdx <- j + 1
-                j <- j - 1
+                while j >= 0
+                      && (Platform.entryAt j orderedGroups).FirstIdx > keyIdx do
+                    let prev = Platform.entryAt j orderedGroups
+                    orderedGroups[j + 1] <- prev
+                    prev.OrderIdx <- j + 1
+                    j <- j - 1
 
-            orderedGroups[j + 1] <- g
-            g.OrderIdx <- j + 1
+                orderedGroups[j + 1] <- g
+                g.OrderIdx <- j + 1
 
-        if n > 0 then
-            (Platform.entryAt 0 orderedGroups).OrderIdx <- 0
+            if n > 0 then
+                (Platform.entryAt 0 orderedGroups).OrderIdx <- 0
+        else
+#if FABLE_COMPILER
+            orderedGroups.Sort (fun a b -> compare a.FirstIdx b.FirstIdx)
+#else
+            orderedGroups.Sort (GroupFirstIdxComparer<'G, 'K, 'V>.GetInstance())
+#endif
+
+            for i in 0 .. n - 1 do
+                (Platform.entryAt i orderedGroups).OrderIdx <- i
 
     let stageOuterKeys (checkPublishChange: bool) =
         this.StageRemovals ()
@@ -7594,7 +7636,7 @@ module Projection =
 
     /// <summary>A projection over the keys of <c>upstream</c>, each row holding <c>f</c> of the upstream value.</summary>
     let private perKey (graph: Graph) (upstream: Projection<'K, 'V>) (f: 'V -> 'X) : Projection<'K, 'X> =
-        new MapView<'K, 'V, 'X> (graph, upstream, Unchecked.defaultof<_>, f, Unchecked.defaultof<_>, false) :> Projection<'K, 'X>
+        (new MapView<'K, 'V, 'X> (graph, upstream, Unchecked.defaultof<_>, f, Unchecked.defaultof<_>, false)).Init() :> Projection<'K, 'X>
 
     let inline private raiseKeyNotFound (empty: exn ref) (message: string) =
         if isNull empty.Value then
@@ -7728,7 +7770,7 @@ module Projection =
         upstream.RequireRowMemos "Projection.filter"
         let graph = upstream.Graph
         let inclusion = ref Unchecked.defaultof<Projection<'K, bool>>
-        let view = new FilterView<'K, 'V> (graph, upstream, inclusion, true)
+        let view = (new FilterView<'K, 'V> (graph, upstream, inclusion, true)).Init()
 
         inclusion.Value <- graph.RunOwned (view.Scope, fun () -> perKey graph upstream predicate)
 
@@ -7761,7 +7803,7 @@ module Projection =
         upstream.RequireRowMemos "Projection.choose"
         let graph = upstream.Graph
         let choices = ref Unchecked.defaultof<Projection<'K, 'U option>>
-        let view = new ChooseView<'K, 'V, 'U> (graph, upstream, choices)
+        let view = (new ChooseView<'K, 'V, 'U> (graph, upstream, choices)).Init()
 
         choices.Value <- graph.RunOwned (view.Scope, fun () -> perKey graph upstream chooser)
 
@@ -7778,7 +7820,7 @@ module Projection =
         upstream.RequireRowMemos "Projection.map"
 
         let view =
-            new MapView<'K, 'V, 'U> (upstream.Graph, upstream, Unchecked.defaultof<_>, mapping, Unchecked.defaultof<_>, true)
+            (new MapView<'K, 'V, 'U> (upstream.Graph, upstream, Unchecked.defaultof<_>, mapping, Unchecked.defaultof<_>, true)).Init()
 
         if not (Platform.isNull (box upstream.PendingExtra)) then
             view.PendingExtra <- fun () -> view.HeldOut
@@ -7807,7 +7849,7 @@ module Projection =
             mapping key (fun () -> upstream.Get key)
 
         let view =
-            new MapView<'K, 'V, 'U> (upstream.Graph, upstream, Unchecked.defaultof<_>, Unchecked.defaultof<_>, factory, true)
+            (new MapView<'K, 'V, 'U> (upstream.Graph, upstream, Unchecked.defaultof<_>, Unchecked.defaultof<_>, factory, true)).Init()
 
         if not (Platform.isNull (box upstream.PendingExtra)) then
             view.PendingExtra <- fun () -> view.HeldOut
@@ -8443,7 +8485,7 @@ module Projection =
             ref (graph.RunOwned (owner, fun () -> perKey graph upstream predicate))
 
         let half admit =
-            let view = new FilterView<'K, 'V> (graph, upstream, inclusion, admit)
+            let view = (new FilterView<'K, 'V> (graph, upstream, inclusion, admit)).Init()
             view.PendingExtra <- fun () -> view.HeldOut
             view :> Projection<'K, 'V>
 

@@ -4612,13 +4612,11 @@ type Lookup<'K, 'V when 'K: equality> with
 /// and every read brings the state current first, so a read after a write in
 /// the same batch or flush sees the write.
 /// </summary>
-type internal LookupOf<'S, 'K, 'V when 'K: equality>(graph: Graph, f: 'S -> 'K -> 'V, affected: 'S -> 'S -> 'K seq, source: unit -> 'S) as this =
+type internal LookupOf<'S, 'K, 'V when 'K: equality>(graph: Graph, f: 'S -> 'K -> 'V, affected: 'S -> 'S -> 'K seq, source: unit -> 'S) =
     inherit Lookup<'K, 'V>(graph)
 
     let stateEqual = graph.EncodedComparer<'S>()
-
-    let state =
-        graph.RunOwned (this.Scope, (fun () -> Memo<'S>.Create(graph, (fun _ -> source ()), ScopeMode.Owning)))
+    let mutable state: Memo<'S> = Unchecked.defaultof<_>
 
 #if FABLE_COMPILER
     let applyF prev key =
@@ -4662,9 +4660,13 @@ type internal LookupOf<'S, 'K, 'V when 'K: equality>(graph: Graph, f: 'S -> 'K -
     let mutable affectedBuf: ResizeArray<'K> = null
     let mutable collectingAffected = false
 
-    do this.BindSource (this, this.Compute)
+    member internal this.Init() : Lookup<'K, 'V> =
+        let st =
+            graph.RunOwned (this.Scope, (fun () -> Memo<'S>.Create(graph, (fun _ -> source ()), ScopeMode.Owning)))
 
-    do
+        state <- st
+        this.BindSource (this, this.Compute)
+
         let refresh =
             graph.RunOwned (
                 this.Scope,
@@ -4678,9 +4680,9 @@ type internal LookupOf<'S, 'K, 'V when 'K: equality>(graph: Graph, f: 'S -> 'K -
             )
 
         refresh.Publishes <- true
-        Tracer.Part (graph, (refresh :> INode).Id, (state :> INode).Id, null)
-
-    do Tracer.Host (this, (state :> INode).Id)
+        Tracer.Part (graph, (refresh :> INode).Id, (st :> INode).Id, null)
+        Tracer.Host (this, (st :> INode).Id)
+        this :> Lookup<'K, 'V>
 
     interface ILookupSource<'K, 'V> with
         member this.Compute key =
@@ -4801,23 +4803,24 @@ type internal LookupOf<'S, 'K, 'V when 'K: equality>(graph: Graph, f: 'S -> 'K -
 /// Dedicated <c>createSelector</c> lookup: invalidates <c>prev</c> and <c>next</c> directly without intermediate list or
 /// buffer allocations.
 /// </summary>
-type internal SelectorLookup<'K when 'K: equality>(graph: Graph, source: unit -> 'K) as this =
+type internal SelectorLookup<'K when 'K: equality>(graph: Graph, source: unit -> 'K) =
     inherit Lookup<'K, bool>(graph)
 
     let stateEqual = graph.EncodedComparer<'K>()
-
-    let state =
-        graph.RunOwned (this.Scope, (fun () -> Memo<'K>.Create(graph, (fun _ -> source ()), ScopeMode.Owning)))
-
+    let mutable state: Memo<'K> = Unchecked.defaultof<_>
     let mutable previous = Unchecked.defaultof<'K>
     let mutable primed = false
     let mutable syncedRun = -1
     let mutable sourceError: Failure = null
     let mutable sourcePending = false
 
-    do this.BindSource (this, this.Compute)
+    member internal this.Init() : Lookup<'K, bool> =
+        let st =
+            graph.RunOwned (this.Scope, (fun () -> Memo<'K>.Create(graph, (fun _ -> source ()), ScopeMode.Owning)))
 
-    do
+        state <- st
+        this.BindSource (this, this.Compute)
+
         let refresh =
             graph.RunOwned (
                 this.Scope,
@@ -4831,9 +4834,9 @@ type internal SelectorLookup<'K when 'K: equality>(graph: Graph, source: unit ->
             )
 
         refresh.Publishes <- true
-        Tracer.Part (graph, (refresh :> INode).Id, (state :> INode).Id, null)
-
-    do Tracer.Host (this, (state :> INode).Id)
+        Tracer.Part (graph, (refresh :> INode).Id, (st :> INode).Id, null)
+        Tracer.Host (this, (st :> INode).Id)
+        this :> Lookup<'K, bool>
 
     interface ILookupSource<'K, bool> with
         member this.Compute key =

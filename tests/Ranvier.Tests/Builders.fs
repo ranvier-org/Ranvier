@@ -6533,4 +6533,138 @@ let tests =
                 | Failed ex -> Expect.equal ex.Message "tbl boom" "MemoTable.tryRead captures failure"
                 | other -> failtestf "expected Failed tbl boom, got %A" other
             }
+
+            testCase "Batch 2 1.0 perf sweep: unboxed struct CE binds, lazy tryRead, cached structural keys, and O(G log G) groupBy reorder"
+            <| fun () ->
+                use g = new Graph ()
+                use _ = g.Activate ()
+
+                let itemsSig = signal { return [| 1, 10; 2, 20; 3, 30 |] }
+                let bonusSig = signal { return 5 }
+                let flagSig = signal { return true }
+
+                let baseProj = createProjection fst snd (fun () -> itemsSig.Value)
+                let sel = createSelector (fun () -> if bonusSig.Value % 2 = 0 then 2 else 1)
+
+                let tbl =
+                    memoTable {
+                        maxEntries 8
+                        let! k = memoTable.key
+                        and! b = bonusSig
+                        return k * 100 + b
+                    }
+
+                let rowProj =
+                    baseProj
+                    |> Projection.mapWith (fun k itemFn ->
+                        row {
+                            let! baseVal = itemFn
+                            and! isSelected = sel |> Lookup.at k
+                            and! cached = tbl |> MemoTable.at k
+                            return baseVal + cached + (if isSelected then 1 else 0)
+                        })
+
+                let dynMemo =
+                    memo {
+                        if flagSig.Value then
+                            let! r = tryRead (rowProj |> Projection.at 1)
+                            and! ro = bonusSig.AsReadOnly ()
+
+                            return
+                                match r with
+                                | Ready v -> v + ro
+                                | _ -> -1
+                        else
+                            return 0
+                    }
+
+                let mutable observed = 0
+
+                effect {
+                    let! v = dynMemo
+                    observed <- v
+                }
+
+                // k=1: baseVal=10, bonus=5 => isSelected=true (1), cached=105 => row=116, dynMemo=116+5=121
+                Expect.equal observed 121 "initial row + tryRead + ReadOnlySignal value"
+
+                let runDynLoop (iters: int) =
+                    for i in 1..iters do
+                        bonusSig.Value <- i
+
+                // Warm up JIT Tier1 + OSR + cached comparers before measuring steady-state allocations
+                runDynLoop 64
+
+#if !FABLE_COMPILER && !RANVIER_TRACE
+                let beforeDyn = GC.GetAllocatedBytesForCurrentThread ()
+                runDynLoop 500
+                let afterDyn = GC.GetAllocatedBytesForCurrentThread ()
+
+                Expect.equal
+                    (afterDyn - beforeDyn)
+                    0L
+                    "steady-state recomputes across Lookup.at, MemoTable.at, Projection.at, ReadOnlySignal, and tryRead allocate 0 B"
+#endif
+
+                let structTupleArr =
+                    [| (struct (1, 1), "a"); (struct (2, 2), "b"); (struct (3, 3), "c") |]
+
+                let recArr =
+                    [|
+                        ({| A = 1; B = 1 |}, "a")
+                        ({| A = 2; B = 2 |}, "b")
+                        ({| A = 3; B = 3 |}, "c")
+                    |]
+
+                let intArr = [| (1, "a"); (2, "b"); (3, "c") |]
+                let absentRecKey = {| A = 9; B = 9 |}
+                let presentRecKey = {| A = 2; B = 2 |}
+
+                let runArrLoop (iters: int) =
+                    for _ in 1..iters do
+                        Array.updateBy fst (struct (9, 9)) id structTupleArr
+                        |> ignore
+
+                        Array.updateBy fst (struct (2, 2)) id structTupleArr
+                        |> ignore
+
+                        Array.updateBy fst absentRecKey id recArr
+                        |> ignore
+
+                        Array.updateBy fst presentRecKey id recArr
+                        |> ignore
+
+                        Array.updateBy fst 9 id intArr |> ignore
+                        Array.updateBy fst 2 id intArr |> ignore
+
+                runArrLoop 64
+
+#if !FABLE_COMPILER && !RANVIER_TRACE
+                let beforeArr = GC.GetAllocatedBytesForCurrentThread ()
+                runArrLoop 500
+                let afterArr = GC.GetAllocatedBytesForCurrentThread ()
+
+                Expect.equal
+                    (afterArr - beforeArr)
+                    0L
+                    "Array.updateBy over primitive, struct tuple, and structural record keys allocates 0 B when unchanged or absent"
+#endif
+
+                // Exercise Grouping.sortOrderedGroups n > 16 path (64 distinct groups reordered)
+                let groupItems = signal { return [| for i in 0..63 -> (i, i) |] }
+                let groupUpstream = createProjection fst snd (fun () -> groupItems.Value)
+                let grouped = groupUpstream |> Projection.groupBy id
+
+                Expect.equal grouped.Keys [| 0..63 |] "initial 64 groups in ascending upstream order"
+
+                // Reverse upstream order: all 64 groups survive with reversed FirstIdx, triggering sortOrderedGroups (n = 64 > 16)
+                groupItems.Value <- [| for i in 63..-1..0 -> (i, i) |]
+                Expect.equal grouped.Keys [| 63..-1..0 |] "64 groups reorder cleanly via O(G log G) sort"
+
+                // Interleave evens then odds
+                let interleaved =
+                    Array.append [| for i in 0..2..62 -> (i, i) |] [| for i in 1..2..63 -> (i, i) |]
+
+                groupItems.Value <- interleaved
+                Expect.equal grouped.Keys (interleaved |> Array.map fst) "64 groups interleave cleanly with consistent OrderIdx"
         ]

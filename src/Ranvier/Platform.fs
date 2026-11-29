@@ -890,22 +890,43 @@ module internal Platform =
 #endif
 
 #if !FABLE_COMPILER
+    let rec private canUseDefaultKeyComparer (t: Type) : bool =
+        obj.ReferenceEquals (t, typeof<int>)
+        || obj.ReferenceEquals (t, typeof<int64>)
+        || obj.ReferenceEquals (t, typeof<string>)
+        || obj.ReferenceEquals (t, typeof<Guid>)
+        || obj.ReferenceEquals (t, typeof<uint32>)
+        || obj.ReferenceEquals (t, typeof<uint64>)
+        || obj.ReferenceEquals (t, typeof<int16>)
+        || obj.ReferenceEquals (t, typeof<uint16>)
+        || obj.ReferenceEquals (t, typeof<byte>)
+        || obj.ReferenceEquals (t, typeof<sbyte>)
+        || obj.ReferenceEquals (t, typeof<char>)
+        || obj.ReferenceEquals (t, typeof<bool>)
+        || obj.ReferenceEquals (t, typeof<nativeint>)
+        || obj.ReferenceEquals (t, typeof<unativeint>)
+        || obj.ReferenceEquals (t, typeof<float>)
+        || obj.ReferenceEquals (t, typeof<float32>)
+        || obj.ReferenceEquals (t, typeof<decimal>)
+        || obj.ReferenceEquals (t, typeof<DateTime>)
+        || obj.ReferenceEquals (t, typeof<DateTimeOffset>)
+        || obj.ReferenceEquals (t, typeof<TimeSpan>)
+        || (t.IsGenericType
+            && t.Namespace = "System"
+            && t.Name.StartsWith ("ValueTuple`", StringComparison.Ordinal)
+            && Array.forall canUseDefaultKeyComparer (t.GetGenericArguments ()))
+
     type internal DefaultKeyTrait<'K when 'K: equality>() =
-        static let useDefault =
-            typeof<'K> = typeof<int>
-            || typeof<'K> = typeof<int64>
-            || typeof<'K> = typeof<string>
-            || typeof<'K> = typeof<Guid>
-            || typeof<'K> = typeof<uint32>
-            || typeof<'K> = typeof<uint64>
-            || typeof<'K> = typeof<int16>
-            || typeof<'K> = typeof<uint16>
-            || typeof<'K> = typeof<byte>
-            || typeof<'K> = typeof<sbyte>
-            || typeof<'K> = typeof<char>
-            || typeof<'K> = typeof<bool>
+        static let useDefault = canUseDefaultKeyComparer typeof<'K>
+
+        static let structural =
+            if useDefault then
+                EqualityComparer<'K>.Default :> IEqualityComparer<'K>
+            else
+                HashIdentity.Structural<'K>
 
         static member inline UseDefault = useDefault
+        static member inline Structural = structural
 #endif
 
 #if FABLE_COMPILER
@@ -919,7 +940,7 @@ module internal Platform =
         if DefaultKeyTrait<'K>.UseDefault then
             EqualityComparer<'K>.Default.Equals(a, b)
         else
-            HashIdentity.Structural<'K>.Equals(a, b)
+            DefaultKeyTrait<'K>.Structural.Equals(a, b)
 #endif
 
     /// <summary>
@@ -1009,7 +1030,7 @@ module internal Platform =
             if DefaultKeyTrait<'K>.UseDefault then
                 Dictionary<'K, 'V>()
             else
-                Dictionary<'K, 'V>(HashIdentity.Structural)
+                Dictionary<'K, 'V>(DefaultKeyTrait<'K>.Structural)
 
         let mutable hasNull = false
         let mutable nullValue = Unchecked.defaultof<'V>
@@ -1153,7 +1174,7 @@ module internal Platform =
             if DefaultKeyTrait<'K>.UseDefault then
                 HashSet<'K>()
             else
-                HashSet<'K>(HashIdentity.Structural)
+                HashSet<'K>(DefaultKeyTrait<'K>.Structural)
 
         let mutable hasNull = false
 
