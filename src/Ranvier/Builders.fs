@@ -2059,7 +2059,7 @@ type CeRuntime =
         let g = Graph.Current
         Signal<'T>.CreateWithComparer(g, d (), cmp)
 
-    static member RunInGraph<'T>(graph: Graph, body: unit -> 'T) : 'T =
+    static member inline RunInGraph<'T>(graph: Graph, [<InlineIfLambda>] body: unit -> 'T) : 'T =
         let cur = CeRuntime.TryGetAmbientGraph ()
 
         if obj.ReferenceEquals (cur, graph) then
@@ -2068,17 +2068,64 @@ type CeRuntime =
             use _ = graph.Activate ()
             body ()
 
+    static member inline private DispatchStepAsync<'T>(graph: Graph, ct: CancellationToken, [<InlineIfLambda>] eval: unit -> 'T) : Task<'T> =
+#if FABLE_COMPILER
+        let finished = Platform.completion<'T>()
+
+        if ct.IsCancellationRequested then
+            finished.Reject (OperationCanceledException "The operation was canceled.")
+        elif graph.IsRootDisposed then
+            finished.Reject (ObjectDisposedException (nameof Graph))
+        else
+            let outcome =
+                try
+                    Result.Ok (CeRuntime.RunInGraph (graph, eval))
+                with ex ->
+                    Result.Error ex
+
+            match outcome with
+            | Result.Ok value -> finished.Resolve value
+            | Result.Error ex -> finished.Reject ex
+
+        finished.Task
+#else
+        if ct.IsCancellationRequested then
+            Task.FromCanceled<'T> ct
+        elif graph.IsRootDisposed then
+            Task.FromException<'T>(ObjectDisposedException (nameof Graph))
+        elif graph.IsOnGraphThread then
+            let outcome =
+                try
+                    Result.Ok (CeRuntime.RunInGraph (graph, eval))
+                with ex ->
+                    Result.Error ex
+
+            match outcome with
+            | Result.Ok value -> Task.FromResult value
+            | Result.Error ex -> Task.FromException<'T> ex
+        else
+            graph.EnqueueDispatchFn ((fun () -> CeRuntime.RunInGraph (graph, eval)), ct)
+#endif
+
+    // Non-inline entry points preserved as typed AST boundaries for Ranvier.Analyzers RAN013 under --optimize+.
     static member DispatchUnit(graph: Graph, step: unit -> DispatchFire) : unit =
-        graph.Post (fun () -> CeRuntime.RunInGraph (graph, fun () -> step () |> ignore))
+#if FABLE_COMPILER
+        CeRuntime.RunInGraph (graph, fun () -> step () |> ignore)
+#else
+        if graph.IsOnGraphThread then
+            CeRuntime.RunInGraph (graph, fun () -> step () |> ignore)
+        else
+            graph.PostQueued (fun () -> CeRuntime.RunInGraph (graph, fun () -> step () |> ignore))
+#endif
 
     static member DispatchResult<'T>(graph: Graph, step: unit -> DispatchResult<'T>) : Task<'T> =
-        graph.DispatchAsync (Func<'T>(fun () -> CeRuntime.RunInGraph (graph, fun () -> (step ()).Value)))
+        CeRuntime.DispatchStepAsync (graph, CancellationToken.None, fun () -> (step ()).Value)
 
     static member DispatchUnitWithCancel(graph: Graph, ct: CancellationToken, step: unit -> DispatchFire) : Task<unit> =
-        graph.DispatchAsync (Func<unit>(fun () -> CeRuntime.RunInGraph (graph, fun () -> step () |> ignore)), ct)
+        CeRuntime.DispatchStepAsync (graph, ct, fun () -> step () |> ignore)
 
     static member DispatchResultWithCancel<'T>(graph: Graph, ct: CancellationToken, step: unit -> DispatchResult<'T>) : Task<'T> =
-        graph.DispatchAsync (Func<'T>(fun () -> CeRuntime.RunInGraph (graph, fun () -> (step ()).Value)), ct)
+        CeRuntime.DispatchStepAsync (graph, ct, fun () -> (step ()).Value)
 
     static member ReadEffectTracked<'K>(source: IReactive<'K>) : 'K =
         CeRuntime.ReadCeTracked source
@@ -5761,14 +5808,20 @@ type RootBuilder() =
 /// Computation expression builder marshaling work into <c>graph</c>'s consistency domain, routing <c>unit</c> blocks to
 /// <c>Graph.Dispatch</c> and <c>return</c> / <c>cancellation</c> blocks to <c>Graph.DispatchAsync</c>.
 /// </summary>
-[<Sealed>]
-type DispatchBuilder(graph: Graph) =
-    do
+[<Struct; NoEquality; NoComparison>]
+type DispatchBuilder =
+    val private graph: Graph
+
+    /// <summary>Creates a <see cref="T:Ranvier.CE.DispatchBuilder"/> targeting <c>graph</c>.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>graph</c> is null.</exception>
+    new(graph: Graph) =
         if isNull (box graph) then
             nullArg (nameof graph)
 
+        { graph = graph }
+
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member _.Graph = graph
+    member this.Graph = this.graph
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
     member inline _.Yield(_: unit) : DispatchHeader<NoCancel> =

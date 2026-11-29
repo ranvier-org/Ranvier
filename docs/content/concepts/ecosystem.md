@@ -18,6 +18,10 @@ It targets .NET and Fable, with an F# API and a C# facade.
 - [Ranvier.Persistence](https://ranvier-org.github.io/Ranvier.Persistence/): persisted signals and
   collections, with Marten and KurrentDB stores.
   Source: [ranvier-org/Ranvier.Persistence](https://github.com/ranvier-org/Ranvier.Persistence).
+- [Ranvier.Dag](https://github.com/ranvier-org/Ranvier.Dag): multi-core, content-addressed incremental
+  demand graphs (`Session`, `Fork`/`Join`, firewall rules, weighted LRU eviction, and `.Traced` diagnostics)
+  for compilers, analyzers, and build pipelines.
+  Source: [ranvier-org/Ranvier.Dag](https://github.com/ranvier-org/Ranvier.Dag).
 
 ## Related libraries
 

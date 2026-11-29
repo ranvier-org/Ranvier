@@ -37,6 +37,7 @@ module Packages =
     let views = "https://ranvier-org.github.io/Ranvier.View/"
     let css = "https://ranvier-org.github.io/Ranvier.Css/"
     let persistence = "https://ranvier-org.github.io/Ranvier.Persistence/"
+    let dag = "https://github.com/ranvier-org/Ranvier.Dag"
 
 /// The Rocq/Iris proofs of the reactive core, deployed at /proofs/ of this site by the Docs workflow.
 let proofs = "https://ranvier-org.github.io/Ranvier/proofs/"
@@ -53,6 +54,7 @@ let theme =
                         NavbarDescribed ("Ranvier.View", "Templates, DOM and server rendering, motion and the analyzers", Packages.views)
                         NavbarDescribed ("Ranvier.Css", "Typed CSS, utilities and static extraction", Packages.css)
                         NavbarDescribed ("Ranvier.Persistence", "Persisted signals and the Marten and KurrentDB stores", Packages.persistence)
+                        NavbarDescribed ("Ranvier.Dag", "Multi-core content-addressed incremental demand graphs", Packages.dag)
                     ]
                 )
                 NavbarDropdown (

@@ -67,6 +67,17 @@ via `createSignalWithComparer`, `createMemoWithComparer`, `createOwningMemoWithC
 `createBoundaryWithComparer` (or the C# `Reactive` comparer overloads). Pending, failed, waiting, and
 caught-error transitions still propagate; see [Per-node equality](https://ranvier-org.github.io/Ranvier/guide/equality/#per-node-equality).
 
+## Bounded memo tables and multi-core demand graphs
+
+`MemoTable<'K, 'V>` (`createMemoTable*`, `MemoTable.Create*`, and `memoTable { ... }`) memoizes keyed reactive
+derivations under an entry or weight budget while keeping reactive dependency slots alive for observed keys and
+retaining optional `'Stamp` cutoffs across payload eviction; see
+[Memo tables](https://ranvier-org.github.io/Ranvier/guide/memo-tables/).
+
+For multi-core, content-addressed incremental build or compiler pipelines (`Session`, `Fork`/`Join`, firewall
+rules, and generational cache eviction) without per-node UI observer tracking, see standalone
+[Ranvier.Dag](https://github.com/ranvier-org/Ranvier.Dag).
+
 ## Editable collections and change readers
 
 ```fsharp

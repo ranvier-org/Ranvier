@@ -166,3 +166,30 @@ on the thread pool, and the node stays `Pending`. Call `graph.Pump ()` from the 
 loop, or after awaiting the work), or construct the graph on a thread with a
 `SynchronizationContext`.
 :::
+
+## Multi-graph and parallel topologies
+
+A `Graph` is a single-writer consistency domain, not a process-wide singleton. Keeping `signal.Value <- v`
+strict under `ThreadAffinity.Guarded` preserves three invariants that auto-marshalling `.Value <-` would break:
+
+1. **Zero-overhead owner writes:** `Guarded` checks a single thread-ID comparison (~22 ns, 0 B), whereas
+   `ThreadAffinity.Serialised` pays an atomic `Interlocked.CompareExchange` enter/leave pair on every write (~2.2x slower)
+   and still rejects concurrent entry.
+2. **Synchronous read-your-own-writes:** code that writes `s.Value <- x` and immediately reads a dependent `memo.Value`
+   observes `x` synchronously on the owning thread; silently queueing an off-thread write would leave `s.Value` stale on
+   the next line.
+3. **Glitch-free `batch` transactions:** `batched { a.Value <- 1; b.Value <- 2 }` only settles diamond observers atomically
+   when the entire batch executes inside the target graph's drain.
+
+When scaling work across multiple CPU cores, pick the topology that matches your consistency boundary:
+
+- **Per-worker `Guarded` graphs feeding a UI or coordinator graph:** construct an independent `new Graph ()` on each worker
+  thread for local reactive state (`0 B` uncontended propagation per thread), and publish coarse or batched results into the
+  target graph via `targetGraph.Dispatch` or `dispatch targetGraph { batched { ... } }`. Under `Guarded` affinity, burst posts
+  while a drain is already pending coalesce into a single `IGraphDispatcher.Post` wakeup (`PostDrainOnce`), and `Pump ()`
+  flushes woken effects once after draining the queued batch.
+- **Multi-core demand-driven query pipelines:** when parallel workers share content-addressed derived rules with `Fork`/`Join`
+  and firewall cutoff rather than push effects, run the parallel derivation in [`Ranvier.Dag`](https://github.com/ranvier-org/Ranvier.Dag)
+  and publish the final snapshot or summary into your `Ranvier.Graph` via `Dispatch`.
+- **Single logical circuit hopping pool threads:** use `ThreadAffinity.Serialised` only when a host framework (such as a
+  [Blazor Server](blazor-server.md) circuit) already serialises execution one turn at a time across arbitrary thread-pool threads.

@@ -112,3 +112,9 @@ Disposing a table is **passive** ([`memotable_dispose_passive_teardown`](https:/
 ## Performance
 
 Instruction counts and allocation measurements for resident cache hits (`memotable-hit`), stamp vs value-comparer cutoff under eviction (`memotable-evict-cutoff`), and unbounded-key dormant churn (`memotable-churn`) are tracked on [Benchmarks → Memos](../benchmarks/memos.md) and [Instruction counts](../benchmarks/counters.md#later-scenarios).
+
+## Multi-core incremental demand graphs (`Ranvier.Dag`)
+
+`MemoTable<'K, 'V>` runs inside a single-owner `Ranvier.Graph`, tracking live reactive `Signal<'T>` and `Memo<'T>` reads with `Pending`/`Failed` boundary propagation and zero-allocation resident hits on both .NET and Fable.
+
+When your workload is instead a **multi-core, pull-only demand pipeline** (such as a compiler frontend, static analyzer, or asset/build graph) that evaluates rules in parallel across worker fibers (`Fork`/`Join`), deduplicates concurrent in-flight keys, and cuts off downstream work via 128-bit content hashes and firewall projections, use the standalone [`Ranvier.Dag`](https://github.com/ranvier-org/Ranvier.Dag) package (`Ranvier.Dag` and `Ranvier.Dag.Traced` on NuGet). The two libraries complement each other cleanly: evaluate parallel batch queries in `Ranvier.Dag`, then publish settled outputs to a UI-thread `Ranvier.Graph` via `Graph.Dispatch` (see [Threading and dispatch](threading.md#multi-graph-and-parallel-topologies)).
