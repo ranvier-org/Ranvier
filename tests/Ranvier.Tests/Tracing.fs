@@ -5,6 +5,28 @@ open System.Threading.Tasks
 open Expecto
 open Ranvier
 
+#if RANVIER_TRACE
+module private CeTraceHelpers =
+    open Ranvier.CE
+
+    let buildBridge (src: Signal<string>) (port: SignalPort<int>) : INode =
+        bridge port {
+            node
+            let! s = src
+            return s.Length
+        }
+
+    let buildStampTable (src: Signal<string>) : MemoTable<string, string> =
+        Trace.named "cache" (fun () ->
+            memoTable {
+                maxEntries 1
+                stamp (fun (v: string) -> v.Length)
+                let! (k: string) = memoTable.key
+                let! s = src
+                return $"{k}:{s}"
+            })
+#endif
+
 let private traced () =
 #if FABLE_COMPILER
 #if RANVIER_TRACE
@@ -2615,6 +2637,84 @@ let tests =
 
                         Expect.equal snap.Nodes[mid].Status TraceNodeStatus.Disposed "memo snapshot status is Disposed"
                         Expect.equal snap.Nodes[pid].Status TraceNodeStatus.Disposed "projection snapshot status is Disposed"
+                    }
+
+                    test "MemoTable, SignalPort, and bridge emit traced events and round-trip JSONL dumps" {
+                        use g = new Graph ()
+                        use _ = g.Activate ()
+                        let src = createSignal "hello"
+                        let dst = createSignal 0
+                        let port = dst.CreatePort ()
+
+                        let bNode = CeTraceHelpers.buildBridge src port
+                        let table = CeTraceHelpers.buildStampTable src
+
+                        table.Get "x" |> ignore
+                        table.Get "y" |> ignore
+
+                        Trace.simulateOffThread g (fun () ->
+                            port.Post 10
+                            port.Post 20)
+
+                        g.Pump () |> ignore
+
+                        // Equal-length source ("world", length 5) suppresses bridge post
+                        src.Value <- "world"
+
+                        let evs = Trace.events g
+
+                        Expect.isTrue
+                            (evs
+                             |> Array.exists (fun e ->
+                                 e.Kind = TraceEventKind.NodeNew
+                                 && e.Arg = int TraceNodeKind.MemoTable))
+                            "MemoTable emits NodeNew"
+
+                        Expect.isTrue
+                            (evs
+                             |> Array.exists (fun e ->
+                                 e.Kind = TraceEventKind.SlotState
+                                 && e.Arg = int TraceSlotState.StampEvicted
+                                 && e.Payload = box 7))
+                            "evicted StampMemoTable slot records StampEvicted with stamp payload"
+
+                        Expect.isTrue
+                            (evs
+                             |> Array.exists (fun e ->
+                                 e.Kind = TraceEventKind.PortDrained
+                                 && e.Node = (dst :> INode).Id
+                                 && e.Arg = 2
+                                 && e.Payload = box 20))
+                            "coalesced off-thread SignalPort drain records count and winning payload"
+
+                        Expect.isTrue
+                            (evs
+                             |> Array.exists (fun e ->
+                                 e.Kind = TraceEventKind.BridgeLink
+                                 && e.Node = bNode.Id
+                                 && e.Other = (dst :> INode).Id))
+                            "bridge records BridgeLink"
+
+                        Expect.isTrue
+                            (evs
+                             |> Array.exists (fun e ->
+                                 e.Kind = TraceEventKind.BridgeSuppressed
+                                 && e.Node = bNode.Id
+                                 && e.Payload = box 5))
+                            "bridge records BridgeSuppressed on equal Phase-2 output"
+
+#if !FABLE_COMPILER
+                        let dump = TraceModel.parseDump (Trace.dumpText g)
+                        Expect.equal dump.Events.Length evs.Length "JSONL dump round-trips all new trace events"
+#endif
+                        table.Dispose ()
+                        let afterSnap = Trace.snapshot g
+
+                        let tableNode =
+                            afterSnap.Nodes.Values
+                            |> Seq.find (fun n -> n.Kind = TraceNodeKind.MemoTable)
+
+                        Expect.equal tableNode.Status TraceNodeStatus.Disposed "disposed MemoTable marks host node Disposed"
                     }
                 ]
 #endif

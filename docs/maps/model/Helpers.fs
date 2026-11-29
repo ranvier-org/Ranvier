@@ -231,6 +231,247 @@ type Feed<'T>() =
     /// <summary>The streams started.</summary>
     member _.Starts = starts
 
+/// <summary>Registry and trace-event merger for secondary peer graphs created inside a map scenario.</summary>
+[<RequireQualifiedAccess>]
+module PeerGraphs =
+    [<Literal>]
+    let Stride = 100_000
+
+    let private peersByHost =
+        System.Collections.Generic.Dictionary<int, ResizeArray<string * Graph>>()
+
+    let register (host: Graph) (name: string) (peer: Graph) =
+        let hid = Trace.graphId host
+
+        let list =
+            match peersByHost.TryGetValue hid with
+            | true, existing -> existing
+            | _ ->
+                let created = ResizeArray<string * Graph>()
+                peersByHost[hid] <- created
+                created
+
+        list.Add (name, peer)
+
+    let list (host: Graph) : (string * Graph) list =
+        match peersByHost.TryGetValue (Trace.graphId host) with
+        | true, existing -> List.ofSeq existing
+        | _ -> []
+
+    let dispose (host: Graph) =
+        let hid = Trace.graphId host
+
+        match peersByHost.TryGetValue hid with
+        | true, existing ->
+            peersByHost.Remove hid |> ignore
+
+            for _, peer in existing do
+                (peer :> IDisposable).Dispose()
+        | _ -> ()
+
+    let pumpAll (host: Graph) =
+        let all = host :: (list host |> List.map snd)
+        let mutable pass = 0
+        let mutable active = true
+
+        while active && pass < 8 do
+            pass <- pass + 1
+            let mutable drained = 0
+
+            for g in all do
+                drained <- drained + g.Pump ()
+
+            active <- drained > 0
+
+    type Cursor() =
+        let cursors = System.Collections.Generic.Dictionary<int, int>()
+        let seqMap = System.Collections.Generic.Dictionary<int * int, int>()
+        let namedPeers = System.Collections.Generic.HashSet<int>()
+        let mutable nextSeq = 0
+
+        member _.Reset() =
+            cursors.Clear ()
+            seqMap.Clear ()
+            namedPeers.Clear ()
+            nextSeq <- 0
+
+        member _.Drain(host: Graph) : TraceEvent[] =
+            let peers = list host
+
+            if peers.IsEmpty && namedPeers.Count = 0 then
+                let hid = Trace.graphId host
+
+                let prev =
+                    match cursors.TryGetValue hid with
+                    | true, s -> s
+                    | _ -> 0
+
+                let fresh = Trace.eventsSince host prev
+
+                if fresh.Length > 0 then
+                    cursors[hid] <- fresh[fresh.Length - 1].Seq
+
+                fresh
+            else
+                let entries =
+                    (0, "", host)
+                    :: (peers |> List.mapi (fun i (nm, g) -> i + 1, nm, g))
+
+                let uidToOffset =
+                    entries
+                    |> List.map (fun (idx, _, g) -> Trace.graphId g, idx * Stride)
+                    |> Map.ofList
+
+                let hostUid = Trace.graphId host
+
+                // Peers that post into `host` drain ahead of `host`; peers receiving from `host` drain after `host`.
+                let rawBatches =
+                    entries
+                    |> List.map (fun (idx, nm, g) ->
+                        let gid = Trace.graphId g
+
+                        let prev =
+                            match cursors.TryGetValue gid with
+                            | true, s -> s
+                            | _ -> 0
+
+                        let fresh = Trace.eventsSince g prev
+
+                        if fresh.Length > 0 then
+                            cursors[gid] <- fresh[fresh.Length - 1].Seq
+
+                        idx, nm, gid, fresh)
+
+                let feedsHost (_, _, _, evs: TraceEvent[]) =
+                    evs
+                    |> Array.exists (fun e ->
+                        (e.Kind = TraceEventKind.BridgeLink
+                         || e.Kind = TraceEventKind.BridgePosted
+                         || e.Kind = TraceEventKind.BridgeSuppressed)
+                        && e.Arg = hostUid)
+
+                let beforeHost =
+                    rawBatches
+                    |> List.filter (fun (idx, _, _, _) -> idx > 0)
+                    |> List.filter feedsHost
+
+                let hostBatch =
+                    rawBatches
+                    |> List.filter (fun (idx, _, _, _) -> idx = 0)
+
+                let afterHost =
+                    rawBatches
+                    |> List.filter (fun (idx, _, _, _) -> idx > 0)
+                    |> List.filter (feedsHost >> not)
+
+                let ordered =
+                    if nextSeq = 0 then
+                        // Setup: keep host first so GraphNew establishes the snapshot's Root before peer OwnerNew events.
+                        hostBatch @ beforeHost @ afterHost
+                    else
+                        beforeHost @ hostBatch @ afterHost
+
+                let out = ResizeArray<TraceEvent>()
+
+                let emit (idx: int) (oldSeq: int) (ev: TraceEvent) =
+                    nextSeq <- nextSeq + 1
+                    let assigned = nextSeq
+
+                    if oldSeq > 0 then
+                        seqMap[(idx, oldSeq)] <- assigned
+
+                    out.Add { ev with Seq = assigned }
+
+                for idx, nm, _, fresh in ordered do
+                    let offset = idx * Stride
+
+                    for e in fresh do
+                        let cause =
+                            if e.Cause = 0 then
+                                0
+                            else
+                                match seqMap.TryGetValue ((idx, e.Cause)) with
+                                | true, mapped -> mapped
+                                | _ -> 0
+
+                        if idx > 0 && e.Kind = TraceEventKind.GraphNew then
+                            let rootOwnerId = e.Other + offset
+
+                            emit
+                                idx
+                                e.Seq
+                                {
+                                    Seq = 0
+                                    Kind = TraceEventKind.OwnerNew
+                                    Node = rootOwnerId
+                                    Other = 0
+                                    Arg = 0
+                                    Flag = 0
+                                    Cause = 0
+                                    Payload = null
+                                }
+
+                            if namedPeers.Add idx && nm <> "" then
+                                emit
+                                    idx
+                                    0
+                                    {
+                                        Seq = 0
+                                        Kind = TraceEventKind.Label
+                                        Node = rootOwnerId
+                                        Other = 0
+                                        Arg = 0
+                                        Flag = 0
+                                        Cause = 0
+                                        Payload = box nm
+                                    }
+                        else
+                            let node = if e.Node = 0 then 0 else e.Node + offset
+
+                            let other, arg =
+                                match e.Kind with
+                                | TraceEventKind.BridgeLink
+                                | TraceEventKind.BridgePosted
+                                | TraceEventKind.BridgeSuppressed ->
+                                    let targetOffset =
+                                        if e.Arg = 0 then
+                                            offset
+                                        else
+                                            uidToOffset
+                                            |> Map.tryFind e.Arg
+                                            |> Option.defaultValue 0
+
+                                    (if e.Other = 0 then 0 else e.Other + targetOffset), e.Arg
+                                | TraceEventKind.NodeNew
+                                | TraceEventKind.OwnerNew when idx > 0 && e.Other = 0 -> 1 + offset, e.Arg
+                                | _ -> (if e.Other = 0 then 0 else e.Other + offset), e.Arg
+
+                            emit
+                                idx
+                                e.Seq
+                                { e with
+                                    Node = node
+                                    Other = other
+                                    Arg = arg
+                                    Cause = cause
+                                }
+
+                out.ToArray ()
+
+/// <summary>Runs work as an off-thread producer against the active graph (and any peer graphs), then pumps queued drains.</summary>
+type OffThread() =
+    member _.Run(work: unit -> unit) =
+        let host = Graph.Current
+        let peers = PeerGraphs.list host |> List.map snd
+
+        let rec enter (gs: Graph list) =
+            match gs with
+            | [] -> work ()
+            | g :: rest -> Trace.simulateOffThread g (fun () -> enter rest)
+
+        enter (host :: peers)
+        PeerGraphs.pumpAll host
+
 /// <summary>Where a map's events come from.</summary>
 type MapSource =
     /// <summary>A scenario run against a live traced graph; it returns the map's controls.</summary>
@@ -285,6 +526,23 @@ module Helpers =
 
     /// <summary>The controls of a map, in order: the row order on a live map and the step order on a replay.</summary>
     let controls (items: Control list) : Control list = items
+
+    /// <summary>Creates a secondary traced <c>Graph</c> named <c>name</c> and registers it with the active map graph.</summary>
+    let peerGraph (name: string) : Graph =
+        let host = Graph.Current
+
+        let peer =
+            new Graph (
+                { GraphOptions.Default with
+#if !FABLE_COMPILER
+                    ThreadAffinity = Serialised
+#endif
+                    FlightPolicy = FlightPolicy.CancelPrevious
+                }
+            )
+
+        PeerGraphs.register host name peer
+        peer
 
     let button (label: string) (press: unit -> unit) : Control =
         {

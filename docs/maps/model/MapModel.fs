@@ -73,6 +73,10 @@ type Scene =
         Captured: Map<int, string>
         /// <summary>The error text of each node whose last flight failed.</summary>
         Errors: Map<int, string>
+        /// <summary>Latest <c>MemoTable</c> residency state and optional retained stamp text per slot node id.</summary>
+        SlotStates: Map<int, TraceSlotState * string option>
+        /// <summary>Target signal id and cross-graph flag of each <c>bridge</c> node id.</summary>
+        Bridges: Map<int, int * bool>
         Parts: Map<int, Part>
         /// <summary>The collection and key each key's owner belongs to, by owner id.</summary>
         Scopes: Map<int, Part>
@@ -104,6 +108,8 @@ module MapModel =
             Timing = Map.empty
             Captured = Map.empty
             Errors = Map.empty
+            SlotStates = Map.empty
+            Bridges = Map.empty
             Parts = Map.empty
             Scopes = Map.empty
             Grouping = Expand
@@ -192,9 +198,12 @@ module MapModel =
                     ]
         ]
 
-    let private ownName (snapshot: TraceSnapshot) (node: int) =
+    let private ownName (scene: Scene) (node: int) =
+        let snapshot = scene.Snapshot
+
         match snapshot.Nodes.TryFind node with
         | Some { Label = Some label } -> label
+        | Some _ when scene.Bridges.ContainsKey node -> "bridge"
         | Some n ->
             // Fable prints an enum as its number.
             match n.Kind with
@@ -208,8 +217,20 @@ module MapModel =
             | TraceNodeKind.Timed -> "timed"
             | TraceNodeKind.Binding -> "binding"
             | TraceNodeKind.Stream -> "stream memo"
+            | TraceNodeKind.MemoTable -> "memo table"
             | _ -> "#" + string node
         | None -> "#" + string node
+
+    let private peerGraphLabel (snapshot: TraceSnapshot) (node: int) : string option =
+        let rec rootOwner owner =
+            match snapshot.Owners.TryFind owner with
+            | Some o when o.Id <> snapshot.Root && o.Parent = 0 -> o.Label
+            | Some o when o.Parent <> 0 && o.Parent <> owner -> rootOwner o.Parent
+            | _ -> None
+
+        match snapshot.Nodes.TryFind node with
+        | Some n when n.Owner <> 0 -> rootOwner n.Owner
+        | _ -> None
 
     /// <summary>
     /// The node's label, else its kind in lower case. A keyed part or a key's node adds its collection and key:
@@ -220,7 +241,7 @@ module MapModel =
         let snapshot = scene.Snapshot
 
         match scene.Parts.TryFind node with
-        | Some { Host = h } when not (snapshot.Nodes.ContainsKey h) -> ownName snapshot node
+        | Some { Host = h } when not (snapshot.Nodes.ContainsKey h) -> ownName scene node
         | Some { Host = h; Key = Some key } ->
             let item =
                 match snapshot.Nodes.TryFind node with
@@ -231,47 +252,71 @@ module MapModel =
         | Some { Host = h } -> name scene h
         | None ->
             match snapshot.Nodes.TryFind node, scopeOf scene node with
-            | Some _, Some { Host = h; Key = Some key } -> $"%s{name scene h}[%s{key}] %s{ownName snapshot node}"
+            | Some _, Some { Host = h; Key = Some key } -> $"%s{name scene h}[%s{key}] %s{ownName scene node}"
             | Some { Label = None; Owner = owner }, _ when
                 scene.Parts
                 |> Map.exists (fun _ part -> part.Host = node)
                 ->
                 snapshot.Owners.TryFind owner
                 |> Option.bind _.Label
-                |> Option.defaultWith (fun () -> ownName snapshot node)
-            | _ -> ownName snapshot node
+                |> Option.defaultWith (fun () -> ownName scene node)
+            | _ -> ownName scene node
 
-    /// <summary>The text under a drawn node: a row's key, a member's own name, else its <c>name</c>.</summary>
+    /// <summary>The text under a drawn node: a row's key, a member's own name, else its <c>name</c> (prefixed by peer graph).</summary>
     let caption (scene: Scene) (node: int) : string =
         match placeOf scene node, scene.Parts.TryFind node with
         | Row _, Some { Key = Some key } -> key
-        | Member _, _ -> ownName scene.Snapshot node
-        | _ -> name scene node
+        | Member _, _ -> ownName scene node
+        | _ ->
+            let baseName = name scene node
+
+            match peerGraphLabel scene.Snapshot node with
+            | Some peer -> $"%s{peer} · %s{baseName}"
+            | None -> baseName
 
     /// <summary>True for a node laid out on its own. A collection's box holds its rows and members.</summary>
     let visible (scene: Scene) (node: TraceSnapshotNode) : bool =
         placeOf scene node.Id = Top
 
+    /// <summary>True when the drawn edge <c>(source, target)</c> represents a <c>bridge</c> link.</summary>
+    let isBridgeEdge (scene: Scene) (source: int, target: int) : bool =
+        scene.Bridges
+        |> Map.exists (fun bridgeId (targetId, _) ->
+            drawnAs scene bridgeId = source
+            && drawnAs scene targetId = target)
+
     /// <summary>
-    /// The (source, observer) pairs between visible nodes, in observer then slot order. An edge to or from a part is
-    /// drawn to or from its collection, once.
+    /// The (source, observer) pairs between visible nodes, in observer then slot order, plus live <c>bridge</c> target
+    /// links. An edge to or from a part is drawn to or from its collection, once.
     /// </summary>
     let edges (scene: Scene) : (int * int) list =
         let shown id =
             id <> 0 && live scene id
 
-        [
-            for KeyValue (observer, sources) in scene.Snapshot.Sources do
-                let o = drawnAs scene observer
+        let tracked =
+            [
+                for KeyValue (observer, sources) in scene.Snapshot.Sources do
+                    let o = drawnAs scene observer
 
-                if shown o then
-                    for source in sources do
-                        let s = drawnAs scene source
+                    if shown o then
+                        for source in sources do
+                            let s = drawnAs scene source
 
-                        if s <> o && shown s then
-                            s, o
-        ]
-        |> List.distinct
+                            if s <> o && shown s then
+                                s, o
+            ]
+
+        let bridged =
+            [
+                for KeyValue (bridgeId, (targetId, _)) in scene.Bridges do
+                    let b = drawnAs scene bridgeId
+                    let t = drawnAs scene targetId
+
+                    if b <> t && shown b && shown t then
+                        b, t
+            ]
+
+        (tracked @ bridged) |> List.distinct
 
     let private dropReason (flag: int) =
         match enum<TraceDropReason> flag with
@@ -331,6 +376,17 @@ module MapModel =
         | TraceEventKind.StreamPublished -> Surge (node, observers ())
         | TraceEventKind.StreamEnded when e.Arg = int TraceStreamEnd.Restarted -> Drop node
         | TraceEventKind.StreamEnded -> Closed node
+        | TraceEventKind.SlotState when
+            e.Arg = int TraceSlotState.Evicted
+            || e.Arg = int TraceSlotState.StampEvicted
+            ->
+            Said
+        | TraceEventKind.PortPosted when e.Flag > 0 -> Said
+        | TraceEventKind.PortDrained when e.Arg > 1 -> Flash node
+        | TraceEventKind.PortDrained -> Said
+        | TraceEventKind.BridgePosted when other <> 0 && other <> node -> Surge (node, [ other ])
+        | TraceEventKind.BridgePosted -> Said
+        | TraceEventKind.BridgeSuppressed -> Said
         | _ -> Quiet
 
     let private logOf (scene: Scene) (e: TraceEvent) =
@@ -384,6 +440,21 @@ module MapModel =
         | TraceEventKind.NodeNew -> $"new %s{node}"
         | TraceEventKind.Part when e.Flag = 1 -> $"%s{name e.Other}[%s{payload e}] opens"
         | TraceEventKind.Part -> $"%s{node} joins %s{name e.Other}"
+        | TraceEventKind.SlotState when e.Arg = int TraceSlotState.StampEvicted ->
+            let p = payload e
+
+            if p = "" then
+                $"evict %s{node} (stamped)"
+            else
+                $"evict %s{node} (stamp %s{p})"
+        | TraceEventKind.SlotState when e.Arg = int TraceSlotState.Evicted -> $"evict %s{node}"
+        | TraceEventKind.PortPosted when e.Flag > 0 -> $"post %s{node} = %s{payload e} (superseded %d{e.Flag} queued)"
+        | TraceEventKind.PortPosted -> $"post %s{node} = %s{payload e}"
+        | TraceEventKind.PortDrained when e.Arg > 1 -> $"drain %s{node} = %s{payload e} (coalesced %d{e.Arg} posts)"
+        | TraceEventKind.PortDrained -> $"drain %s{node} = %s{payload e}"
+        | TraceEventKind.BridgeLink -> $"bridge %s{node} -> %s{name e.Other}"
+        | TraceEventKind.BridgePosted -> $"bridge %s{node} -> %s{name e.Other} = %s{payload e}"
+        | TraceEventKind.BridgeSuppressed -> $"suppress %s{node} = %s{payload e} (equal output)"
         | kind when e.Node = 0 -> (string kind).ToLowerInvariant()
         | kind -> $"%s{(string kind).ToLowerInvariant()} %s{node}"
 
@@ -441,6 +512,24 @@ module MapModel =
             { scene with
                 Timing = scene.Timing.Remove e.Node
                 Captured = scene.Captured.Remove e.Node
+                SlotStates = scene.SlotStates.Remove e.Node
+                Bridges = scene.Bridges.Remove e.Node
+            }
+        | TraceEventKind.SlotState ->
+            let st = enum<TraceSlotState> e.Arg
+
+            let stampOpt =
+                if isNull e.Payload then
+                    None
+                else
+                    Some (TraceModel.valueText e.Payload)
+
+            { scene with
+                SlotStates = scene.SlotStates.Add (e.Node, (st, stampOpt))
+            }
+        | TraceEventKind.BridgeLink ->
+            { scene with
+                Bridges = scene.Bridges.Add (e.Node, (e.Other, e.Arg <> 0))
             }
         | TraceEventKind.Suspend when timed -> scene
         | TraceEventKind.RunEnd when timed -> scene
@@ -523,6 +612,12 @@ module MapModel =
             |> Array.map (fun e -> e.Node, partOf e)
             |> Map.ofArray
 
+        let bridges =
+            events
+            |> Array.filter (fun e -> e.Kind = TraceEventKind.BridgeLink)
+            |> Array.map (fun e -> e.Node, (e.Other, e.Arg <> 0))
+            |> Map.ofArray
+
         [|
             for i in 0 .. events.Length - 1 do
                 let e = events[i]
@@ -541,12 +636,20 @@ module MapModel =
                         [| e |]
 
                 let before =
-                    match parts.TryFind e.Node with
-                    | Some part when e.Kind = TraceEventKind.NodeNew ->
-                        { scene with
-                            Parts = scene.Parts.Add (e.Node, part)
+                    let withPart =
+                        match parts.TryFind e.Node with
+                        | Some part when e.Kind = TraceEventKind.NodeNew ->
+                            { scene with
+                                Parts = scene.Parts.Add (e.Node, part)
+                            }
+                        | _ -> scene
+
+                    match bridges.TryFind e.Node with
+                    | Some target when e.Kind = TraceEventKind.NodeNew ->
+                        { withPart with
+                            Bridges = withPart.Bridges.Add (e.Node, target)
                         }
-                    | _ -> scene
+                    | _ -> withPart
 
                 let held =
                     (before.Snapshot.Nodes.TryFind e.Node

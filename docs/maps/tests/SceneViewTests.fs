@@ -4,6 +4,7 @@ open Expecto
 
 #if RANVIER_TRACE
 open Ranvier
+open Ranvier.CE
 open Ranvier.Docs.Maps
 
 let private sceneOf (start: Scene) (g: Graph) =
@@ -258,6 +259,58 @@ let tests =
                     (after.Edges
                      |> List.exists (fun e -> e.Source = id inner || e.Target = id inner))
                     "its edges go with it"
+            }
+
+            test "MemoTable box and cross-graph bridge edge project left-to-right with Bridge flag" {
+                use g = new Graph ()
+                use _ = g.Activate ()
+                let worker = peerGraph "worker"
+
+                let raw =
+                    use _ = worker.Activate ()
+                    signal { return 5 }
+
+                let target = signal { return 0 }
+
+                let gate =
+                    bridge (target.CreatePort ()) {
+                        node
+                        let! x = raw
+                        return x * 2
+                    }
+
+                let cache =
+                    Trace.named "cache" (fun () ->
+                        memoTable {
+                            maxEntries 2
+                            let! k = memoTable.key
+                            let! v = target
+                            return k + v
+                        })
+
+                cache.Get 1 |> ignore
+                cache.Get 2 |> ignore
+
+                let cursor = PeerGraphs.Cursor ()
+
+                let scene =
+                    (MapModel.frames MapModel.start (cursor.Drain g)
+                     |> Array.last)
+                        .After
+
+                let projection = SceneView.project scene
+
+                let gateId = gate.Id + PeerGraphs.Stride
+                let targetId = id target
+
+                let bridgeEdge =
+                    projection.Edges
+                    |> List.find (fun e -> e.Source = gateId && e.Target = targetId)
+
+                Expect.isTrue bridgeEdge.Bridge "cross-graph edge carries Bridge = true"
+                Expect.isLessThan (nodeAt projection gateId).X (nodeAt projection targetId).X "worker bridge sits left of target signal"
+                Expect.equal projection.Boxes.Length 1 "MemoTable renders an expanded collection box"
+                PeerGraphs.dispose g
             }
         ]
 #else

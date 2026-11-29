@@ -14,7 +14,20 @@ type Trace =
     [<Conditional("RANVIER_TRACE")>]
     static member label(graph: Graph, node: INode, text: string) : unit =
 #if RANVIER_TRACE
-        ((box graph) :?> ITraced).TraceLog.Append(TraceEventKind.Label, node.Id, 0, 1, 0, 0, text)
+        let targetGraph =
+#if FABLE_COMPILER
+            if Platform.hasMember (box node) "TraceGraph" then
+                let g = (box node :?> ITracedNode).TraceGraph
+                if Platform.isNull g then box graph else g
+            else
+                box graph
+#else
+            match box node with
+            | :? ITracedNode as tn when not (Platform.isNull tn.TraceGraph) -> tn.TraceGraph
+            | _ -> box graph
+#endif
+
+        (targetGraph :?> ITraced).TraceLog.Append(TraceEventKind.Label, node.Id, 0, 1, 0, 0, text)
         |> ignore
 #else
         ()
@@ -70,6 +83,17 @@ module Trace =
     /// <remarks>The events up to the checkpoint's seq are folded into <c>checkpointOf graph</c>.</remarks>
     let events (graph: Graph) : TraceEvent[] =
         (logOf graph).Events
+
+    /// <summary>Unique process-local integer identifier of <c>graph</c>, matching cross-graph <c>BridgeLink.Arg</c>.</summary>
+    let graphId (graph: Graph) : int =
+        graph.TraceGraphUid
+
+    /// <summary>
+    /// Runs <c>work</c> with <c>graph</c> treated as off its owner thread so <c>SignalPort.Post</c> coalesces and
+    /// <c>Graph.Dispatch</c> queues into the inbox without firing immediate drains until <c>graph.Pump ()</c>.
+    /// </summary>
+    let simulateOffThread (graph: Graph) (work: unit -> unit) : unit =
+        graph.RunSimulatedOffThread work
 
     /// <summary>The seq of the last event recorded in <c>graph</c>'s log, 0 before the first.</summary>
     /// <remarks>A checkpoint keeps it: with no event retained, it is the checkpoint's seq.</remarks>

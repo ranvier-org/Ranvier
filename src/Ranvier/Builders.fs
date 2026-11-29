@@ -2646,7 +2646,7 @@ type CeRuntime =
     // Non-inline entry points preserved as typed AST boundaries for Ranvier.Analyzers RAN013 under --optimize+.
     static member DispatchUnit(graph: Graph, step: unit -> DispatchFire) : unit =
 #if FABLE_COMPILER
-        CeRuntime.RunInGraph (graph, fun () -> step () |> ignore)
+        graph.Post (fun () -> CeRuntime.RunInGraph (graph, fun () -> step () |> ignore))
 #else
         if graph.IsOnGraphThread then
             CeRuntime.RunInGraph (graph, fun () -> step () |> ignore)
@@ -3334,6 +3334,17 @@ type BridgeRunner =
 
         let mutable hasOut = false
         let mutable lastOut = Unchecked.defaultof<'T>
+#if RANVIER_TRACE
+        let targetId = (port.Signal :> INode).Id
+
+        let crossUid =
+            if obj.ReferenceEquals (g, port.Graph) then
+                0
+            else
+                port.Graph.TraceGraphUid
+
+        let mutable bridgeId = 0
+#endif
 
         let act (k: 'K) : unit =
             let out = CeRuntime.RunUntrackedPureArg (false, g, mapping, k)
@@ -3344,15 +3355,54 @@ type BridgeRunner =
             then
                 hasOut <- true
                 lastOut <- out
+#if RANVIER_TRACE
+                Tracer.BridgePosted (g, bridgeId, targetId, crossUid, box out)
+#endif
                 port.Post out
+#if RANVIER_TRACE
+            else
+                Tracer.BridgeSuppressed (g, bridgeId, targetId, crossUid, box out)
+#endif
 
+#if RANVIER_TRACE
+        // Reserve node id via Tracer.BridgeLink right before first flush runs `act`, or record link after creation.
+        let effNode =
+            match timing with
+            | ValueSome cfg -> CeRuntime.CreateTimedEffectOn (source, act, true, cfg)
+            | ValueNone -> CeRuntime.CreateEffectOn (source, act, true)
+
+        bridgeId <- effNode.Id
+        Tracer.BridgeLink (g, bridgeId, targetId, crossUid)
+
+        if asNode then effNode else Unchecked.defaultof<INode>
+#else
         match timing with
         | ValueSome cfg -> CeRuntime.CreateTimedEffectOn (source, act, asNode, cfg)
         | ValueNone -> CeRuntime.CreateEffectOn (source, act, asNode)
+#endif
 
     static member CreateDynamic<'T>
         (graph: Graph, eval: unit -> 'T, port: SignalPort<'T>, asNode: bool, outCmp: IEqualityComparer<'T> voption)
         : INode =
+#if RANVIER_TRACE
+        let targetId = (port.Signal :> INode).Id
+
+        let crossUid =
+            if obj.ReferenceEquals (graph, port.Graph) then
+                0
+            else
+                port.Graph.TraceGraphUid
+
+        let outEq =
+            match outCmp with
+            | ValueSome c -> ComparerSentinel.encode c
+            | ValueNone -> graph.EncodedComparer<'T>()
+
+        let mutable hasOut = false
+        let mutable lastOut = Unchecked.defaultof<'T>
+        let mutable bridgeId = 0
+#endif
+
         let runCompute () : 'T =
             let savedDepth = InternalCeState.EnterEval ()
             let savedReactive = InternalCeState.SwapReactiveBind false
@@ -3362,24 +3412,40 @@ type BridgeRunner =
             let savedPrev = InternalCeState.SuspendPrevious ()
             let savedProbing = InternalCeState.SwapProbing false
 
-            try
-                eval ()
-            finally
-                InternalCeState.SwapProbing savedProbing |> ignore
-                InternalCeState.RestorePrevious savedPrev
+            let out =
+                try
+                    eval ()
+                finally
+                    InternalCeState.SwapProbing savedProbing |> ignore
+                    InternalCeState.RestorePrevious savedPrev
 
-                InternalCeState.SwapPhase1Pending savedPending
-                |> ignore
+                    InternalCeState.SwapPhase1Pending savedPending
+                    |> ignore
 
-                InternalCeState.RestoreEffectObserver savedObs
-                InternalCeState.SwapOwning savedOwning |> ignore
+                    InternalCeState.RestoreEffectObserver savedObs
+                    InternalCeState.SwapOwning savedOwning |> ignore
 
-                InternalCeState.SwapReactiveBind savedReactive
-                |> ignore
+                    InternalCeState.SwapReactiveBind savedReactive
+                    |> ignore
 
-                InternalCeState.ExitEval savedDepth
+                    InternalCeState.ExitEval savedDepth
+
+#if RANVIER_TRACE
+            if
+                hasOut
+                && ComparerSentinel.equals outEq lastOut out
+            then
+                Tracer.BridgeSuppressed (graph, bridgeId, targetId, crossUid, box out)
+            else
+                hasOut <- true
+                lastOut <- out
+#endif
+            out
 
         let act (out: 'T) : unit =
+#if RANVIER_TRACE
+            Tracer.BridgePosted (graph, bridgeId, targetId, crossUid, box out)
+#endif
             port.Post out
 
         let node =
@@ -3390,6 +3456,11 @@ type BridgeRunner =
                     | ValueSome c -> EffectOn<'T>.CreateWithComparer(graph, runCompute, act, c) :> INode
                     | ValueNone -> EffectOn<'T>.Create(graph, runCompute, act) :> INode
             )
+
+#if RANVIER_TRACE
+        bridgeId <- node.Id
+        Tracer.BridgeLink (graph, bridgeId, targetId, crossUid)
+#endif
 
         if asNode then node else Unchecked.defaultof<INode>
 
