@@ -39,6 +39,12 @@ and must not create reactive nodes. A pending or failed memo leaves the target u
 an equal source value does not write again. Both factories return `unit` and attach to the current owner.
 Use a memo before `bindMemo` to derive a target value, or an effect for work with dynamic dependencies.
 
+For cross-thread or cross-graph signal delivery, `signal.CreatePort ()` (`SignalPort<'T>`) and `signal.Post value`
+(`Signal.post` / `SignalPort.post`) coalesce off-thread bursts into a single `0 B` inbox slot (writing inline and
+superseding queued posts on the owning thread, or dropping silently after target graph disposal). `bindSignalTo`,
+`bindMemoTo`, and `Ranvier.CE.bridge target { ... }` wire reactive sources on one graph directly into a target
+`Signal<'T>` or `SignalPort<'T>` with two-level input/output cutoff.
+
 Owners dispose children and cleanups together in reverse acquisition order. A cleanup registered
 after a child is created runs before that child is disposed, both on disposal and before a run's
 owned resources are replaced. See [Bindings](https://ranvier-org.github.io/Ranvier/guide/bindings/)

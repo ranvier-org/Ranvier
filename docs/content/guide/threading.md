@@ -34,6 +34,7 @@ to wake that thread. With a manual dispatcher, call `graph.Pump ()` to apply que
 | Operation | Contract |
 |-----------|----------|
 | `Signal.Value <- v` | Guarded. Under `ThreadAffinity = Guarded` (the default) a write from another thread raises `InvalidOperationException` and the value is unchanged ([`guarded_enter_iff_owner`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Concurrency.html#guarded_enter_iff_owner), [`guarded_enter_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Concurrency.html#guarded_enter_spec)). An equal write raises too. |
+| `Signal.Post v` / `SignalPort.Post v` | Thread-safe from any thread. On the owning thread, supersedes any un-drained off-thread post and writes inline; off the owning thread, coalesces bursts in place (`0 B` steady-state allocation, at most `1` inbox item queued) and applies the latest value on `Pump ()` ([`signal_port_inv_and_coalesce`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Concurrency.html#signal_port_inv_and_coalesce), [`signal_port_inline_supersedes_pending`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Concurrency.html#signal_port_inline_supersedes_pending)). Silent no-op after target graph disposal. |
 | `AsyncSource.Settle` / `Fail`, a completing `AsyncMemo` flight | Marshalled through `Graph.Dispatch`. Under `ImmediateDispatcher` and `Guarded` affinity, an off-thread call raises `Pump ran on thread` instead (see [Dispatcher selection](#dispatcher-selection)). |
 | `StreamSink.Next` from another thread | Folds the item under a lock on the delivering thread, then requests one wake through `Graph.Dispatch` while none is outstanding. The graph publishes the latest state once per inbox drain; see [Streams](streams.md#threads). |
 | `Graph.Dispatch work` | Runs `work` inline on the graph thread. From another thread, queues it in the graph's inbox and asks the dispatcher to wake the graph thread ([`post_queued_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Concurrency.html#post_queued_spec)). |
@@ -184,10 +185,13 @@ strict under `ThreadAffinity.Guarded` preserves three invariants that auto-marsh
 When scaling work across multiple CPU cores, pick the topology that matches your consistency boundary:
 
 - **Per-worker `Guarded` graphs feeding a UI or coordinator graph:** construct an independent `new Graph ()` on each worker
-  thread for local reactive state (`0 B` uncontended propagation per thread), and publish coarse or batched results into the
-  target graph via `targetGraph.Dispatch` or `dispatch targetGraph { batched { ... } }`. Under `Guarded` affinity, burst posts
-  while a drain is already pending coalesce into a single `IGraphDispatcher.Post` wakeup (`PostDrainOnce`), and `Pump ()`
-  flushes woken effects once after draining the queued batch.
+  thread for local reactive state (`0 B` uncontended propagation per thread). For single-signal latest-value delivery, pass a
+  write-only `SignalPort<'T>` (`uiSignal.CreatePort ()`) or use `uiSignal.Post value`, `bindSignalTo` / `bindMemoTo`, or
+  `Ranvier.CE.bridge uiSignal { ... }` (`0 B` steady-state off-thread coalescing, at most `1` inbox slot per signal; see
+  [Bindings](bindings.md#cross-graph-signal-ports-and-bridges)). For multi-signal atomic updates, marshal a transaction via
+  `targetGraph.Dispatch` or `dispatch targetGraph { batched { ... } }`. Under `Guarded` affinity, burst posts while a drain is
+  already pending coalesce into a single `IGraphDispatcher.Post` wakeup (`PostDrainOnce`), and `Pump ()` flushes woken effects
+  once after draining the queued batch.
 - **Multi-core demand-driven query pipelines:** when parallel workers share content-addressed derived rules with `Fork`/`Join`
   and firewall cutoff rather than push effects, run the parallel derivation in [`Ranvier.Dag`](https://github.com/ranvier-org/Ranvier.Dag)
   and publish the final snapshot or summary into your `Ranvier.Graph` via `Dispatch`.

@@ -870,6 +870,15 @@ module internal Platform =
     [<Emit("new Set()")>]
     let newJsSet<'K> () : JS.Set<'K> = jsNative
 
+    [<Emit("new WeakMap()")>]
+    let newJsWeakMap () : obj = jsNative
+
+    [<Emit("($0.get($1) ?? null)")>]
+    let jsWeakMapGet (map: obj) (key: obj) : obj = jsNative
+
+    [<Emit("$0.set($1, $2)")>]
+    let jsWeakMapSet (map: obj) (key: obj) (value: obj) : unit = jsNative
+
     /// <summary>
     /// The value at <c>key</c>, or null.
     /// </summary>

@@ -1662,3 +1662,515 @@ Proof.
   split; [simpl; repeat split; reflexivity|].
   simpl; repeat split; reflexivity.
 Qed.
+
+(** ** 7. Zero-allocation coalescing SignalPort and cross-graph bridge contracts *)
+
+(**md State of a `SignalPort<'T>` and its target `Signal<'T>` (`src/Ranvier/Core.fs`, `src/Ranvier/Bindings.fs`):
+
+- `sp_disposed`: whether the target `Graph` root is disposed (`IsRootDisposed`);
+- `sp_in_inbox`: whether the port's pre-allocated `drain` callback currently occupies a slot in the target graph's inbox;
+- `sp_has_pending`: whether `sp_pending_val` holds an un-drained off-thread value;
+- `sp_pending_val`: the latest coalesced value posted off-thread;
+- `sp_pending_attr`: optional `JournalWorkAttribution` id captured on the latest off-thread `Post`;
+- `sp_signal_val`: current value of the target `Signal<'T>`;
+- `sp_inbox_queued`: number of inbox items queued for this port (`0` or `1`);
+- `sp_drain_posted`: whether a dispatcher wake has been posted for pending inbox work.
+*)
+Record signal_port_state := {
+  sp_disposed : bool;
+  sp_in_inbox : bool;
+  sp_has_pending : bool;
+  sp_pending_val : Z;
+  sp_pending_attr : option nat;
+  sp_signal_val : Z;
+  sp_inbox_queued : nat;
+  sp_drain_posted : bool
+}.
+
+Definition init_signal_port_state (v0 : Z) : signal_port_state :=
+  {| sp_disposed := false;
+     sp_in_inbox := false;
+     sp_has_pending := false;
+     sp_pending_val := 0%Z;
+     sp_pending_attr := None;
+     sp_signal_val := v0;
+     sp_inbox_queued := 0;
+     sp_drain_posted := false |}.
+
+(**md Coalescing port representation & liveness invariant:
+1. A pending off-thread value implies `sp_in_inbox = true`.
+2. `sp_in_inbox = true` implies exactly `1` inbox slot is queued (`sp_inbox_queued = 1`) and `sp_drain_posted = true` (no lost wakeup, `O(1)` bounded queue occupancy).
+3. `sp_in_inbox = false` implies `sp_inbox_queued = 0`, `sp_has_pending = false`, `sp_pending_val = 0%Z`, and `sp_pending_attr = None` (zero retained payload or journal attribution when idle). *)
+Definition sp_inv (st : signal_port_state) : Prop :=
+  (sp_has_pending st = true -> sp_in_inbox st = true) /\
+  (sp_in_inbox st = true -> sp_inbox_queued st = 1 /\ sp_drain_posted st = true) /\
+  (sp_in_inbox st = false ->
+     sp_inbox_queued st = 0 /\
+     sp_has_pending st = false /\
+     sp_pending_val st = 0%Z /\
+     sp_pending_attr st = None).
+
+Inductive signal_port_op :=
+  | SpOffThreadPost (v : Z) (attr : option nat)
+  | SpInlinePost (v : Z)
+  | SpDrain
+  | SpDispose.
+
+(**md Off-thread `SignalPort.Post(v)` under `Monitor.Enter port`:
+    drops silently when `sp_disposed = true`; otherwise overwrites `sp_pending_val` and `sp_pending_attr`,
+    sets `sp_has_pending := true`, and enqueues the pre-allocated `drain` callback iff `sp_in_inbox = false`. *)
+Definition sp_post_off (v : Z) (attr : option nat) (st : signal_port_state) : signal_port_state :=
+  if sp_disposed st then st
+  else if sp_in_inbox st then
+    {| sp_disposed := false;
+       sp_in_inbox := true;
+       sp_has_pending := true;
+       sp_pending_val := v;
+       sp_pending_attr := attr;
+       sp_signal_val := sp_signal_val st;
+       sp_inbox_queued := sp_inbox_queued st;
+       sp_drain_posted := sp_drain_posted st |}
+  else
+    {| sp_disposed := false;
+       sp_in_inbox := true;
+       sp_has_pending := true;
+       sp_pending_val := v;
+       sp_pending_attr := attr;
+       sp_signal_val := sp_signal_val st;
+       sp_inbox_queued := S (sp_inbox_queued st);
+       sp_drain_posted := true |}.
+
+(**md Owning-thread `SignalPort.Post(v)` (`IsOnGraphThread = true`):
+    drops silently when `sp_disposed = true`; when `sp_has_pending = false` (fast path), writes `sp_signal_val := v`
+    directly; when `sp_has_pending = true`, clears `sp_has_pending`, `sp_pending_val`, and `sp_pending_attr` under
+    `Monitor.Enter port` (keeping `sp_in_inbox` balanced with the already-enqueued `drain` item) and writes `v` inline. *)
+Definition sp_post_inline (v : Z) (st : signal_port_state) : signal_port_state :=
+  if sp_disposed st then st
+  else if sp_has_pending st then
+    {| sp_disposed := false;
+       sp_in_inbox := sp_in_inbox st;
+       sp_has_pending := false;
+       sp_pending_val := 0%Z;
+       sp_pending_attr := None;
+       sp_signal_val := v;
+       sp_inbox_queued := sp_inbox_queued st;
+       sp_drain_posted := sp_drain_posted st |}
+  else
+    {| sp_disposed := false;
+       sp_in_inbox := sp_in_inbox st;
+       sp_has_pending := false;
+       sp_pending_val := sp_pending_val st;
+       sp_pending_attr := sp_pending_attr st;
+       sp_signal_val := v;
+       sp_inbox_queued := sp_inbox_queued st;
+       sp_drain_posted := sp_drain_posted st |}.
+
+(**md Pre-allocated `drain ()` callback invoked by `Graph.Drain` / `Pump ()`. *)
+Definition sp_drain (st : signal_port_state) : signal_port_state :=
+  if sp_in_inbox st then
+    let next_val :=
+      if negb (sp_disposed st) && sp_has_pending st then sp_pending_val st
+      else sp_signal_val st in
+    {| sp_disposed := sp_disposed st;
+       sp_in_inbox := false;
+       sp_has_pending := false;
+       sp_pending_val := 0%Z;
+       sp_pending_attr := None;
+       sp_signal_val := next_val;
+       sp_inbox_queued := Nat.pred (sp_inbox_queued st);
+       sp_drain_posted := false |}
+  else st.
+
+Definition sp_dispose (st : signal_port_state) : signal_port_state :=
+  {| sp_disposed := true;
+     sp_in_inbox := sp_in_inbox st;
+     sp_has_pending := sp_has_pending st;
+     sp_pending_val := sp_pending_val st;
+     sp_pending_attr := sp_pending_attr st;
+     sp_signal_val := sp_signal_val st;
+     sp_inbox_queued := sp_inbox_queued st;
+     sp_drain_posted := sp_drain_posted st |}.
+
+Definition step_signal_port (op : signal_port_op) (st : signal_port_state) : signal_port_state :=
+  match op with
+  | SpOffThreadPost v attr => sp_post_off v attr st
+  | SpInlinePost v => sp_post_inline v st
+  | SpDrain => sp_drain st
+  | SpDispose => sp_dispose st
+  end.
+
+Fixpoint run_signal_port_trace (st : signal_port_state) (tr : list signal_port_op) : signal_port_state :=
+  match tr with
+  | [] => st
+  | op :: rest => run_signal_port_trace (step_signal_port op st) rest
+  end.
+
+(** Naive owning-thread `Post` that writes `sp_signal_val := v` without clearing `sp_has_pending` (falsified below). *)
+Definition sp_naive_inline_post (v : Z) (st : signal_port_state) : signal_port_state :=
+  if sp_disposed st then st
+  else
+    {| sp_disposed := false;
+       sp_in_inbox := sp_in_inbox st;
+       sp_has_pending := sp_has_pending st;
+       sp_pending_val := sp_pending_val st;
+       sp_pending_attr := sp_pending_attr st;
+       sp_signal_val := v;
+       sp_inbox_queued := sp_inbox_queued st;
+       sp_drain_posted := sp_drain_posted st |}.
+
+Lemma step_signal_port_inv (op : signal_port_op) (st : signal_port_state) :
+  sp_inv st -> sp_inv (step_signal_port op st).
+Proof.
+  intros Hinv.
+  pose proof Hinv as (Hpend_in & Hin_q & Hout_q).
+  destruct op as [v attr | v | |]; simpl.
+  - unfold sp_post_off.
+    destruct (sp_disposed st); [exact Hinv|].
+    destruct (sp_in_inbox st) eqn:Hin; simpl.
+    + destruct (Hin_q eq_refl) as [Hq Hdp].
+      unfold sp_inv; simpl.
+      split_and!; [intros _; reflexivity | intros _; split; assumption | intros H; discriminate H].
+    + destruct (Hout_q eq_refl) as (Hq & _ & _ & _).
+      unfold sp_inv; simpl. rewrite Hq.
+      split_and!; [intros _; reflexivity | intros _; split; reflexivity | intros H; discriminate H].
+  - unfold sp_post_inline.
+    destruct (sp_disposed st); [exact Hinv|].
+    destruct (sp_has_pending st) eqn:Hp; simpl.
+    + pose proof (Hpend_in eq_refl) as Hin.
+      destruct (Hin_q Hin) as [Hq Hdp].
+      unfold sp_inv; simpl. rewrite Hin.
+      split_and!; [intros H; discriminate H | intros _; split; assumption | intros H; discriminate H].
+    + destruct (sp_in_inbox st) eqn:Hin; simpl.
+      * destruct (Hin_q eq_refl) as [Hq Hdp].
+        unfold sp_inv; simpl.
+        split_and!; [intros H; discriminate H | intros _; split; assumption | intros H; discriminate H].
+      * destruct (Hout_q eq_refl) as (Hq & _ & Hpv & Hpa).
+        unfold sp_inv; simpl.
+        split_and!; [intros H; discriminate H | intros H; discriminate H | intros _; repeat split; assumption].
+  - unfold sp_drain.
+    destruct (sp_in_inbox st) eqn:Hin; [|exact Hinv].
+    destruct (Hin_q eq_refl) as [Hq _].
+    unfold sp_inv; simpl. rewrite Hq.
+    split_and!; [intros H; discriminate H | intros H; discriminate H | intros _; repeat split; reflexivity].
+  - unfold sp_dispose, sp_inv in *; simpl. exact Hinv.
+Qed.
+
+Lemma run_signal_port_trace_inv (tr : list signal_port_op) (st : signal_port_state) :
+  sp_inv st -> sp_inv (run_signal_port_trace st tr).
+Proof.
+  revert st.
+  induction tr as [|op rest IH]; intros st Hinv; simpl; [exact Hinv|].
+  apply IH. apply step_signal_port_inv. exact Hinv.
+Qed.
+
+Local Lemma burst_off_posts_coalesce
+    (v1 : Z) (a1 : option nat) (more : list (Z * option nat)) (st : signal_port_state) :
+  sp_disposed st = false ->
+  sp_inv st ->
+  let burst := map (fun p => SpOffThreadPost (fst p) (snd p)) ((v1, a1) :: more) in
+  let st_burst := run_signal_port_trace st burst in
+  let last_pair := List.last ((v1, a1) :: more) (v1, a1) in
+  sp_disposed st_burst = false /\
+  sp_in_inbox st_burst = true /\
+  sp_has_pending st_burst = true /\
+  sp_inbox_queued st_burst = 1 /\
+  sp_drain_posted st_burst = true /\
+  sp_pending_val st_burst = fst last_pair /\
+  sp_pending_attr st_burst = snd last_pair.
+Proof.
+  intros Hlive Hinv.
+  assert (Hstep1 :
+    let st1 := sp_post_off v1 a1 st in
+    sp_disposed st1 = false /\
+    sp_in_inbox st1 = true /\
+    sp_has_pending st1 = true /\
+    sp_inbox_queued st1 = 1 /\
+    sp_drain_posted st1 = true /\
+    sp_pending_val st1 = v1 /\
+    sp_pending_attr st1 = a1).
+  { destruct Hinv as (_ & Hin_q & Hout_q).
+    unfold sp_post_off. rewrite Hlive.
+    destruct (sp_in_inbox st) eqn:Hin; simpl.
+    - destruct (Hin_q eq_refl) as [Hq Hdp]. repeat split; assumption + reflexivity.
+    - destruct (Hout_q eq_refl) as (Hq & _). rewrite Hq. repeat split; reflexivity. }
+  simpl.
+  set (st1 := sp_post_off v1 a1 st) in *.
+  clearbody st1. clear Hlive Hinv st.
+  revert v1 a1 st1 Hstep1.
+  induction more as [|[v2 a2] rest IH]; intros v1 a1 st1 Hst1; simpl in *.
+  - exact Hst1.
+  - destruct Hst1 as (Hlive1 & Hin1 & _ & Hq1 & Hdp1 & _ & _).
+    set (st2 := sp_post_off v2 a2 st1).
+    assert (Hst2 :
+      sp_disposed st2 = false /\
+      sp_in_inbox st2 = true /\
+      sp_has_pending st2 = true /\
+      sp_inbox_queued st2 = 1 /\
+      sp_drain_posted st2 = true /\
+      sp_pending_val st2 = v2 /\
+      sp_pending_attr st2 = a2).
+    { unfold st2, sp_post_off. rewrite Hlive1, Hin1, Hq1, Hdp1. simpl. repeat split; reflexivity. }
+    pose proof (IH v2 a2 st2 Hst2) as Hrec.
+    destruct rest as [|p rest'].
+    + exact Hrec.
+    + assert (Hlast : forall (x : Z * option nat) xs d1 d2, List.last (x :: xs) d1 = List.last (x :: xs) d2).
+      { intros x xs. revert x. induction xs as [|y ys IHys]; intros x d1 d2; simpl; [reflexivity | apply IHys]. }
+      rewrite (Hlast p rest' (v1, a1) (v2, a2)).
+      exact Hrec.
+Qed.
+
+(**md
+**`SignalPort` preserves `sp_inv` (at most `1` queued inbox item, no lost wakeups, and zero retained payload/attribution when idle) across all traces, and coalesces any multi-write off-thread burst to its final value and attribution upon `SpDrain`.**
+
+- [v0:] initial value of the target `Signal<'T>`.
+- [st0:] any state satisfying `sp_inv`.
+- [tr:] an arbitrary interleaving of off-thread posts, inline posts, drains, and disposal.
+- [v1:] first value of an off-thread burst.
+- [a1:] first journal attribution of the burst.
+- [more:] remaining `(value, attribution)` pairs of the burst before `SpDrain`.
+*)
+Theorem signal_port_inv_and_coalesce
+    (v0 : Z) (st0 : signal_port_state) (tr : list signal_port_op)
+    (v1 : Z) (a1 : option nat) (more : list (Z * option nat)) :
+  sp_inv st0 ->
+  sp_inv (init_signal_port_state v0) /\
+  sp_inv (run_signal_port_trace st0 tr) /\
+  sp_inv (run_signal_port_trace (init_signal_port_state v0) tr) /\
+  (sp_inbox_queued (run_signal_port_trace st0 tr) <= 1) /\
+  (sp_disposed st0 = false ->
+    let burst := map (fun p => SpOffThreadPost (fst p) (snd p)) ((v1, a1) :: more) in
+    let st_drained := run_signal_port_trace st0 (burst ++ [SpDrain]) in
+    let last_pair := List.last ((v1, a1) :: more) (v1, a1) in
+    sp_signal_val st_drained = fst last_pair /\
+    sp_in_inbox st_drained = false /\
+    sp_has_pending st_drained = false /\
+    sp_inbox_queued st_drained = 0 /\
+    sp_pending_attr st_drained = None).
+Proof.
+  intros Hinv0.
+  assert (Hinit : sp_inv (init_signal_port_state v0)).
+  { unfold sp_inv, init_signal_port_state; simpl.
+    split_and!; [intros H; discriminate H | intros H; discriminate H | intros _; repeat split; reflexivity]. }
+  pose proof (run_signal_port_trace_inv tr st0 Hinv0) as Htr0.
+  pose proof (run_signal_port_trace_inv tr (init_signal_port_state v0) Hinit) as Htr_init.
+  assert (Hq_bound : sp_inbox_queued (run_signal_port_trace st0 tr) <= 1).
+  { destruct Htr0 as (_ & Hin_q & Hout_q).
+    destruct (sp_in_inbox (run_signal_port_trace st0 tr)) eqn:Hin.
+    - destruct (Hin_q eq_refl) as [Hq _]. lia.
+    - destruct (Hout_q eq_refl) as [Hq _]. lia. }
+  split_and!; [exact Hinit | exact Htr0 | exact Htr_init | exact Hq_bound |].
+  intros Hlive. cbv zeta.
+  pose proof (burst_off_posts_coalesce v1 a1 more st0 Hlive Hinv0) as Hburst.
+  cbv zeta in Hburst.
+  set (burst := map (fun p => SpOffThreadPost (fst p) (snd p)) ((v1, a1) :: more)) in *.
+  clearbody burst.
+  assert (Hcat : forall s a b, run_signal_port_trace s (a ++ b) = run_signal_port_trace (run_signal_port_trace s a) b).
+  { intros s a b. revert s. induction a as [|x xs IHa]; intros s; simpl; [reflexivity | apply IHa]. }
+  rewrite Hcat. simpl.
+  destruct Hburst as (Hb_live & Hb_in & Hb_pend & Hb_q & _ & Hb_val & _).
+  unfold sp_drain. rewrite Hb_in, Hb_live, Hb_pend, Hb_val, Hb_q. simpl.
+  repeat split; reflexivity.
+Qed.
+
+(**md
+**An owning-thread `SpInlinePost` supersedes any un-drained `SpOffThreadPost` (so the later `SpDrain` never clobbers `v_fresh` with `v_stale`), allows subsequent off-thread posts before `SpDrain` to re-arm the single queued slot cleanly, and falsifies a naive non-superseding inline `Post`.**
+
+- [st0:] any live state satisfying `sp_inv`.
+- [v_stale:] earlier off-thread value waiting in the port.
+- [attr:] optional journal attribution on `v_stale`.
+- [v_fresh:] newer value posted inline on the owning thread before `Pump ()`.
+- [v_newer:] optional later off-thread value posted after `v_fresh` and before `Pump ()`.
+- [attr2:] optional journal attribution on `v_newer`.
+*)
+Theorem signal_port_inline_supersedes_pending
+    (st0 : signal_port_state) (v_stale v_fresh v_newer : Z) (attr attr2 : option nat) :
+  sp_inv st0 ->
+  sp_disposed st0 = false ->
+  (let st1 := run_signal_port_trace st0 [SpOffThreadPost v_stale attr; SpInlinePost v_fresh; SpDrain] in
+   sp_signal_val st1 = v_fresh /\
+   sp_in_inbox st1 = false /\
+   sp_has_pending st1 = false /\
+   sp_inbox_queued st1 = 0) /\
+  (let st2 :=
+     run_signal_port_trace st0
+       [SpOffThreadPost v_stale attr; SpInlinePost v_fresh; SpOffThreadPost v_newer attr2; SpDrain] in
+   sp_signal_val st2 = v_newer /\
+   sp_in_inbox st2 = false /\
+   sp_has_pending st2 = false /\
+   sp_inbox_queued st2 = 0) /\
+  (let st_naive :=
+     sp_drain (sp_naive_inline_post 20%Z (sp_post_off 10%Z None (init_signal_port_state 0%Z))) in
+   sp_signal_val st_naive = 10%Z /\ sp_signal_val st_naive <> 20%Z).
+Proof.
+  intros Hinv Hlive.
+  destruct Hinv as (_ & Hin_q & Hout_q).
+  assert (Hq1 :
+    sp_inbox_queued (sp_post_off v_stale attr st0) = 1 /\
+    sp_in_inbox (sp_post_off v_stale attr st0) = true /\
+    sp_has_pending (sp_post_off v_stale attr st0) = true /\
+    sp_disposed (sp_post_off v_stale attr st0) = false).
+  { unfold sp_post_off. rewrite Hlive.
+    destruct (sp_in_inbox st0) eqn:Hin; simpl.
+    - destruct (Hin_q eq_refl) as [Hq _]. repeat split; assumption + reflexivity.
+    - destruct (Hout_q eq_refl) as [Hq _]. rewrite Hq. repeat split; reflexivity. }
+  destruct Hq1 as (Hq1 & Hin1 & Hp1 & Hd1).
+  split_and!.
+  - simpl. unfold sp_post_inline. rewrite Hd1, Hp1, Hin1, Hq1.
+    unfold sp_drain; simpl. repeat split; reflexivity.
+  - simpl. unfold sp_post_inline. rewrite Hd1, Hp1, Hin1, Hq1.
+    unfold sp_post_off; simpl.
+    unfold sp_drain; simpl. repeat split; reflexivity.
+  - vm_compute. split; [reflexivity | lia].
+Qed.
+
+(** Cross-graph `bindMemoTo` source reading (`Bindings.fs` lines 85–97): only `Ready` values post to the target port. *)
+Inductive bridge_memo_reading :=
+  | BridgeReady (v : Z)
+  | BridgePending
+  | BridgeFailed (err : Z).
+
+Definition bridge_memo_step
+    (last_sent : option Z) (r : bridge_memo_reading) (port : signal_port_state)
+    : option Z * signal_port_state :=
+  match r with
+  | BridgePending => (last_sent, port)
+  | BridgeFailed _ => (last_sent, port)
+  | BridgeReady v =>
+      match last_sent with
+      | Some prev =>
+          if decide (prev = v) then (last_sent, port)
+          else (Some v, sp_post_off v None port)
+      | None => (Some v, sp_post_off v None port)
+      end
+  end.
+
+(**md
+**Disposing the target graph turns `SpOffThreadPost`, `SpInlinePost`, and `SpDrain` into value-preserving no-ops without adding inbox work, and `bridge_memo_step` suppresses `Pending`, `Failed`, and equal `Ready` readings while forwarding unequal `Ready` values into `SignalPort`.**
+
+- [st0:] any state satisfying `sp_inv`.
+- [v:] candidate posted value.
+- [attr:] optional journal attribution.
+- [v0:] initial value of a fresh target `SignalPort`.
+*)
+Theorem signal_port_disposed_drops_and_bridge_cutoff
+    (st0 : signal_port_state) (v : Z) (attr : option nat) (v0 : Z) :
+  sp_inv st0 ->
+  (let st_d := sp_dispose st0 in
+   sp_signal_val (sp_post_off v attr st_d) = sp_signal_val st0 /\
+   sp_inbox_queued (sp_post_off v attr st_d) = sp_inbox_queued st0 /\
+   sp_signal_val (sp_post_inline v st_d) = sp_signal_val st0 /\
+   sp_signal_val (sp_drain st_d) = sp_signal_val st0 /\
+   sp_in_inbox (sp_drain st_d) = false) /\
+  (let p0 := init_signal_port_state v0 in
+   let '(s1, p1) := bridge_memo_step None BridgePending p0 in
+   let '(s2, p2) := bridge_memo_step s1 (BridgeFailed 99%Z) p1 in
+   let '(s3, p3) := bridge_memo_step s2 (BridgeReady 42%Z) p2 in
+   let p3_drained := sp_drain p3 in
+   let '(s4, p4) := bridge_memo_step s3 (BridgeReady 42%Z) p3_drained in
+   s1 = None /\ p1 = p0 /\
+   s2 = None /\ p2 = p0 /\
+   s3 = Some 42%Z /\ sp_signal_val p3_drained = 42%Z /\
+   s4 = Some 42%Z /\ sp_in_inbox p4 = false /\ sp_inbox_queued p4 = 0).
+Proof.
+  intros Hinv.
+  split.
+  - unfold sp_dispose, sp_post_off, sp_post_inline, sp_drain; simpl.
+    destruct (sp_in_inbox st0); simpl; repeat split; reflexivity.
+  - simpl. repeat split; reflexivity.
+Qed.
+
+(** Two-level cutoff state of `Ranvier.CE.BridgeBuilder<'T>` (`bridge target { ... }` in `Builders.fs`). *)
+Record bridge_ce_state := mk_bridge_ce {
+  bce_last_key : option Z;
+  bce_last_out : option Z;
+  bce_map_runs : nat;
+  bce_port : signal_port_state;
+}.
+
+Definition init_bridge_ce_state (v0 : Z) : bridge_ce_state :=
+  {| bce_last_key := None;
+     bce_last_out := None;
+     bce_map_runs := 0;
+     bce_port := init_signal_port_state v0 |}.
+
+Definition bridge_ce_step
+    (eq_key eq_out : Z -> Z -> bool) (proj : Z -> Z)
+    (r : bridge_memo_reading) (st : bridge_ce_state) : bridge_ce_state :=
+  match r with
+  | BridgePending => st
+  | BridgeFailed _ => st
+  | BridgeReady k =>
+      let same_key :=
+        match bce_last_key st with
+        | Some prev_k => eq_key prev_k k
+        | None => false
+        end in
+      if same_key then st
+      else
+        let out := proj k in
+        let same_out :=
+          match bce_last_out st with
+          | Some prev_out => eq_out prev_out out
+          | None => false
+          end in
+        if same_out then
+          {| bce_last_key := Some k;
+             bce_last_out := bce_last_out st;
+             bce_map_runs := S (bce_map_runs st);
+             bce_port := bce_port st |}
+        else
+          {| bce_last_key := Some k;
+             bce_last_out := Some out;
+             bce_map_runs := S (bce_map_runs st);
+             bce_port := sp_post_off out None (bce_port st) |}
+  end.
+
+Definition bridge_ce_drain (st : bridge_ce_state) : bridge_ce_state :=
+  {| bce_last_key := bce_last_key st;
+     bce_last_out := bce_last_out st;
+     bce_map_runs := bce_map_runs st;
+     bce_port := sp_drain (bce_port st) |}.
+
+(**md
+**`BridgeBuilder<'T>` (`bridge target { ... }`) preserves `sp_inv`, suppresses Phase-1 `Pending` and `Failed` reads without running the Phase-2 projection or posting, cuts off `eq_key`-equal Phase-1 keys before running `proj`, cuts off `eq_out`-equal Phase-2 outputs on the source graph before waking the target `SignalPort`, and forwards unequal settled outputs cleanly.**
+
+- [eq_key:] Phase-1 input key cutoff (`withComparer` or graph equality policy).
+- [eq_out:] Phase-2 output cutoff (`comparer` header or graph equality policy).
+- [proj:] closed Phase-2 `return` projection (`'K -> 'T`).
+- [r:] Phase-1 source reading (`BridgeReady`, `BridgePending`, or `BridgeFailed`).
+- [st:] current `bridge_ce_state`.
+- [v0:] initial value of a fresh target `SignalPort`.
+*)
+Theorem bridge_ce_projected_cutoff_and_unready_guard
+    (eq_key eq_out : Z -> Z -> bool) (proj : Z -> Z)
+    (r : bridge_memo_reading) (st : bridge_ce_state) (v0 : Z) :
+  sp_inv (bce_port st) ->
+  sp_inv (bce_port (bridge_ce_step eq_key eq_out proj r st)) /\
+  (r = BridgePending -> bridge_ce_step eq_key eq_out proj r st = st) /\
+  (forall err, r = BridgeFailed err -> bridge_ce_step eq_key eq_out proj r st = st) /\
+  (let b0 := init_bridge_ce_state v0 in
+   let step := bridge_ce_step Z.eqb Z.eqb (fun k => Z.rem k 2) in
+   let b1 := step BridgePending b0 in
+   let b2 := step (BridgeFailed 7%Z) b1 in
+   let b3 := bridge_ce_drain (step (BridgeReady 2%Z) b2) in
+   let b4 := step (BridgeReady 2%Z) b3 in
+   let b5 := step (BridgeReady 4%Z) b4 in
+   let b6 := bridge_ce_drain (step (BridgeReady 5%Z) b5) in
+   bce_map_runs b2 = 0 /\ sp_in_inbox (bce_port b2) = false /\
+   bce_map_runs b3 = 1 /\ sp_signal_val (bce_port b3) = 0%Z /\
+   bce_map_runs b4 = 1 /\ sp_in_inbox (bce_port b4) = false /\
+   bce_map_runs b5 = 2 /\ sp_in_inbox (bce_port b5) = false /\ sp_inbox_queued (bce_port b5) = 0 /\
+   bce_map_runs b6 = 3 /\ sp_signal_val (bce_port b6) = 1%Z).
+Proof.
+  intros Hinv.
+  split_and!.
+  - destruct r as [k | | err]; simpl; [|exact Hinv | exact Hinv].
+    destruct (match bce_last_key st with Some prev_k => eq_key prev_k k | None => false end);
+      [exact Hinv|].
+    destruct (match bce_last_out st with Some prev_out => eq_out prev_out (proj k) | None => false end);
+      simpl; [exact Hinv|].
+    exact (step_signal_port_inv (SpOffThreadPost (proj k) None) (bce_port st) Hinv).
+  - intros ->. reflexivity.
+  - intros err ->. reflexivity.
+  - vm_compute. repeat split; reflexivity.
+Qed.

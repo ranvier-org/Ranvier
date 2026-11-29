@@ -3970,6 +3970,12 @@ type Graph(options: GraphOptions) =
 
     /// <summary>1 from the post of a drain until a drain starts taking from the inbox; stays 0 under <c>Serialised</c>.</summary>
     let mutable drainPosted = 0
+
+    /// <summary>Lazy weak map from <c>Signal&lt;'T&gt;</c> to its canonical <c>SignalPort&lt;'T&gt;</c> so <c>Signal&lt;'T&gt;</c> stays 64 B.</summary>
+    let mutable signalPorts: System.Runtime.CompilerServices.ConditionalWeakTable<obj, obj> =
+        null
+#else
+    let mutable signalPorts: obj = Platform.nil ()
 #endif
 
     let dispatcher =
@@ -4584,7 +4590,7 @@ type Graph(options: GraphOptions) =
     /// Posts a drain unless a posted drain has yet to start; under <c>Serialised</c>, posts on every call. When the
     /// dispatcher's <c>Post</c> throws, the next call posts again.
     /// </summary>
-    member private this.PostDrainOnce() =
+    member internal this.PostDrainOnce() =
         if serialised then
             this.PostDrain ()
         elif Interlocked.CompareExchange (&drainPosted, 1, 0) = 0 then
@@ -4593,6 +4599,59 @@ type Graph(options: GraphOptions) =
             with _ ->
                 Volatile.Write (&drainPosted, 0)
                 reraise ()
+
+    member internal _.TryGetSignalPortObj(signalKey: obj) : obj =
+        let tbl = Volatile.Read &signalPorts
+
+        if obj.ReferenceEquals (tbl, null) then
+            null
+        else
+            let mutable existing: obj = null
+
+            if tbl.TryGetValue (signalKey, &existing) then
+                existing
+            else
+                null
+
+    member internal _.GetOrCreateSignalPortObj
+        (signalKey: obj, callback: System.Runtime.CompilerServices.ConditionalWeakTable<obj, obj>.CreateValueCallback)
+        : obj =
+        let mutable tbl = Volatile.Read &signalPorts
+
+        if obj.ReferenceEquals (tbl, null) then
+            let created = System.Runtime.CompilerServices.ConditionalWeakTable<obj, obj>()
+            let prior = Interlocked.CompareExchange (&signalPorts, created, null)
+            tbl <- if obj.ReferenceEquals (prior, null) then created else prior
+
+        tbl.GetValue (signalKey, callback)
+
+    member internal _.CaptureJournalAttribution() : obj =
+        if Platform.isNull journal then
+            null
+        else
+            box (JournalAmbient.current ())
+
+    member internal _.RunJournalAttributed(attributed: obj, work: unit -> unit) : unit =
+        journal.RunAttributed (unbox attributed, work)
+
+    member internal _.EnqueueInboxRaw(work: unit -> unit) : unit =
+        inbox.Enqueue work
+#else
+    member internal _.GetOrCreateSignalPortObj(signalKey: obj, create: unit -> obj) : obj =
+        let mutable map = signalPorts
+
+        if Platform.isNull map then
+            map <- Platform.newJsWeakMap ()
+            signalPorts <- map
+
+        let existing = Platform.jsWeakMapGet map signalKey
+
+        if not (Platform.isNull existing) then
+            existing
+        else
+            let created = create ()
+            Platform.jsWeakMapSet map signalKey created
+            created
 #endif
 
     /// <summary>
@@ -10827,10 +10886,16 @@ type ITryReactive<'T> =
     /// <summary>Tracked non-throwing read returning <c>Ready</c>, <c>Pending</c>, or <c>Failed</c>.</summary>
     abstract ReadTryTracked: unit -> Reading<'T>
 
+/// <summary>Common write-sink contract implemented by <see cref="T:Ranvier.Signal`1"/> and <see cref="T:Ranvier.SignalPort`1"/>.</summary>
+[<System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)>]
+type ISignalTarget<'T> =
+    /// <summary>Returns the canonical coalescing <see cref="T:Ranvier.SignalPort`1"/> for the target signal.</summary>
+    abstract ResolvePort: unit -> SignalPort<'T>
+
 /// <summary>
 /// A settable source.
 /// </summary>
-type Signal<'T> private (graph: Graph, initial: 'T, equal: IEqualityComparer<'T>) =
+and Signal<'T> private (graph: Graph, initial: 'T, equal: IEqualityComparer<'T>) =
     let id = graph.NextId ()
 #if !FABLE_COMPILER && !RANVIER_TRACE
     /// <summary>
@@ -11404,6 +11469,40 @@ type Signal<'T> private (graph: Graph, initial: 'T, equal: IEqualityComparer<'T>
     member _.Peek = value
 
     member internal _.Graph = graph
+    member internal _.EncodedComparer = equal
+
+    /// <summary>
+    /// Returns the canonical coalescing <see cref="T:Ranvier.SignalPort`1"/> for this signal. Repeated calls return the
+    /// same port instance, sharing its single-slot inbox coalescing state with <see cref="M:Ranvier.Signal`1.Post(`0)"/>.
+    /// </summary>
+    member this.CreatePort() : SignalPort<'T> =
+#if FABLE_COMPILER
+        unbox<SignalPort<'T>>(graph.GetOrCreateSignalPortObj (box this, fun () -> box (new SignalPort<'T> (this))))
+#else
+        unbox<SignalPort<'T>>(graph.GetOrCreateSignalPortObj (box this, SignalPort<'T>.CreateCallback))
+#endif
+
+    /// <summary>
+    /// Posts <c>v</c> to this signal from any thread. On the owning graph thread (when the graph is live) the write runs
+    /// inline and supersedes any un-drained off-thread post; off the owning thread consecutive posts before the next
+    /// inbox drain coalesce in place (<c>0 B</c> allocated in steady state, at most one inbox item queued). A post to a
+    /// disposed graph is a silent no-op.
+    /// </summary>
+    member this.Post(v: 'T) : unit =
+#if FABLE_COMPILER
+        if not graph.IsRootDisposed then
+            this.Value <- v
+#else
+        if graph.IsOnGraphThread then
+            let existing = graph.TryGetSignalPortObj (box this)
+
+            if not (obj.ReferenceEquals (existing, null)) then
+                (existing :?> SignalPort<'T>).PostInline v
+            elif not graph.IsRootDisposed then
+                this.Value <- v
+        elif not graph.IsRootDisposed then
+            this.CreatePort().PostOff v
+#endif
 
     /// <summary>
     /// How many computations currently read this signal. Exposed for tests
@@ -11425,6 +11524,118 @@ type Signal<'T> private (graph: Graph, initial: 'T, equal: IEqualityComparer<'T>
     interface ITryReactive<'T> with
         member this.ReadTryTracked() =
             this.TryValue
+
+    interface ISignalTarget<'T> with
+        member this.ResolvePort() =
+            this.CreatePort ()
+
+/// <summary>
+/// Thread-safe, zero-allocation coalescing write handle for a <see cref="T:Ranvier.Signal`1"/> across threads and graphs.
+/// </summary>
+/// <remarks>
+/// Obtain via <c>signal.CreatePort ()</c> or <c>Signal.createPort signal</c>. On the owning graph thread <c>Post</c>
+/// writes inline and supersedes any un-drained off-thread post; off the owning thread a burst of posts before the next
+/// drain overwrites one pending value slot and enqueues at most one pre-allocated drain callback into the target
+/// graph's inbox. Posts to a disposed target graph are silent no-ops.
+/// </remarks>
+and [<Sealed>] SignalPort<'T> internal (signal: Signal<'T>) as this =
+    let graph = signal.Graph
+#if !FABLE_COMPILER
+    let mutable inInbox = false
+    let mutable hasPending = false
+    let mutable pendingValue = Unchecked.defaultof<'T>
+    let mutable pendingAttributed: obj = null
+    let drainFn = fun () -> this.Drain ()
+
+    static member val internal CreateCallback =
+        System.Runtime.CompilerServices.ConditionalWeakTable<obj, obj>.CreateValueCallback(fun s -> box (new SignalPort<'T> (s :?> Signal<'T>)))
+#endif
+
+    /// <summary>The target signal written by this port.</summary>
+    member _.Signal: Signal<'T> = signal
+
+    /// <summary>The graph that owns <see cref="P:Ranvier.SignalPort`1.Signal"/>.</summary>
+    member _.Graph: Graph = graph
+
+#if !FABLE_COMPILER
+    member internal _.PostInline(v: 'T) : unit =
+        Monitor.Enter this
+
+        try
+            if hasPending then
+                hasPending <- false
+                pendingValue <- Unchecked.defaultof<'T>
+                pendingAttributed <- null
+        finally
+            Monitor.Exit this
+
+        if not graph.IsRootDisposed then
+            signal.Value <- v
+
+    [<System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)>]
+    member internal _.PostOff(v: 'T) : unit =
+        let attr = graph.CaptureJournalAttribution ()
+        let mutable postDrain = false
+        Monitor.Enter this
+
+        try
+            if not graph.IsRootDisposed then
+                pendingValue <- v
+                pendingAttributed <- attr
+                hasPending <- true
+
+                if not inInbox then
+                    inInbox <- true
+                    graph.EnqueueInboxRaw drainFn
+                    postDrain <- true
+        finally
+            Monitor.Exit this
+
+        if postDrain then
+            graph.PostDrainOnce ()
+
+    member private _.Drain() : unit =
+        let mutable take = false
+        let mutable v = Unchecked.defaultof<'T>
+        let mutable attr: obj = null
+        Monitor.Enter this
+
+        try
+            if inInbox then
+                take <- hasPending
+                v <- pendingValue
+                attr <- pendingAttributed
+                inInbox <- false
+                hasPending <- false
+                pendingValue <- Unchecked.defaultof<'T>
+                pendingAttributed <- null
+        finally
+            Monitor.Exit this
+
+        if take && not graph.IsRootDisposed then
+            if obj.ReferenceEquals (attr, null) then
+                signal.SetFromEntered v
+            else
+                graph.RunJournalAttributed (attr, fun () -> signal.SetFromEntered v)
+#endif
+
+    /// <summary>
+    /// Posts <c>value</c> to the target signal from any thread, coalescing off-thread bursts until the target graph
+    /// drains its inbox. Silent no-op when the target graph is disposed.
+    /// </summary>
+    member _.Post(value: 'T) : unit =
+#if FABLE_COMPILER
+        if not graph.IsRootDisposed then
+            signal.Value <- value
+#else
+        if graph.IsOnGraphThread then
+            this.PostInline value
+        elif not graph.IsRootDisposed then
+            this.PostOff value
+#endif
+
+    interface ISignalTarget<'T> with
+        member _.ResolvePort() = this
 
 /// <summary>
 /// A source whose value arrives later.

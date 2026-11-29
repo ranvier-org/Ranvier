@@ -705,4 +705,173 @@ Proof.
     iApply "HΦ". iFrame.
 Qed.
 
+(** ** Coalescing SignalPort HeapLang specifications *)
+
+(**md Heap layout of a 4-cell `SignalPort` block `port_loc`:
+
+- `port_loc +ₗ 0`: `disposed` (boolean)
+- `port_loc +ₗ 1`: `inInbox` (boolean)
+- `port_loc +ₗ 2`: `hasPending` (boolean)
+- `port_loc +ₗ 3`: `pendingVal` (integer value `'T`)
+*)
+
+Definition signal_port_post_off_code : val :=
+  λ: "port" "cs" "drain_id" "v",
+    if: !"port" then #()
+    else
+      ("port" +ₗ #3) <- "v";;
+      ("port" +ₗ #2) <- #true;;
+      if: !("port" +ₗ #1) then #()
+      else
+        ("port" +ₗ #1) <- #true;;
+        post_queued_code "cs" "drain_id".
+
+Definition signal_port_post_inline_code : val :=
+  λ: "port" "g" "n" "v",
+    if: !"port" then #()
+    else
+      (if: !("port" +ₗ #2) then
+         ("port" +ₗ #2) <- #false;;
+         ("port" +ₗ #3) <- #0
+       else #());;
+      write_signal_code "g" "n" "v";;
+      #().
+
+Definition signal_port_drain_code : val :=
+  λ: "port" "g" "n",
+    if: !("port" +ₗ #1) then
+      let: "take" := !("port" +ₗ #2) in
+      let: "v" := !("port" +ₗ #3) in
+      ("port" +ₗ #1) <- #false;;
+      ("port" +ₗ #2) <- #false;;
+      ("port" +ₗ #3) <- #0;;
+      if: !"port" then #()
+      else if: "take" then
+        write_signal_code "g" "n" "v";;
+        #()
+      else #()
+    else #().
+
+Definition is_signal_port (port_loc : loc) (st : signal_port_state) : iProp Σ :=
+  port_loc ↦ #(sp_disposed st) ∗
+  (port_loc +ₗ 1) ↦ #(sp_in_inbox st) ∗
+  (port_loc +ₗ 2) ↦ #(sp_has_pending st) ∗
+  (port_loc +ₗ 3) ↦ #(sp_pending_val st).
+
+(**md
+**`signal_port_post_off_code` coalesces off-thread posts in `port_loc`, enqueuing `drain_id` via `post_queued_code` iff `sp_in_inbox = false`, and drops posts silently when `sp_disposed = true`.**
+
+- [port_loc:] the 4-cell `SignalPort` heap block.
+- [cs_loc:] the target graph's concurrency control block.
+- [drain_id:] the work-item id representing this port's pre-allocated `drain` callback.
+- [v:] the posted integer value.
+- [st:] the `signal_port_state` before `Post`.
+- [cs:] the target graph's `concurrency_state`.
+*)
+Theorem signal_port_post_off_spec
+    (port_loc cs_loc : loc) (drain_id : nat) (v : Z)
+    (st : signal_port_state) (cs : concurrency_state) :
+  sp_pending_attr st = None ->
+  {{{ is_signal_port port_loc st ∗ is_concurrency_state cs_loc cs }}}
+    signal_port_post_off_code #port_loc #cs_loc #(Z.of_nat drain_id) #v
+  {{{ RET #();
+      is_signal_port port_loc (sp_post_off v None st) ∗
+      is_concurrency_state cs_loc
+        (if sp_disposed st || sp_in_inbox st then cs else post_queued drain_id cs) }}}.
+Proof.
+  intros Hattr.
+  iIntros (Φ) "((Hd & Hin & Hp & Hv) & Hcs) HΦ".
+  rewrite /signal_port_post_off_code /sp_post_off.
+  wp_lam. wp_pures. wp_load.
+  destruct (sp_disposed st) eqn:Edisp; wp_pures.
+  - iModIntro. iApply "HΦ". rewrite /is_signal_port Edisp /=. iFrame.
+  - wp_store. wp_store. wp_load.
+    destruct (sp_in_inbox st) eqn:Ein; simpl; wp_pures.
+    + iModIntro. iApply "HΦ". rewrite /is_signal_port /=. iFrame.
+    + wp_store.
+      wp_apply (post_queued_spec cs_loc drain_id cs with "Hcs").
+      iIntros "[_ Hcs]".
+      iApply "HΦ". rewrite /is_signal_port /=. iFrame.
+Qed.
+
+(**md
+**`signal_port_post_inline_code` clears any pending off-thread value (`hasPending := false`, `pendingVal := 0`) before applying `write_signal_code` inline on the owning thread, and drops silently when `sp_disposed = true`.**
+
+- [γ:] the ghost name.
+- [g:] the target graph value.
+- [port_loc:] the 4-cell `SignalPort` heap block.
+- [f:] inner pure step budget for `write_signal (S f)`.
+- [n:] the target signal node id.
+- [v:] the posted value.
+- [st:] the `signal_port_state` before inline `Post`.
+- [s:] the pure graph state before inline `Post`.
+- [s_w:] the pure graph state after `write_signal (S f) n v s`.
+*)
+Theorem signal_port_post_inline_spec
+    γ g (port_loc : loc) (f : nat) (n : node_id) (v : Z)
+    (st : signal_port_state) (s s_w : State.state) :
+  write_signal (S f) n v s = Some (s_w, tt) ->
+  {{{ is_signal_port port_loc st ∗ is_graph γ g s }}}
+    signal_port_post_inline_code #port_loc g #(Z.of_nat n) #v
+  {{{ RET #();
+      is_signal_port port_loc (sp_post_inline v st) ∗
+      is_graph γ g (if sp_disposed st then s else s_w) }}}.
+Proof.
+  intros Hws.
+  iIntros (Φ) "((Hd & Hin & Hp & Hv) & Hg) HΦ".
+  rewrite /signal_port_post_inline_code /sp_post_inline.
+  wp_lam. wp_pures. wp_load.
+  destruct (sp_disposed st) eqn:Edisp; wp_pures.
+  - iModIntro. iApply "HΦ". rewrite /is_signal_port Edisp /=. iFrame.
+  - wp_load.
+    destruct (sp_has_pending st) eqn:Epend; wp_pures.
+    + wp_store. wp_store.
+      wp_apply (write_signal_spec γ g n v s (S f) s_w Hws with "Hg").
+      iIntros "Hg". wp_pures. iModIntro.
+      iApply "HΦ". rewrite /is_signal_port /=. iFrame.
+    + wp_apply (write_signal_spec γ g n v s (S f) s_w Hws with "Hg").
+      iIntros "Hg". wp_pures. iModIntro.
+      iApply "HΦ". rewrite /is_signal_port /=. iFrame.
+Qed.
+
+(**md
+**`signal_port_drain_code` resets `inInbox`, `hasPending`, and `pendingVal` to idle, applies `write_signal_code` with `sp_pending_val` iff `sp_in_inbox = true`, `sp_disposed = false`, and `sp_has_pending = true`, and skips superseded or disposed drains cleanly.**
+
+- [γ:] the ghost name.
+- [g:] the target graph value.
+- [port_loc:] the 4-cell `SignalPort` heap block.
+- [f:] inner pure step budget for `write_signal (S f)`.
+- [n:] the target signal node id.
+- [st:] the `signal_port_state` before `Drain`.
+- [s:] the pure graph state before `Drain`.
+- [s_w:] the pure graph state after `write_signal (S f) n (sp_pending_val st) s`.
+*)
+Theorem signal_port_drain_spec
+    γ g (port_loc : loc) (f : nat) (n : node_id)
+    (st : signal_port_state) (s s_w : State.state) :
+  write_signal (S f) n (sp_pending_val st) s = Some (s_w, tt) ->
+  {{{ is_signal_port port_loc st ∗ is_graph γ g s }}}
+    signal_port_drain_code #port_loc g #(Z.of_nat n)
+  {{{ RET #();
+      is_signal_port port_loc (sp_drain st) ∗
+      is_graph γ g
+        (if sp_in_inbox st && negb (sp_disposed st) && sp_has_pending st then s_w else s) }}}.
+Proof.
+  intros Hws.
+  iIntros (Φ) "((Hd & Hin & Hp & Hv) & Hg) HΦ".
+  rewrite /signal_port_drain_code /sp_drain.
+  wp_lam. wp_pures. wp_load.
+  destruct (sp_in_inbox st) eqn:Ein; simpl; wp_pures.
+  - wp_load. wp_pures. wp_load. wp_pures.
+    wp_store. wp_store. wp_store. wp_load.
+    destruct (sp_disposed st) eqn:Edisp; simpl; wp_pures.
+    + iModIntro. iApply "HΦ". rewrite /is_signal_port /=. iFrame.
+    + destruct (sp_has_pending st) eqn:Epend; simpl; wp_pures.
+      * wp_apply (write_signal_spec γ g n (sp_pending_val st) s (S f) s_w Hws with "Hg").
+        iIntros "Hg". wp_pures. iModIntro.
+        iApply "HΦ". rewrite /is_signal_port /=. iFrame.
+      * iModIntro. iApply "HΦ". rewrite /is_signal_port /=. iFrame.
+  - iModIntro. iApply "HΦ". rewrite /is_signal_port Ein /=. iFrame.
+Qed.
+
 End heap_concurrency.

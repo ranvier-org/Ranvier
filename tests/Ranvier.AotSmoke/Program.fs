@@ -1227,6 +1227,40 @@ let main _ =
     for name, ok, detail in CeSmoke.checks () do
         report name ok detail
 
+    do
+        use gSrc =
+            new Graph (
+                { GraphOptions.Default with
+                    Dispatcher = Some (ManualDispatcher () :> IGraphDispatcher)
+                }
+            )
+
+        use gDst =
+            new Graph (
+                { GraphOptions.Default with
+                    Dispatcher = Some (ManualDispatcher () :> IGraphDispatcher)
+                }
+            )
+
+        let sSrc = Signal (gSrc, 3)
+        let sDst1 = Signal (gDst, 0)
+        let sDst2 = Signal (gDst, "")
+        let pDst2 = sDst2.CreatePort ()
+        bindSignalTo sSrc sDst1
+
+        Ranvier.CE.Builders.bridge pDst2 {
+            let! x = sSrc
+            return $"aot:{x * 2}"
+        }
+
+        sSrc.Value <- 9
+        equals "AotSmoke bindSignalTo" "9" (string sDst1.Value)
+        equals "AotSmoke bridge CE" "aot:18" sDst2.Value
+
+        System.Threading.Tasks.Task.Run(fun () -> sDst1.Post 77).GetAwaiter().GetResult()
+        gDst.Pump () |> ignore
+        equals "AotSmoke off-thread Signal.Post" "77" (string sDst1.Value)
+
     if failures = 0 then
         Console.WriteLine "all checks passed"
         0

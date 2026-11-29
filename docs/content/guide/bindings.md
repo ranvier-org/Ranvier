@@ -55,3 +55,30 @@ before the next run. Use a [root](roots.md) when several bindings should be stop
 
 For measurements against equivalent effects, see the method and limitations in the
 [binding benchmarks](../benchmarks/effects.md#bindingbenchmarks).
+
+## Cross-graph signal ports and bridges
+
+When a worker graph computes values on a background thread and feeds a signal on a UI or coordinator graph, obtain a
+write-only `SignalPort<'T>` (`target.CreatePort ()` / `Signal.createPort target`) or wire a bridge directly on the
+source graph:
+
+- `bindSignalTo source target` / `SignalPort.bindSignal source port` forwards `source` into `target` (`0 B` steady-state
+  off-thread coalescing, resolving `source.Graph` directly without requiring `source.Graph.Activate ()`).
+- `bindMemoTo source target` / `SignalPort.bindMemo source port` forwards settled unequal values of `source`, leaving
+  `target` unchanged while `source` is `Pending` or `Failed`.
+- `Ranvier.CE.bridge target { ... }` (`target` may be either `Signal<'T>` or `SignalPort<'T>`) combines tracked Phase-1
+  inputs (`let!`, `and!`, `withComparer`, `tryRead`, `debounce`/`throttle*`) with a closed Phase-2 `return` projection and
+  source-side output cutoff (`comparer cmp` or the source graph's equality policy) so equal outputs never wake the target
+  graph's dispatcher ([`bridge_ce_projected_cutoff_and_unready_guard`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Concurrency.html#bridge_ce_projected_cutoff_and_unready_guard)):
+
+```fsharp
+open Ranvier
+open Ranvier.CE
+
+let connectWorker (workerA: Signal<int>) (workerB: Signal<int>) (uiSummary: SignalPort<string>) =
+    bridge uiSummary {
+        let! a = workerA
+        and! b = workerB
+        return $"total = {a + b}"
+    }
+```

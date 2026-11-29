@@ -133,6 +133,7 @@ let all =
             testList "QueryErgonomics.fs" [ Ranvier.Tests.QueryErgonomics.tests ]
             testList "QueryNavigationTests.fs" [ Ranvier.Tests.QueryNavigationTests.tests ]
             testList "Builders.fs" [ Ranvier.Tests.Builders.tests ]
+            testList "SignalPorts.fs" [ Ranvier.Tests.SignalPorts.tests ]
             testList "VendoredThoth.fs" [ Ranvier.Wire.Tests.VendoredThoth.tests ]
             testList "WireDecoding.fs" [ Ranvier.Wire.Tests.WireDecoding.tests ]
             testList "NumericDecoding.fs" [ Ranvier.Wire.Tests.NumericDecoding.tests ]

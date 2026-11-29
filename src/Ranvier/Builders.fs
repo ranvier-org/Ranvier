@@ -2697,6 +2697,232 @@ type EffectRunner =
         else
             EffectDynamicFn (Unchecked.defaultof<Graph>, fun () -> CeRuntime.RunUsing (resource, fun () -> (body resource).EvalUnit()))
 
+/// <summary>Step carrier for <c>BridgeBuilder&lt;'T&gt;</c> supporting static 1-bind/<c>and!</c> and dynamic multi-bind bridges.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type BridgeStep<'Leaf, 'Phase, 'T> =
+    | BridgeInline of bridgeVal: 'T
+    | BridgeDynamic of bridgeGraph: Graph * bridgeEval: (unit -> 'T)
+    | BridgeStatic of
+        bridgeStaticGraph: Graph *
+        bridgeFactory: (SignalPort<'T> -> bool -> IEqualityComparer<'T> voption -> TimedConfig voption -> INode) *
+        bridgeDynEval: (unit -> 'T)
+
+    member inline this.TryGraph =
+        match this with
+        | BridgeInline _ -> Unchecked.defaultof<Graph>
+        | BridgeDynamic (g, _) -> g
+        | BridgeStatic (g, _, _) -> g
+
+    member this.EvalValue() =
+        match this with
+        | BridgeInline v -> v
+        | BridgeDynamic (_, f) -> f ()
+        | BridgeStatic (_, _, f) -> f ()
+
+/// <summary>Header descriptor configured via <c>node</c>, <c>comparer</c>, and timing operations inside <c>bridge</c>.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type BridgeHeader<'Out, 'Cmp, 'Timing> =
+    val Cmp: 'Cmp
+    val Timing: 'Timing
+    new(cmp: 'Cmp, timing: 'Timing) = { Cmp = cmp; Timing = timing }
+
+/// <summary>Configured <c>bridge</c> step preserving output handle flavor, output comparer, timing config, leaf state, and phase.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type ConfiguredBridge<'Out, 'Cmp, 'Timing, 'Leaf, 'Phase, 'T> =
+    val Header: BridgeHeader<'Out, 'Cmp, 'Timing>
+    val Body: unit -> BridgeStep<'Leaf, 'Phase, 'T>
+    new(header: BridgeHeader<'Out, 'Cmp, 'Timing>, body: unit -> BridgeStep<'Leaf, 'Phase, 'T>) = { Header = header; Body = body }
+
+/// <summary>Static runtime helpers for <c>BridgeBuilder&lt;'T&gt;</c>.</summary>
+[<AbstractClass; Sealed; EditorBrowsable(EditorBrowsableState.Never)>]
+type BridgeRunner =
+    static member CreateStatic<'K, 'T>
+        (
+            source: IReactive<'K>,
+            mapping: 'K -> 'T,
+            port: SignalPort<'T>,
+            asNode: bool,
+            outCmp: IEqualityComparer<'T> voption,
+            timing: TimedConfig voption
+        ) : INode =
+        let g = source.Graph
+
+        let outEq =
+            match outCmp with
+            | ValueSome c -> ComparerSentinel.encode c
+            | ValueNone -> g.EncodedComparer<'T>()
+
+        let mutable hasOut = false
+        let mutable lastOut = Unchecked.defaultof<'T>
+
+        let act (k: 'K) : unit =
+            let out = CeRuntime.RunUntrackedPureArg (false, g, mapping, k)
+
+            if
+                not hasOut
+                || not (ComparerSentinel.equals outEq lastOut out)
+            then
+                hasOut <- true
+                lastOut <- out
+                port.Post out
+
+        match timing with
+        | ValueSome cfg -> CeRuntime.CreateTimedEffectOn (source, act, asNode, cfg)
+        | ValueNone -> CeRuntime.CreateEffectOn (source, act, asNode)
+
+    static member CreateDynamic<'T>
+        (graph: Graph, eval: unit -> 'T, port: SignalPort<'T>, asNode: bool, outCmp: IEqualityComparer<'T> voption)
+        : INode =
+        let runCompute () : 'T =
+            let savedDepth = InternalCeState.EnterEval ()
+            let savedReactive = InternalCeState.SwapReactiveBind false
+            let savedOwning = InternalCeState.SwapOwning false
+            let savedObs = InternalCeState.SwapEffectObserver (graph, box graph.CurrentObserver)
+            let savedPending = InternalCeState.SwapPhase1Pending null
+            let savedPrev = InternalCeState.SuspendPrevious ()
+            let savedProbing = InternalCeState.SwapProbing false
+
+            try
+                eval ()
+            finally
+                InternalCeState.SwapProbing savedProbing |> ignore
+                InternalCeState.RestorePrevious savedPrev
+
+                InternalCeState.SwapPhase1Pending savedPending
+                |> ignore
+
+                InternalCeState.RestoreEffectObserver savedObs
+                InternalCeState.SwapOwning savedOwning |> ignore
+
+                InternalCeState.SwapReactiveBind savedReactive
+                |> ignore
+
+                InternalCeState.ExitEval savedDepth
+
+        let act (out: 'T) : unit =
+            port.Post out
+
+        let node =
+            graph.Entered (
+                "Creating a node",
+                fun () ->
+                    match outCmp with
+                    | ValueSome c -> EffectOn<'T>.CreateWithComparer(graph, runCompute, act, c) :> INode
+                    | ValueNone -> EffectOn<'T>.Create(graph, runCompute, act) :> INode
+            )
+
+        if asNode then node else Unchecked.defaultof<INode>
+
+    static member EvalBound<'Leaf, 'T>
+        (
+            port: SignalPort<'T>,
+            d: unit -> BridgeStep<'Leaf, BoundPhase, 'T>,
+            asNode: bool,
+            outCmp: IEqualityComparer<'T> voption,
+            timing: TimedConfig voption
+        ) : INode =
+        CeRuntime.SuspendNested (fun () ->
+            match CeRuntime.ProbeBound d with
+            | BridgeStatic (_, factory, _) -> factory port asNode outCmp timing
+            | BridgeDynamic (g, _) ->
+                CeRuntime.RequireStaticTimed timing
+                let graph = if Platform.isNull (box g) then Graph.Current else g
+                BridgeRunner.CreateDynamic (graph, (fun () -> (d ()).EvalValue()), port, asNode, outCmp)
+            | BridgeInline _ ->
+                CeRuntime.RequireStaticTimed timing
+                BridgeRunner.CreateDynamic (Graph.Current, (fun () -> (d ()).EvalValue()), port, asNode, outCmp))
+
+    static member EvalCold<'Leaf, 'T>
+        (port: SignalPort<'T>, d: unit -> BridgeStep<'Leaf, ColdPhase, 'T>, asNode: bool, outCmp: IEqualityComparer<'T> voption)
+        : INode =
+        CeRuntime.SuspendNested (fun () -> BridgeRunner.CreateDynamic (Graph.Current, (fun () -> (d ()).EvalValue()), port, asNode, outCmp))
+
+    static member UsingStep<'D, 'InLeaf, 'InPhase, 'OutLeaf, 'OutPhase, 'T when 'D :> IDisposable>
+        (resource: 'D, body: 'D -> BridgeStep<'InLeaf, 'InPhase, 'T>)
+        : BridgeStep<'OutLeaf, 'OutPhase, 'T> =
+        if InternalCeState.IsProbing then
+            CeRuntime.DisposeResource resource
+            BridgeDynamic (Unchecked.defaultof<Graph>, fun () -> CeRuntime.ProbeDisposed ())
+        else
+            BridgeDynamic (Unchecked.defaultof<Graph>, fun () -> CeRuntime.RunUsing (resource, fun () -> (body resource).EvalValue()))
+
+    static member BindReturnReactive<'K, 'Key, 'T>(source: IReactive<'K>, f: 'K -> 'T) : BridgeStep<NotLeaf<'Key>, BoundPhase, 'T> =
+        let evalDyn () =
+            let key = CeRuntime.ReadCeTracked source
+            CeRuntime.RunUntrackedPureArg (false, source.Graph, f, key)
+
+        if InternalCeState.IsEvaluating then
+            BridgeInline (evalDyn ())
+        else
+            let g = source.Graph
+
+            BridgeStatic (g, (fun port asNode outCmp timing -> BridgeRunner.CreateStatic (source, f, port, asNode, outCmp, timing)), evalDyn)
+
+    static member BindReactiveStatic<'K, 'Key, 'T>
+        (source: IReactive<'K>, continuation: 'K -> BridgeStep<IsLeaf, ColdPhase, 'T>)
+        : BridgeStep<NotLeaf<'Key>, BoundPhase, 'T> =
+        let evalDyn () =
+            let key = CeRuntime.ReadCeTracked source
+            let saved = InternalCeState.SwapReactiveBind true
+
+            try
+                CeRuntime.RunUntrackedContinuation (false, false, source.Graph, key, fun k -> (continuation k).EvalValue())
+            finally
+                InternalCeState.SwapReactiveBind saved |> ignore
+
+        if InternalCeState.IsEvaluating then
+            BridgeInline (evalDyn ())
+        else
+            let g = source.Graph
+
+            let evalStatic (k: 'K) : 'T =
+                CeRuntime.SuspendNested (fun () -> (continuation k).EvalValue())
+
+            BridgeStatic (
+                g,
+                (fun port asNode outCmp timing ->
+                    let outEq =
+                        match outCmp with
+                        | ValueSome c -> ComparerSentinel.encode c
+                        | ValueNone -> g.EncodedComparer<'T>()
+
+                    let mutable hasOut = false
+                    let mutable lastOut = Unchecked.defaultof<'T>
+
+                    let act (k: 'K) : unit =
+                        let out = CeRuntime.RunUntrackedContinuation (false, false, g, k, evalStatic)
+
+                        if
+                            not hasOut
+                            || not (ComparerSentinel.equals outEq lastOut out)
+                        then
+                            hasOut <- true
+                            lastOut <- out
+                            port.Post out
+
+                    match timing with
+                    | ValueSome cfg -> CeRuntime.CreateTimedEffectOn (source, act, asNode, cfg)
+                    | ValueNone -> CeRuntime.CreateEffectOn (source, act, asNode)),
+                evalDyn
+            )
+
+    static member BindReactiveDynamic<'K, 'AnyLeaf, 'Phase, 'T>
+        (source: IReactive<'K>, continuation: 'K -> BridgeStep<'AnyLeaf, 'Phase, 'T>)
+        : BridgeStep<NotLeaf<DynamicKey>, BoundPhase, 'T> =
+        let run () =
+            let key = CeRuntime.ReadCeTracked source
+            let saved = InternalCeState.SwapReactiveBind true
+
+            try
+                CeRuntime.RunUntrackedContinuation (false, false, source.Graph, key, fun k -> (continuation k).EvalValue())
+            finally
+                InternalCeState.SwapReactiveBind saved |> ignore
+
+        if InternalCeState.IsEvaluating then
+            BridgeInline (run ())
+        else
+            BridgeDynamic (source.Graph, run)
+
 /// <summary>Step carrier shared by <c>EditableBuilder</c> and <c>DraftBuilder</c>.</summary>
 [<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
 type EditableStep<'Phase, 'Prev, 'U> =
@@ -6408,6 +6634,268 @@ type MemoTableBuilder() =
     member inline _.Run(_d: unit -> TableStep<'Ph, 'K, 'V>) : MemoTable<'K, 'V> =
         invalidOp "A 'memoTable' expression requires 'maxEntries count' or 'maxWeight budget weigh' in its header."
 
+/// <summary>
+/// Computation expression builder bridging derived values from a source graph into a target
+/// <see cref="T:Ranvier.Signal`1"/> or <see cref="T:Ranvier.SignalPort`1"/> with two-level input/output cutoff.
+/// </summary>
+[<Struct; NoEquality; NoComparison>]
+type BridgeBuilder<'T> =
+    val private port: SignalPort<'T>
+
+    /// <summary>Creates a <c>bridge</c> computation-expression builder targeting <c>port</c>.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>port</c> is null.</exception>
+    new(port: SignalPort<'T>) =
+        if isNull (box port) then
+            nullArg (nameof port)
+
+        { port = port }
+
+    /// <summary>Creates a <c>bridge</c> computation-expression builder targeting <c>target</c>'s canonical port.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>target</c> is null.</exception>
+    new(target: Signal<'T>) =
+        if isNull (box target) then
+            nullArg (nameof target)
+
+        { port = target.CreatePort () }
+
+    /// <summary>The target <see cref="T:Ranvier.SignalPort`1"/> written by this builder.</summary>
+    member this.Port = this.port
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Yield(_: unit) : BridgeHeader<UnitOut, NoCmp, NoTiming> =
+        BridgeHeader<UnitOut, NoCmp, NoTiming>(NoCmp (), NoTiming ())
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Zero() : BridgeStep<'Leaf, 'Phase, unit> =
+        BridgeInline ()
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Return(value: 'T) : BridgeStep<'Leaf, 'Phase, 'T> =
+        BridgeInline value
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Delay([<InlineIfLambda>] f: unit -> 'Step) : unit -> 'Step = f
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Combine
+        (first: BridgeStep<IsLeaf, ColdPhase, unit>, [<InlineIfLambda>] second: unit -> BridgeStep<IsLeaf, ColdPhase, 'U>)
+        : BridgeStep<'OutLeaf, 'Phase, 'U> =
+        BridgeDynamic (
+            Unchecked.defaultof<Graph>,
+            fun () ->
+                first.EvalValue ()
+                (second ()).EvalValue()
+        )
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.While
+        ([<InlineIfLambda>] guard: unit -> bool, [<InlineIfLambda>] body: unit -> BridgeStep<IsLeaf, ColdPhase, unit>)
+        : BridgeStep<'OutLeaf, 'Phase, unit> =
+        BridgeDynamic (
+            Unchecked.defaultof<Graph>,
+            fun () ->
+                while guard () do
+                    (body ()).EvalValue()
+        )
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.TryWith
+        ([<InlineIfLambda>] body: unit -> BridgeStep<IsLeaf, ColdPhase, 'U>, [<InlineIfLambda>] handler: exn -> BridgeStep<IsLeaf, ColdPhase, 'U>)
+        : BridgeStep<'OutLeaf, 'Phase, 'U> =
+        BridgeDynamic (
+            Unchecked.defaultof<Graph>,
+            fun () ->
+                try
+                    (body ()).EvalValue()
+                with ex ->
+                    CeRuntime.RunTryWithHandler (ex, fun () -> (handler ex).EvalValue())
+        )
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.TryFinally
+        ([<InlineIfLambda>] body: unit -> BridgeStep<IsLeaf, ColdPhase, 'U>, [<InlineIfLambda>] compensation: unit -> unit)
+        : BridgeStep<'OutLeaf, 'Phase, 'U> =
+        BridgeDynamic (
+            Unchecked.defaultof<Graph>,
+            fun () ->
+                try
+                    (body ()).EvalValue()
+                finally
+                    compensation ()
+        )
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Using<'D, 'OutLeaf, 'Phase, 'U when 'D :> IDisposable>
+        (resource: 'D, [<InlineIfLambda>] body: 'D -> BridgeStep<IsLeaf, ColdPhase, 'U>)
+        : BridgeStep<'OutLeaf, 'Phase, 'U> =
+        BridgeRunner.UsingStep (resource, body)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.For
+        (header: BridgeHeader<'Out, 'Cmp, 'Timing>, [<InlineIfLambda>] body: unit -> BridgeStep<'Leaf, 'Phase, 'T>)
+        : ConfiguredBridge<'Out, 'Cmp, 'Timing, 'Leaf, 'Phase, 'T> =
+        ConfiguredBridge<'Out, 'Cmp, 'Timing, 'Leaf, 'Phase, 'T>(header, body)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.For
+        (sequence: seq<'Item>, [<InlineIfLambda>] body: 'Item -> BridgeStep<IsLeaf, ColdPhase, unit>)
+        : BridgeStep<'OutLeaf, 'Phase, unit> =
+        BridgeDynamic (
+            Unchecked.defaultof<Graph>,
+            fun () ->
+                for item in sequence do
+                    (body item).EvalValue()
+        )
+
+    /// <summary>Returns the created bridge node as <c>INode</c> instead of <c>unit</c>.</summary>
+    [<CustomOperation("node")>]
+    member inline _.Node(header: BridgeHeader<UnitOut, 'Cmp, 'Timing>) : BridgeHeader<NodeOut, 'Cmp, 'Timing> =
+        BridgeHeader<NodeOut, 'Cmp, 'Timing>(header.Cmp, header.Timing)
+
+    /// <summary>Overrides the source-side output cutoff equality comparer before posting to the target port.</summary>
+    [<CustomOperation("comparer")>]
+    member inline _.Comparer(header: BridgeHeader<'Out, NoCmp, 'Timing>, comparer: IEqualityComparer<'T>) : BridgeHeader<'Out, WithCmp<'T>, 'Timing> =
+        if isNull (box comparer) then
+            nullArg (nameof comparer)
+
+        BridgeHeader<'Out, WithCmp<'T>, 'Timing>(WithCmp<'T> comparer, header.Timing)
+
+    /// <summary>Debounces the Phase-1 reactive key by <c>delay</c> before projecting and posting.</summary>
+    [<CustomOperation("debounce")>]
+    member inline _.Debounce(header: BridgeHeader<'Out, 'Cmp, NoTiming>, delay: TimeSpan) : BridgeHeader<'Out, 'Cmp, TimedSpec<NoClock>> =
+        CeRuntime.ValidateTimingDuration (delay, nameof delay)
+        BridgeHeader<'Out, 'Cmp, TimedSpec<NoClock>>(header.Cmp, TimedSpec<NoClock>(0, delay, TimedClock.system))
+
+    /// <summary>Throttles the Phase-1 reactive key by <c>interval</c> (leading + trailing).</summary>
+    [<CustomOperation("throttle")>]
+    member inline _.Throttle(header: BridgeHeader<'Out, 'Cmp, NoTiming>, interval: TimeSpan) : BridgeHeader<'Out, 'Cmp, TimedSpec<NoClock>> =
+        CeRuntime.ValidateTimingDuration (interval, nameof interval)
+        BridgeHeader<'Out, 'Cmp, TimedSpec<NoClock>>(header.Cmp, TimedSpec<NoClock>(3, interval, TimedClock.system))
+
+    /// <summary>Throttles the Phase-1 reactive key by <c>interval</c> (leading edge only).</summary>
+    [<CustomOperation("throttleFirst")>]
+    member inline _.ThrottleFirst(header: BridgeHeader<'Out, 'Cmp, NoTiming>, interval: TimeSpan) : BridgeHeader<'Out, 'Cmp, TimedSpec<NoClock>> =
+        CeRuntime.ValidateTimingDuration (interval, nameof interval)
+        BridgeHeader<'Out, 'Cmp, TimedSpec<NoClock>>(header.Cmp, TimedSpec<NoClock>(1, interval, TimedClock.system))
+
+    /// <summary>Throttles the Phase-1 reactive key by <c>interval</c> (trailing edge only).</summary>
+    [<CustomOperation("throttleLast")>]
+    member inline _.ThrottleLast(header: BridgeHeader<'Out, 'Cmp, NoTiming>, interval: TimeSpan) : BridgeHeader<'Out, 'Cmp, TimedSpec<NoClock>> =
+        CeRuntime.ValidateTimingDuration (interval, nameof interval)
+        BridgeHeader<'Out, 'Cmp, TimedSpec<NoClock>>(header.Cmp, TimedSpec<NoClock>(2, interval, TimedClock.system))
+
+    /// <summary>Overrides the <c>TimedClock</c> used by the Phase-1 timing gate.</summary>
+    [<CustomOperation("clock")>]
+    member inline _.Clock(header: BridgeHeader<'Out, 'Cmp, TimedSpec<NoClock>>, clock: TimedClock) : BridgeHeader<'Out, 'Cmp, TimedSpec<HasClock>> =
+        CeRuntime.ValidateClock clock
+        let cfg = header.Timing.Config
+        BridgeHeader<'Out, 'Cmp, TimedSpec<HasClock>>(header.Cmp, TimedSpec<HasClock>(cfg.Mode, cfg.Duration, clock))
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.MergeSources(source1: Signal<'A>, source2: Signal<'B>) : MergedSignals<'A, 'B> =
+        MergedSignals<'A, 'B>(source1, source2)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.MergeSources(source1: Memo<'A>, source2: Memo<'B>) : MergedMemos<'A, 'B> =
+        MergedMemos<'A, 'B>(source1, source2)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.MergeSources(source1: IReactive<'A>, source2: IReactive<'B>) : MergedReactive<'A, 'B> =
+        MergedReactive<'A, 'B>(source1, source2)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.BindReturn(source: IReactive<'K>, f: 'K -> 'T) : BridgeStep<NotLeaf<StaticKey>, BoundPhase, 'T> =
+        BridgeRunner.BindReturnReactive (source, f)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Bind
+        (source: IReactive<'K>, continuation: 'K -> BridgeStep<IsLeaf, ColdPhase, 'T>)
+        : BridgeStep<NotLeaf<StaticKey>, BoundPhase, 'T> =
+        BridgeRunner.BindReactiveStatic (source, continuation)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline this.Run(d: unit -> BridgeStep<'Leaf, ColdPhase, 'T>) : unit =
+        BridgeRunner.EvalCold (this.Port, d, false, ValueNone)
+        |> ignore
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline this.Run(d: unit -> ConfiguredBridge<UnitOut, NoCmp, NoTiming, 'Leaf, ColdPhase, 'T>) : unit =
+        BridgeRunner.EvalCold (this.Port, (fun () -> (d ()).Body()), false, ValueNone)
+        |> ignore
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline this.Run(d: unit -> ConfiguredBridge<NodeOut, NoCmp, NoTiming, 'Leaf, ColdPhase, 'T>) : INode =
+        BridgeRunner.EvalCold (this.Port, (fun () -> (d ()).Body()), true, ValueNone)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline this.Run(d: unit -> ConfiguredBridge<UnitOut, WithCmp<'T>, NoTiming, 'Leaf, ColdPhase, 'T>) : unit =
+        let cfg = d ()
+
+        BridgeRunner.EvalCold (this.Port, cfg.Body, false, ValueSome cfg.Header.Cmp.Comparer)
+        |> ignore
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline this.Run(d: unit -> ConfiguredBridge<NodeOut, WithCmp<'T>, NoTiming, 'Leaf, ColdPhase, 'T>) : INode =
+        let cfg = d ()
+        BridgeRunner.EvalCold (this.Port, cfg.Body, true, ValueSome cfg.Header.Cmp.Comparer)
+
+    [<CompilerMessage("Timing operations ('debounce', 'throttle', 'throttleFirst', 'throttleLast') require a reactive Phase-1 'let!' bind.",
+                      10401,
+                      IsError = true);
+      EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Run(_d: unit -> ConfiguredBridge<'Out, 'Cmp, TimedSpec<'Clk>, 'Leaf, ColdPhase, 'T>) : unit =
+        invalidOp "Timing operations require a reactive Phase-1 'let!' bind."
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline this.Run(d: unit -> BridgeStep<'Leaf, BoundPhase, 'T>) : unit =
+        BridgeRunner.EvalBound (this.Port, d, false, ValueNone, ValueNone)
+        |> ignore
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline this.Run(d: unit -> ConfiguredBridge<UnitOut, NoCmp, NoTiming, 'Leaf, BoundPhase, 'T>) : unit =
+        BridgeRunner.EvalBound (this.Port, (fun () -> (d ()).Body()), false, ValueNone, ValueNone)
+        |> ignore
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline this.Run(d: unit -> ConfiguredBridge<NodeOut, NoCmp, NoTiming, 'Leaf, BoundPhase, 'T>) : INode =
+        BridgeRunner.EvalBound (this.Port, (fun () -> (d ()).Body()), true, ValueNone, ValueNone)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline this.Run(d: unit -> ConfiguredBridge<UnitOut, WithCmp<'T>, NoTiming, 'Leaf, BoundPhase, 'T>) : unit =
+        let cfg = d ()
+
+        BridgeRunner.EvalBound (this.Port, cfg.Body, false, ValueSome cfg.Header.Cmp.Comparer, ValueNone)
+        |> ignore
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline this.Run(d: unit -> ConfiguredBridge<NodeOut, WithCmp<'T>, NoTiming, 'Leaf, BoundPhase, 'T>) : INode =
+        let cfg = d ()
+        BridgeRunner.EvalBound (this.Port, cfg.Body, true, ValueSome cfg.Header.Cmp.Comparer, ValueNone)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline this.Run(d: unit -> ConfiguredBridge<UnitOut, NoCmp, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'T>) : unit =
+        let cfg = d ()
+
+        BridgeRunner.EvalBound (this.Port, cfg.Body, false, ValueNone, ValueSome cfg.Header.Timing.Config)
+        |> ignore
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline this.Run(d: unit -> ConfiguredBridge<NodeOut, NoCmp, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'T>) : INode =
+        let cfg = d ()
+        BridgeRunner.EvalBound (this.Port, cfg.Body, true, ValueNone, ValueSome cfg.Header.Timing.Config)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline this.Run(d: unit -> ConfiguredBridge<UnitOut, WithCmp<'T>, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'T>) : unit =
+        let cfg = d ()
+
+        BridgeRunner.EvalBound (this.Port, cfg.Body, false, ValueSome cfg.Header.Cmp.Comparer, ValueSome cfg.Header.Timing.Config)
+        |> ignore
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline this.Run(d: unit -> ConfiguredBridge<NodeOut, WithCmp<'T>, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'T>) : INode =
+        let cfg = d ()
+        BridgeRunner.EvalBound (this.Port, cfg.Body, true, ValueSome cfg.Header.Cmp.Comparer, ValueSome cfg.Header.Timing.Config)
+
 /// <summary>Computation expression builders and combinators explicitly gated behind <c>Ranvier.CE</c>.</summary>
 [<AutoOpen>]
 module Builders =
@@ -6460,6 +6948,17 @@ module Builders =
     /// <exception cref="T:System.ArgumentNullException"><c>graph</c> is null.</exception>
     let inline dispatch (graph: Graph) : DispatchBuilder =
         DispatchBuilder graph
+
+    /// <summary>
+    /// Creates a computation expression builder bridging derived values from a source graph into <c>target</c>
+    /// (<see cref="T:Ranvier.Signal`1"/> or <see cref="T:Ranvier.SignalPort`1"/>) via its coalescing port.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>target</c> is null.</exception>
+    let inline bridge (target: #ISignalTarget<'T>) : BridgeBuilder<'T> =
+        if isNull (box target) then
+            nullArg (nameof target)
+
+        BridgeBuilder<'T>((target :> ISignalTarget<'T>).ResolvePort())
 
     /// <summary>
     /// Wraps <c>source</c> so Phase-1 key comparison in <c>effect</c>, <c>memo</c>, <c>asyncMemo</c>, or <c>stream</c>
@@ -7242,3 +7741,75 @@ module BuilderExtensions =
         member inline _.Run(d: unit -> ConfiguredStream<FoldMode<'S, 'T>, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'T>) : StreamMemo<'S> =
             let cfg = d ()
             StreamRunner.EvalBoundFold (cfg.Body, cfg.Header.Mode.Seed, cfg.Header.Mode.Folder, ValueSome cfg.Header.Timing.Config)
+
+    type BridgeBuilder<'T> with
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.Combine
+            (first: BridgeStep<'L1, 'P1, unit>, [<InlineIfLambda>] second: unit -> BridgeStep<'L2, 'P2, 'U>)
+            : BridgeStep<NotLeaf<DynamicKey>, 'OutPhase, 'U> =
+            BridgeDynamic (
+                Unchecked.defaultof<Graph>,
+                fun () ->
+                    first.EvalValue ()
+                    (second ()).EvalValue()
+            )
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.While
+            ([<InlineIfLambda>] guard: unit -> bool, [<InlineIfLambda>] body: unit -> BridgeStep<'L, 'P, unit>)
+            : BridgeStep<NotLeaf<DynamicKey>, 'OutPhase, unit> =
+            BridgeDynamic (
+                Unchecked.defaultof<Graph>,
+                fun () ->
+                    while guard () do
+                        (body ()).EvalValue()
+            )
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.TryWith
+            ([<InlineIfLambda>] body: unit -> BridgeStep<'L1, 'P1, 'U>, [<InlineIfLambda>] handler: exn -> BridgeStep<'L2, 'P2, 'U>)
+            : BridgeStep<NotLeaf<DynamicKey>, 'OutPhase, 'U> =
+            BridgeDynamic (
+                Unchecked.defaultof<Graph>,
+                fun () ->
+                    try
+                        (body ()).EvalValue()
+                    with ex ->
+                        CeRuntime.RunTryWithHandler (ex, fun () -> (handler ex).EvalValue())
+            )
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.TryFinally
+            ([<InlineIfLambda>] body: unit -> BridgeStep<'L, 'P, 'U>, [<InlineIfLambda>] compensation: unit -> unit)
+            : BridgeStep<NotLeaf<DynamicKey>, 'OutPhase, 'U> =
+            BridgeDynamic (
+                Unchecked.defaultof<Graph>,
+                fun () ->
+                    try
+                        (body ()).EvalValue()
+                    finally
+                        compensation ()
+            )
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.Using<'D, 'L, 'P, 'OutPhase, 'U when 'D :> IDisposable>
+            (resource: 'D, [<InlineIfLambda>] body: 'D -> BridgeStep<'L, 'P, 'U>)
+            : BridgeStep<NotLeaf<DynamicKey>, 'OutPhase, 'U> =
+            BridgeRunner.UsingStep (resource, body)
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.For
+            (sequence: seq<'Item>, [<InlineIfLambda>] body: 'Item -> BridgeStep<'L, 'P, unit>)
+            : BridgeStep<NotLeaf<DynamicKey>, 'OutPhase, unit> =
+            BridgeDynamic (
+                Unchecked.defaultof<Graph>,
+                fun () ->
+                    for item in sequence do
+                        (body item).EvalValue()
+            )
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.Bind
+            (source: IReactive<'K>, continuation: 'K -> BridgeStep<'AnyLeaf, 'Phase, 'T>)
+            : BridgeStep<NotLeaf<DynamicKey>, BoundPhase, 'T> =
+            BridgeRunner.BindReactiveDynamic (source, continuation)

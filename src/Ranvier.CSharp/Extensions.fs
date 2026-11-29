@@ -36,6 +36,40 @@ type GraphExtensions =
 
         signal.Value <- update.Invoke signal.Peek
 
+    /// <summary>
+    /// Bridges <c>source</c> into <c>target</c> via <c>target</c>'s coalescing <see cref="T:Ranvier.SignalPort`1"/>,
+    /// disposed with <c>source</c>'s current owner.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>source</c> or <c>target</c> is null.</exception>
+    [<Extension>]
+    static member BindTo<'T>(source: Signal<'T>, target: Signal<'T>) : unit =
+        Api.bindSignalTo source target
+
+    /// <summary>
+    /// Bridges <c>source</c> into <c>port</c>, disposed with <c>source</c>'s current owner.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>source</c> or <c>port</c> is null.</exception>
+    [<Extension>]
+    static member BindTo<'T>(source: Signal<'T>, port: SignalPort<'T>) : unit =
+        SignalPort.bindSignal source port
+
+    /// <summary>
+    /// Bridges settled values of <c>source</c> into <c>target</c> via <c>target</c>'s coalescing
+    /// <see cref="T:Ranvier.SignalPort`1"/>, disposed with <c>source</c>'s current owner.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>source</c> or <c>target</c> is null.</exception>
+    [<Extension>]
+    static member BindTo<'T>(source: Memo<'T>, target: Signal<'T>) : unit =
+        Api.bindMemoTo source target
+
+    /// <summary>
+    /// Bridges settled values of <c>source</c> into <c>port</c>, disposed with <c>source</c>'s current owner.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>source</c> or <c>port</c> is null.</exception>
+    [<Extension>]
+    static member BindTo<'T>(source: Memo<'T>, port: SignalPort<'T>) : unit =
+        SignalPort.bindMemo source port
+
 /// <summary>
 /// Awaitable reads of <c>Previous.Settled</c> for C#: the value or a seed, or a <c>(HasValue, Value)</c> pair.
 /// </summary>
