@@ -781,6 +781,45 @@ module private CeSmoke =
             && mtTryBadge.Value = 24
             && csMt.Get 5 = 28
 
+        let aot026Ok, aot026Detail =
+            use gSrc =
+                new Graph (
+                    { GraphOptions.Default with
+                        Dispatcher = Some (ManualDispatcher () :> IGraphDispatcher)
+                    }
+                )
+
+            use gDst =
+                new Graph (
+                    { GraphOptions.Default with
+                        Dispatcher = Some (ManualDispatcher () :> IGraphDispatcher)
+                    }
+                )
+
+            let sSrc = Signal (gSrc, 3)
+            let sDst1 = Signal (gDst, 0)
+            let sDst2 = Signal (gDst, "")
+            let pDst2 = sDst2.CreatePort ()
+            bindSignalTo sSrc sDst1
+
+            bridge pDst2 {
+                let! x = sSrc
+                return $"aot:{x * 2}"
+            }
+
+            sSrc.Value <- 9
+            let ok1 = sDst1.Value = 9 && sDst2.Value = "aot:18"
+
+            let th =
+                System.Threading.Thread (System.Threading.ThreadStart (fun () -> sDst1.Post 77))
+
+            th.IsBackground <- true
+            th.Start ()
+            th.Join ()
+            gDst.Pump () |> ignore
+            let ok2 = sDst1.Value = 77
+            ok1 && ok2, $"{sDst1.Value}:{sDst2.Value}"
+
         [
             "CE memo 4-stage fused chain",
             fusedInit = 70
@@ -1015,6 +1054,7 @@ module private CeSmoke =
             + string mtWake
             + ":"
             + string mtTryBadge.Value
+            "CE 0.2.6 SignalPort, Signal.Post, bindSignalTo, and bridge", aot026Ok, aot026Detail
         ]
 
 [<EntryPoint>]

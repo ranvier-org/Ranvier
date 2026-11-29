@@ -259,6 +259,42 @@ type Reactive =
         Api.createEffectOnWithComparer comparer compute.Invoke act.Invoke
 
     /// <summary>
+    /// Bridges <c>source</c> on <c>source</c>'s graph into <c>target</c> (on the same or another <c>Graph</c>) via
+    /// <c>target</c>'s coalescing <see cref="T:Ranvier.SignalPort`1"/>. Disposed with <c>source</c>'s current owner.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>source</c> or <c>target</c> is null.</exception>
+    /// <exception cref="T:System.InvalidOperationException">Called inside a pure body or off <c>source</c>'s thread.</exception>
+    static member BindSignalTo<'T>(source: Signal<'T>, target: Signal<'T>) : unit =
+        Api.bindSignalTo source target
+
+    /// <summary>
+    /// Bridges <c>source</c> on <c>source</c>'s graph into <c>port</c>. Disposed with <c>source</c>'s current owner.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>source</c> or <c>port</c> is null.</exception>
+    /// <exception cref="T:System.InvalidOperationException">Called inside a pure body or off <c>source</c>'s thread.</exception>
+    static member BindSignalTo<'T>(source: Signal<'T>, port: SignalPort<'T>) : unit =
+        SignalPort.bindSignal source port
+
+    /// <summary>
+    /// Bridges settled values of <c>source</c> on <c>source</c>'s graph into <c>target</c> (on the same or another
+    /// <c>Graph</c>) via <c>target</c>'s coalescing <see cref="T:Ranvier.SignalPort`1"/>. Disposed with
+    /// <c>source</c>'s current owner.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>source</c> or <c>target</c> is null.</exception>
+    /// <exception cref="T:System.InvalidOperationException">Called inside a pure body or off <c>source</c>'s thread.</exception>
+    static member BindMemoTo<'T>(source: Memo<'T>, target: Signal<'T>) : unit =
+        Api.bindMemoTo source target
+
+    /// <summary>
+    /// Bridges settled values of <c>source</c> on <c>source</c>'s graph into <c>port</c>. Disposed with
+    /// <c>source</c>'s current owner.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>source</c> or <c>port</c> is null.</exception>
+    /// <exception cref="T:System.InvalidOperationException">Called inside a pure body or off <c>source</c>'s thread.</exception>
+    static member BindMemoTo<'T>(source: Memo<'T>, port: SignalPort<'T>) : unit =
+        SignalPort.bindMemo source port
+
+    /// <summary>
     /// A derived value that arrives later. Each change to a value read before the first <c>await</c> starts a new
     /// flight, and the token is cancelled when a newer flight supersedes it.
     /// </summary>

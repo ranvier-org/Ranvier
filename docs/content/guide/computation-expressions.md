@@ -13,6 +13,7 @@ release. For the public pre-CE equivalents and the internal runtime paths each b
 | `memo` | `Memo<'T>` | `owning` and/or `comparer cmp`, or `option` alone; `debounce`/`throttle*`, `clock` |
 | `memoTable` | `MemoTable<'K, 'V>` | `maxEntries n` or `maxWeight w weigh` (required); `stamp stampOf` + optional `stampComparer cmp`, or `comparer cmp`; `keyComparer cmp`, `maxDormant n`, `onCycle f`, `graph g` |
 | `effect` | `unit` by default, `INode` with `node` | `node`; `debounce`/`throttle*`, `clock` |
+| `bridge target` | `unit` by default, `INode` with `node` | `node`, `comparer cmp`; `debounce`/`throttle*`, `clock` |
 | `asyncMemo` | `AsyncMemo<'T>` | `owning`, `policy flightPolicy`; `debounce`/`throttle*`, `clock` |
 | `stream` | `StreamMemo<'Item>`, or `StreamMemo<'State>` when folding | `fold seed folder`; `debounce`/`throttle*`, `clock` |
 | `editable` | `Editable<'T>` whose edit is replaced by a changed seed | None |
@@ -286,6 +287,9 @@ let setup (g: Graph) =
 - `batched { ... }` and `untracked { ... }` wrap `batch` and `untrack` without shadowing the functions in `Ranvier`.
 - `dispatch g { ... }` routes a `unit` body to `g.Dispatch` (`unit`), and routes `return expr`, `return ()`, or a
   `cancellation ct` header to `g.DispatchAsync` (`Task<'T>` / `Task<unit>`).
+- `bridge target { ... }` bridges reactive inputs from a source graph into `target` (`Signal<'T>` or `SignalPort<'T>`)
+  with closed Phase-2 tracking and source-side output cutoff before posting (`add` `node` for an `INode` handle,
+  `comparer cmp` for custom output cutoff, or `debounce`/`throttle*` for Phase-1 timing).
 
 ## Pointwise collection reads
 
@@ -351,6 +355,7 @@ directly; `Create*`, `CombinatorMemos.*` and the `Editable` constructor listed u
 | `memoTable` derives per-key values under an entry or weight budget | `MemoTable.Create`, `MemoTable.CreateWeighted`, `MemoTable.CreateByStamp`, or `MemoTable.CreateByStampWeighted` | Public `MemoTable.Create*` on the explicit `graph`, outer static source graph, or `Graph.Current`, swapping and restoring the per-call key around tracked binds and closing tracking for the terminal expression. |
 | `effect` consumes a static key, optionally with `node` | `createEffectOn` or `createEffectOnWithComparer` | `internal` `EffectOn<'Key>.Create` or `EffectOn<'Key>.CreateWithComparer` on the source graph. |
 | `effect` uses sequential binds or a body with no binds | `createEffect` or `createEffectNode` (with `untrack` around closed actions) | `internal` `Effect.Create` on the outer source graph or `Graph.Current`. With binds the terminal action is untracked. |
+| `bridge target` consumes a static key or dynamic binds | `bindSignalTo`, `bindMemoTo`, or `createEffectOn*` posting to `target.CreatePort ()` | `internal` `EffectOn` on the source graph (or `Graph.Current` when cold) with closed Phase-2 projection and source-side output cutoff before `SignalPort.Post`. |
 | `asyncMemo` consumes a static key | `createAsyncOn`, `createAsyncWithOn`, `createAsyncOnWithPolicy`, `createOwningAsyncOnWithPolicy`, `AsyncMemo.bind`/`bindWithPolicy`, or `AsyncSource.bind` | `internal` `AsyncMemo.CreateOn` on the source graph, with the selected policy and ownership. |
 | `asyncMemo` starts with dynamic inputs or has no reactive binds | `createAsync`, `createAsyncWith`, `createAsyncWithPolicy`, or `createOwningAsyncWithPolicy` | `internal` `AsyncMemo.Create` on the outer source graph or `Graph.Current`. Tracking closes before asynchronous work. |
 | `stream` consumes a static key | `createStreamOn`, `createStreamFoldOn`, `StreamMemo.bind`, or `StreamMemo.bindFold` | `internal` `StreamMemo.CreateOn` for latest item, `internal` `StreamMemo.CreateFoldOn` for `fold`, on the source graph. |

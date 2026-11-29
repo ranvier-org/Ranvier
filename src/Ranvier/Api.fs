@@ -540,6 +540,65 @@ module Api =
         |> ignore
 
     /// <summary>
+    /// Bridges <c>source</c> on <c>source.Graph</c> into <c>target</c> (on the same or another <c>Graph</c>) via
+    /// <c>target</c>'s coalescing <see cref="T:Ranvier.SignalPort`1"/>. Disposed with <c>source.Graph</c>'s current
+    /// owner.
+    /// </summary>
+    /// <remarks>
+    /// Resolves <c>source.Graph</c> directly without requiring <c>source.Graph.Activate ()</c>. Off-thread bursts coalesce
+    /// in place with <c>0 B</c> steady-state allocation and become silent no-ops once <c>target</c>'s graph is disposed.
+    /// </remarks>
+    /// <exception cref="T:System.ArgumentNullException"><c>source</c> or <c>target</c> is null.</exception>
+    /// <exception cref="T:System.InvalidOperationException">Called inside a pure body or off <c>source.Graph</c>'s thread.</exception>
+    let bindSignalTo (source: Signal<'T>) (target: Signal<'T>) : unit =
+        if Platform.isNull (box source) then
+            nullArg (nameof source)
+
+        if Platform.isNull (box target) then
+            nullArg (nameof target)
+
+        if obj.ReferenceEquals (source, target) then
+            invalidOp "Cannot bind a signal to itself."
+
+        let g = source.Graph
+        let port = target.CreatePort ()
+
+        g.Entered (
+            "Creating a node",
+            fun () ->
+                Binding<SignalPort<'T>, 'T>.OfSignal(g, source, port, fun p v -> p.Post v)
+                |> ignore
+        )
+
+    /// <summary>
+    /// Bridges settled values of <c>source</c> on <c>source.Graph</c> into <c>target</c> (on the same or another
+    /// <c>Graph</c>) via <c>target</c>'s coalescing <see cref="T:Ranvier.SignalPort`1"/>. Disposed with
+    /// <c>source.Graph</c>'s current owner.
+    /// </summary>
+    /// <remarks>
+    /// Resolves <c>source.Graph</c> directly without requiring <c>source.Graph.Activate ()</c>. While <c>source</c> is
+    /// pending or failed, or recomputes to an equal value, nothing is posted and <c>target</c> keeps its last value.
+    /// </remarks>
+    /// <exception cref="T:System.ArgumentNullException"><c>source</c> or <c>target</c> is null.</exception>
+    /// <exception cref="T:System.InvalidOperationException">Called inside a pure body or off <c>source.Graph</c>'s thread.</exception>
+    let bindMemoTo (source: Memo<'T>) (target: Signal<'T>) : unit =
+        if Platform.isNull (box source) then
+            nullArg (nameof source)
+
+        if Platform.isNull (box target) then
+            nullArg (nameof target)
+
+        let g = source.Graph
+        let port = target.CreatePort ()
+
+        g.Entered (
+            "Creating a node",
+            fun () ->
+                Binding<SignalPort<'T>, 'T>.OfMemo(g, source, port, fun p v -> p.Post v)
+                |> ignore
+        )
+
+    /// <summary>
     /// A derived value computed asynchronously. Reads of it raise <c>NotReadyException</c>, which a boundary catches, until
     /// the first result arrives; a change to something it read starts a new run.
     /// </summary>
@@ -1255,6 +1314,27 @@ module Signal =
         signal.Value <- f signal.Peek
 
     /// <summary>
+    /// Returns the canonical coalescing <see cref="T:Ranvier.SignalPort`1"/> for <c>signal</c>.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>signal</c> is null.</exception>
+    let createPort (signal: Signal<'T>) : SignalPort<'T> =
+        if Platform.isNull (box signal) then
+            nullArg (nameof signal)
+
+        signal.CreatePort ()
+
+    /// <summary>
+    /// Posts <c>value</c> to <c>signal</c> from any thread, coalescing off-thread bursts until <c>signal</c>'s graph
+    /// drains its inbox. Silent no-op when the target graph is disposed.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>signal</c> is null.</exception>
+    let post (value: 'T) (signal: Signal<'T>) : unit =
+        if Platform.isNull (box signal) then
+            nullArg (nameof signal)
+
+        signal.Post value
+
+    /// <summary>
     /// A pure <c>Memo&lt;'U&gt;</c> computing <c>mapping source.Value</c> with dependency tracking closed inside
     /// <c>mapping</c>.
     /// </summary>
@@ -1299,6 +1379,75 @@ module Signal =
     /// <exception cref="T:System.InvalidOperationException">Called inside a pure body or off the graph's thread.</exception>
     let bind (binder: 'T -> Memo<'U>) (source: Signal<'T>) : Memo<'U> =
         CombinatorMemos.createSignalBind binder source
+
+/// <summary>Operations and cross-graph bindings over <see cref="T:Ranvier.SignalPort`1"/>.</summary>
+[<RequireQualifiedAccess>]
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module SignalPort =
+    /// <summary>
+    /// Posts <c>value</c> to <c>port</c> from any thread, coalescing off-thread bursts until <c>port.Graph</c> drains its
+    /// inbox. Silent no-op when <c>port.Graph</c> is disposed.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>port</c> is null.</exception>
+    let post (value: 'T) (port: SignalPort<'T>) : unit =
+        if Platform.isNull (box port) then
+            nullArg (nameof port)
+
+        port.Post value
+
+    /// <summary>Returns the target <see cref="T:Ranvier.Signal`1"/> written by <c>port</c>.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>port</c> is null.</exception>
+    let signal (port: SignalPort<'T>) : Signal<'T> =
+        if Platform.isNull (box port) then
+            nullArg (nameof port)
+
+        port.Signal
+
+    /// <summary>
+    /// Bridges <c>source</c> on <c>source.Graph</c> into <c>port</c>, disposed with <c>source.Graph</c>'s current owner.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>source</c> or <c>port</c> is null.</exception>
+    /// <exception cref="T:System.InvalidOperationException">Called inside a pure body or off <c>source.Graph</c>'s thread.</exception>
+    let bindSignal (source: Signal<'T>) (port: SignalPort<'T>) : unit =
+        if Platform.isNull (box source) then
+            nullArg (nameof source)
+
+        if Platform.isNull (box port) then
+            nullArg (nameof port)
+
+        if obj.ReferenceEquals (source, port.Signal) then
+            invalidOp "Cannot bind a signal to itself."
+
+        let g = source.Graph
+
+        g.Entered (
+            "Creating a node",
+            fun () ->
+                Binding<SignalPort<'T>, 'T>.OfSignal(g, source, port, fun p v -> p.Post v)
+                |> ignore
+        )
+
+    /// <summary>
+    /// Bridges settled values of <c>source</c> on <c>source.Graph</c> into <c>port</c>, disposed with
+    /// <c>source.Graph</c>'s current owner.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>source</c> or <c>port</c> is null.</exception>
+    /// <exception cref="T:System.InvalidOperationException">Called inside a pure body or off <c>source.Graph</c>'s thread.</exception>
+    let bindMemo (source: Memo<'T>) (port: SignalPort<'T>) : unit =
+        if Platform.isNull (box source) then
+            nullArg (nameof source)
+
+        if Platform.isNull (box port) then
+            nullArg (nameof port)
+
+        let g = source.Graph
+
+        g.Entered (
+            "Creating a node",
+            fun () ->
+                Binding<SignalPort<'T>, 'T>.OfMemo(g, source, port, fun p v -> p.Post v)
+                |> ignore
+        )
 
 /// <summary>Derived combinators over <see cref="T:Ranvier.Memo`1"/>.</summary>
 [<RequireQualifiedAccess>]

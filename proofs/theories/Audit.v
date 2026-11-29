@@ -599,3 +599,10 @@ Print Assumptions Ranvier.Heap.MemoTable.slot_get_and_refill_spec.
 Print Assumptions Ranvier.Heap.MemoTable.slot_evict_and_retire_spec.
 Print Assumptions Ranvier.Heap.MemoTable.memotable_dispose_spec.
 Print Assumptions Ranvier.Heap.MemoTable.heap_memotable_adequacy.
+Print Assumptions signal_port_inv_and_coalesce.
+Print Assumptions signal_port_inline_supersedes_pending.
+Print Assumptions signal_port_disposed_drops_and_bridge_cutoff.
+Print Assumptions bridge_ce_projected_cutoff_and_unready_guard.
+Print Assumptions Ranvier.Heap.Concurrency.signal_port_post_off_spec.
+Print Assumptions Ranvier.Heap.Concurrency.signal_port_post_inline_spec.
+Print Assumptions Ranvier.Heap.Concurrency.signal_port_drain_spec.

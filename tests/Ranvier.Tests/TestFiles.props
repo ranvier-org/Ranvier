@@ -76,5 +76,6 @@
         <Compile Include="$(MSBuildThisFileDirectory)../../examples/Ranvier.Query.Dictionary/Navigation.fs" Link="QueryNavigation.fs" />
         <Compile Include="$(MSBuildThisFileDirectory)QueryNavigationTests.fs" Link="QueryNavigationTests.fs" />
         <Compile Include="$(MSBuildThisFileDirectory)Builders.fs" Link="Builders.fs" />
+        <Compile Include="$(MSBuildThisFileDirectory)SignalPorts.fs" Link="SignalPorts.fs" />
     </ItemGroup>
 </Project>

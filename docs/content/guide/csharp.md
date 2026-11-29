@@ -165,6 +165,7 @@ The remaining factories cover async values, boundaries, scopes and collections.
 | `Editable(() => …)`, `Draft(() => …)` | `createEditable`, `createDraft` |
 | `Effect(() => …)`, returning the `Effect`: dispose it to stop the effect early | `createEffect` |
 | `EffectOn(() => …, value => …)` | `createEffectOn` |
+| `BindSignalTo(source, target)`, `BindMemoTo(source, target)`, `source.BindTo(target)` | `bindSignalTo`, `bindMemoTo`, `SignalPort.bindSignal`, `SignalPort.bindMemo`; see [Bindings](bindings.md#cross-graph-signal-ports-and-bridges) |
 | `Async(token => …)`, `Async((previous, token) => …)` | `createAsync` |
 | `Async(token => …, policy)`, `Async((previous, token) => …, policy)` | `createAsyncWithPolicy`; see [Options and threads](#options-and-threads) |
 | `OwningAsync(token => …)` | `createAsyncWith` |
