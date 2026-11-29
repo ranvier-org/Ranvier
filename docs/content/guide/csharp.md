@@ -272,12 +272,15 @@ per-key values under an LRU entry or weight budget (see [Memo tables](memo-table
 
 ```csharp
 var revision = Signal(1);
-var parsed = MemoTableByStamp(
+var parsed = MemoTableByStamp<string, (int Revision, byte[] Bytes), int>(
     maxEntries: 64,
-    stampOf: bytes => bytes.Length,
-    compute: (string path) => System.Text.Encoding.UTF8.GetBytes($"{path}@{revision.Value}"));
+    stampOf: frame => frame.Revision,
+    compute: path => {
+        var rev = revision.Value;
+        return (rev, System.Text.Encoding.UTF8.GetBytes($"{path}@{rev}"));
+    });
 
-var length = Memo(() => parsed.Get("readme.md").Length);
+var length = Memo(() => parsed.Get("readme.md").Bytes.Length);
 ```
 
 `MemoTableByStamp` and `MemoTableByStampWeighted` retain the lightweight stamp across payload eviction so

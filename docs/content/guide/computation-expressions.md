@@ -120,7 +120,6 @@ return the derived value (tracking closes automatically before the terminal expr
 let parsedByPath (revision: Signal<int>) (parse: string -> int -> string array) =
     memoTable {
         maxEntries 128
-        stamp Array.length
         let! path = memoTable.key
         and! rev = revision
         return parse path rev
