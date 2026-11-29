@@ -382,21 +382,54 @@ type MemoTable<'K, 'V when 'K: equality>
     let mutable ops: IMemoTableOps<'K, 'V> = Unchecked.defaultof<_>
 
 #if !FABLE_COMPILER && !RANVIER_TRACE
-    static let slotCb =
-        Func<MemoNode, Node, bool>(fun n _child ->
-            (Platform.fastCast<TableSlot<'K, 'V>> n.OwnerMemo).RunDirtyFromNode n
-            false)
+    [<DefaultValue>]
+    static val mutable private slotCbField: Func<MemoNode, Node, bool>
+
+    [<MethodImpl(MethodImplOptions.NoInlining)>]
+    static member private InitSlotCb() =
+        let cb =
+            Func<MemoNode, Node, bool>(fun n _child ->
+                (Platform.fastCast<TableSlot<'K, 'V>> n.OwnerMemo).RunDirtyFromNode n
+                false)
+
+        MemoTable<'K, 'V>.slotCbField <- cb
+        cb
+
+    static member inline private SlotCb =
+        let cb = MemoTable<'K, 'V>.slotCbField
+
+        if obj.ReferenceEquals (cb, null) then
+            MemoTable<'K, 'V>.InitSlotCb()
+        else
+            cb
 #endif
 #if FABLE_COMPILER && RANVIER_TRACE
     static let slotRunFn: MemoNode -> unit =
         fun (n: MemoNode) -> (Platform.fastCast<TableSlot<'K, 'V>> n.OwnerMemo).RunDirtyFromNode n
 #endif
 #if !FABLE_COMPILER && RANVIER_TRACE
-    static let slotRunFn =
-        Action<MemoNode>(fun n -> (Platform.fastCast<TableSlot<'K, 'V>> n.OwnerMemo).RunDirtyFromNode n)
+    [<DefaultValue>]
+    static val mutable private slotRunFnField: Action<MemoNode>
+
+    [<MethodImpl(MethodImplOptions.NoInlining)>]
+    static member private InitSlotRunFn() =
+        let fn =
+            Action<MemoNode>(fun n -> (Platform.fastCast<TableSlot<'K, 'V>> n.OwnerMemo).RunDirtyFromNode n)
+
+        MemoTable<'K, 'V>.slotRunFnField <- fn
+        fn
+
+    static member inline private SlotRunFn =
+        let fn = MemoTable<'K, 'V>.slotRunFnField
+
+        if obj.ReferenceEquals (fn, null) then
+            MemoTable<'K, 'V>.InitSlotRunFn()
+        else
+            fn
 #endif
 
     member internal this.AttachToEnclosingOwner() =
+        ops <- box this :?> IMemoTableOps<'K, 'V>
         let owner = graph.CurrentOwner
         Tracer.OwnerAdopt (owner, scope, false)
         link <- owner.AttachLinked this
@@ -613,7 +646,7 @@ type MemoTable<'K, 'V when 'K: equality>
 
     member private this.NewSlot(key: 'K) : TableSlot<'K, 'V> =
 #if !FABLE_COMPILER && !RANVIER_TRACE
-        let n = MemoNode (graph, ScopeMode.Pure, false, slotCb)
+        let n = MemoNode (graph, ScopeMode.Pure, false, MemoTable<'K, 'V>.SlotCb)
         let slot = ops.CreateTypedSlot (key, n)
         n.OwnerMemo <- box slot
         Tracer.Bind (n.Observers, graph, n.NodeId)
@@ -637,7 +670,11 @@ type MemoTable<'K, 'V when 'K: equality>
         slots.Set (key, slot)
         slot
 #else
+#if FABLE_COMPILER
         let n = MemoNode (graph, ScopeMode.Pure, slotRunFn)
+#else
+        let n = MemoNode (graph, ScopeMode.Pure, MemoTable<'K, 'V>.SlotRunFn)
+#endif
         let slot = ops.CreateTypedSlot (key, n)
         n.OwnerMemo <- box slot
         Tracer.Bind (n.Observers, graph, n.NodeId)
@@ -1421,11 +1458,10 @@ and [<Sealed>] internal ValueMemoTable<'K, 'V when 'K: equality>
         maxDormantNodes: int,
         keyComparer: IEqualityComparer<'K> voption,
         onCycle: ('K -> 'V) voption
-    ) as this =
+    ) =
     inherit MemoTable<'K, 'V>(graph, compute, weighOpt, maxWeight, maxDormantNodes, keyComparer, onCycle)
 
     let safeValueEq = SafeEquality.isSafe valueEqual
-    do this.SetOps (this :> IMemoTableOps<'K, 'V>)
 
     interface IMemoTableOps<'K, 'V> with
         member _.KeepStampOnPayloadEvict = false
@@ -1681,10 +1717,8 @@ and [<Sealed>] internal StampMemoTable<'K, 'V, 'Stamp when 'K: equality>
         maxDormantNodes: int,
         keyComparer: IEqualityComparer<'K> voption,
         onCycle: ('K -> 'V) voption
-    ) as this =
+    ) =
     inherit MemoTable<'K, 'V>(graph, compute, weighOpt, maxWeight, maxDormantNodes, keyComparer, onCycle)
-
-    do this.SetOps (this :> IMemoTableOps<'K, 'V>)
 
     interface IMemoTableOps<'K, 'V> with
         member _.KeepStampOnPayloadEvict = true

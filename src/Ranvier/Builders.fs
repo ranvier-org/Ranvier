@@ -386,12 +386,11 @@ type MemoTableHeader<'Budget, 'Cutoff, 'KeyCmp, 'Dormant, 'Cycle, 'GraphCfg, 'K,
             ExplicitGraph = explicitGraph
         }
 
-/// <summary>Merged input carrier combining <c>memoTable.key</c> and reactive sources via <c>and!</c>.</summary>
-[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
-type TableInput<'K, 'A> =
-    val ReadFn: unit -> 'A
-    val Graph: Graph
-    new(readFn: unit -> 'A, graph: Graph) = { ReadFn = readFn; Graph = graph }
+/// <summary>Zero-allocation merged input contract for <c>MemoTableBuilder.MergeSources</c>.</summary>
+[<EditorBrowsable(EditorBrowsableState.Never)>]
+type ITableInput<'K, 'A> =
+    abstract Graph: Graph
+    abstract ReadTable: unit -> 'A
 
 /// <summary>Step carrier for <c>MemoTableBuilder</c> executing inside a slot's <c>MemoNode</c> without extra nodes.</summary>
 [<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
@@ -433,6 +432,56 @@ module private CeEvalSlot =
     let mutable rootOwner: Owner = Unchecked.defaultof<Owner>
     let mutable hasTableKey = false
     let mutable tableKey: obj = null
+#endif
+
+#if !FABLE_COMPILER
+[<Sealed>]
+type internal CeThreadState() =
+    [<Microsoft.FSharp.Core.DefaultValue>]
+    val mutable HasPrev: bool
+
+    [<Microsoft.FSharp.Core.DefaultValue>]
+    val mutable PrevValue: obj
+
+    [<Microsoft.FSharp.Core.DefaultValue>]
+    val mutable EffectGraph: Graph
+
+    [<Microsoft.FSharp.Core.DefaultValue>]
+    val mutable EffectObserver: obj
+
+    [<Microsoft.FSharp.Core.DefaultValue>]
+    val mutable Phase1Pending: exn
+
+    [<Microsoft.FSharp.Core.DefaultValue>]
+    val mutable HasReactiveBind: bool
+
+    [<Microsoft.FSharp.Core.DefaultValue>]
+    val mutable IsOwning: bool
+
+    [<Microsoft.FSharp.Core.DefaultValue>]
+    val mutable OptionDedup: obj
+
+    [<Microsoft.FSharp.Core.DefaultValue>]
+    val mutable IsProbing: bool
+
+    [<Microsoft.FSharp.Core.DefaultValue>]
+    val mutable RootOwner: Owner
+
+    [<Microsoft.FSharp.Core.DefaultValue>]
+    val mutable HasTableKey: bool
+
+[<AbstractClass; Sealed>]
+type internal CeTableKeySlot<'K> =
+    [<ThreadStatic; Microsoft.FSharp.Core.DefaultValue>]
+    static val mutable private value: 'K
+
+    [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
+    static member internal Get() : 'K =
+        CeTableKeySlot<'K>.value
+
+    [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
+    static member internal Set(v: 'K) : unit =
+        CeTableKeySlot<'K>.value <- v
 #endif
 
 /// <summary>Tracks reentrant reactive computation-expression evaluation state on the current thread.</summary>
@@ -575,40 +624,22 @@ type InternalCeState =
     static val mutable private evalDepth: int
 
     [<ThreadStatic; Microsoft.FSharp.Core.DefaultValue>]
-    static val mutable private hasPrev: bool
+    static val mutable private state: CeThreadState
 
-    [<ThreadStatic; Microsoft.FSharp.Core.DefaultValue>]
-    static val mutable private prevValue: obj
+    [<MethodImpl(MethodImplOptions.NoInlining)>]
+    static member private InitState() : CeThreadState =
+        let s = CeThreadState ()
+        InternalCeState.state <- s
+        s
 
-    [<ThreadStatic; Microsoft.FSharp.Core.DefaultValue>]
-    static val mutable private effectGraph: Graph
+    [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
+    static member private EnsureState() : CeThreadState =
+        let s = InternalCeState.state
 
-    [<ThreadStatic; Microsoft.FSharp.Core.DefaultValue>]
-    static val mutable private effectObserver: obj
-
-    [<ThreadStatic; Microsoft.FSharp.Core.DefaultValue>]
-    static val mutable private phase1Pending: exn
-
-    [<ThreadStatic; Microsoft.FSharp.Core.DefaultValue>]
-    static val mutable private hasReactiveBind: bool
-
-    [<ThreadStatic; Microsoft.FSharp.Core.DefaultValue>]
-    static val mutable private isOwning: bool
-
-    [<ThreadStatic; Microsoft.FSharp.Core.DefaultValue>]
-    static val mutable private optionDedup: obj
-
-    [<ThreadStatic; Microsoft.FSharp.Core.DefaultValue>]
-    static val mutable private isProbing: bool
-
-    [<ThreadStatic; Microsoft.FSharp.Core.DefaultValue>]
-    static val mutable private rootOwner: Owner
-
-    [<ThreadStatic; Microsoft.FSharp.Core.DefaultValue>]
-    static val mutable private hasTableKey: bool
-
-    [<ThreadStatic; Microsoft.FSharp.Core.DefaultValue>]
-    static val mutable private tableKey: obj
+        if obj.ReferenceEquals (s, null) then
+            InternalCeState.InitState ()
+        else
+            s
 
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
     static member private GetIsEvaluating() : bool =
@@ -638,133 +669,256 @@ type InternalCeState =
 
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
     static member SwapPrevious<'U>(prev: 'U voption) : struct (bool * obj) =
-        let saved = struct (InternalCeState.hasPrev, InternalCeState.prevValue)
+        let s = InternalCeState.EnsureState ()
+        let saved = struct (s.HasPrev, s.PrevValue)
 
         match prev with
         | ValueSome v ->
-            InternalCeState.hasPrev <- true
-            InternalCeState.prevValue <- box v
+            s.HasPrev <- true
+            s.PrevValue <- box v
         | ValueNone ->
-            InternalCeState.hasPrev <- false
-            InternalCeState.prevValue <- null
+            s.HasPrev <- false
+            s.PrevValue <- null
 
         saved
 
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
     static member SuspendPrevious() : struct (bool * obj) =
-        let saved = struct (InternalCeState.hasPrev, InternalCeState.prevValue)
-        InternalCeState.hasPrev <- false
-        InternalCeState.prevValue <- null
-        saved
+        let s = InternalCeState.state
+
+        if obj.ReferenceEquals (s, null) then
+            struct (false, null)
+        else
+            let saved = struct (s.HasPrev, s.PrevValue)
+            s.HasPrev <- false
+            s.PrevValue <- null
+            saved
 
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
     static member RestorePrevious(saved: struct (bool * obj)) : unit =
         let struct (hp, pv) = saved
-        InternalCeState.hasPrev <- hp
-        InternalCeState.prevValue <- pv
+        let s = InternalCeState.state
+
+        if not (obj.ReferenceEquals (s, null)) then
+            s.HasPrev <- hp
+            s.PrevValue <- pv
+        elif hp || not (obj.ReferenceEquals (pv, null)) then
+            let s2 = InternalCeState.InitState ()
+            s2.HasPrev <- hp
+            s2.PrevValue <- pv
 
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
     static member ReadPrevious<'U>() : 'U voption =
-        if InternalCeState.hasPrev then
-            ValueSome (unbox<'U> InternalCeState.prevValue)
+        let s = InternalCeState.state
+
+        if not (obj.ReferenceEquals (s, null)) && s.HasPrev then
+            ValueSome (unbox<'U> s.PrevValue)
         else
             ValueNone
 
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
     static member ReadPreviousOr<'U>(seed: 'U) : 'U =
-        if InternalCeState.hasPrev then
-            unbox<'U> InternalCeState.prevValue
+        let s = InternalCeState.state
+
+        if not (obj.ReferenceEquals (s, null)) && s.HasPrev then
+            unbox<'U> s.PrevValue
         else
             seed
 
-    static member CurrentEffectGraph: Graph = InternalCeState.effectGraph
+    static member CurrentEffectGraph: Graph =
+        let s = InternalCeState.state
 
-    static member CurrentEffectObserver: obj = InternalCeState.effectObserver
+        if obj.ReferenceEquals (s, null) then
+            Unchecked.defaultof<Graph>
+        else
+            s.EffectGraph
+
+    static member CurrentEffectObserver: obj =
+        let s = InternalCeState.state
+
+        if obj.ReferenceEquals (s, null) then
+            null
+        else
+            s.EffectObserver
 
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
     static member SwapEffectObserver(g: Graph, obs: obj) : struct (Graph * obj) =
-        let prev = struct (InternalCeState.effectGraph, InternalCeState.effectObserver)
-        InternalCeState.effectGraph <- g
-        InternalCeState.effectObserver <- obs
+        let s = InternalCeState.EnsureState ()
+        let prev = struct (s.EffectGraph, s.EffectObserver)
+        s.EffectGraph <- g
+        s.EffectObserver <- obs
         prev
 
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
     static member RestoreEffectObserver(saved: struct (Graph * obj)) : unit =
         let struct (g, obs) = saved
-        InternalCeState.effectGraph <- g
-        InternalCeState.effectObserver <- obs
+        let s = InternalCeState.EnsureState ()
+        s.EffectGraph <- g
+        s.EffectObserver <- obs
 
-    static member CurrentPhase1Pending: exn = InternalCeState.phase1Pending
+    static member CurrentPhase1Pending: exn =
+        let s = InternalCeState.state
+
+        if obj.ReferenceEquals (s, null) then
+            null
+        else
+            s.Phase1Pending
 
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
     static member SetPhase1Pending(ex: exn) : unit =
-        InternalCeState.phase1Pending <- ex
+        (InternalCeState.EnsureState ()).Phase1Pending <- ex
 
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
     static member SwapPhase1Pending(ex: exn) : exn =
-        let prev = InternalCeState.phase1Pending
-        InternalCeState.phase1Pending <- ex
-        prev
+        let s = InternalCeState.state
 
-    static member HasReactiveBind: bool = InternalCeState.hasReactiveBind
+        if
+            obj.ReferenceEquals (s, null)
+            && obj.ReferenceEquals (ex, null)
+        then
+            null
+        else
+            let s2 =
+                if obj.ReferenceEquals (s, null) then
+                    InternalCeState.InitState ()
+                else
+                    s
+
+            let prev = s2.Phase1Pending
+            s2.Phase1Pending <- ex
+            prev
+
+    static member HasReactiveBind: bool =
+        let s = InternalCeState.state
+
+        not (obj.ReferenceEquals (s, null))
+        && s.HasReactiveBind
 
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
     static member SwapReactiveBind(value: bool) : bool =
-        let prev = InternalCeState.hasReactiveBind
-        InternalCeState.hasReactiveBind <- value
-        prev
+        let s = InternalCeState.state
 
-    static member IsOwning: bool = InternalCeState.isOwning
+        if obj.ReferenceEquals (s, null) && not value then
+            false
+        else
+            let s2 =
+                if obj.ReferenceEquals (s, null) then
+                    InternalCeState.InitState ()
+                else
+                    s
+
+            let prev = s2.HasReactiveBind
+            s2.HasReactiveBind <- value
+            prev
+
+    static member IsOwning: bool =
+        let s = InternalCeState.state
+        not (obj.ReferenceEquals (s, null)) && s.IsOwning
 
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
     static member SwapOwning(value: bool) : bool =
-        let prev = InternalCeState.isOwning
-        InternalCeState.isOwning <- value
-        prev
+        let s = InternalCeState.state
 
-    static member CurrentOptionDedup: obj = InternalCeState.optionDedup
+        if obj.ReferenceEquals (s, null) && not value then
+            false
+        else
+            let s2 =
+                if obj.ReferenceEquals (s, null) then
+                    InternalCeState.InitState ()
+                else
+                    s
+
+            let prev = s2.IsOwning
+            s2.IsOwning <- value
+            prev
+
+    static member CurrentOptionDedup: obj =
+        let s = InternalCeState.state
+
+        if obj.ReferenceEquals (s, null) then
+            null
+        else
+            s.OptionDedup
 
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
     static member SwapOptionDedup(dedup: obj) : obj =
-        let prev = InternalCeState.optionDedup
-        InternalCeState.optionDedup <- dedup
-        prev
+        let s = InternalCeState.state
 
-    static member IsProbing: bool = InternalCeState.isProbing
+        if
+            obj.ReferenceEquals (s, null)
+            && obj.ReferenceEquals (dedup, null)
+        then
+            null
+        else
+            let s2 =
+                if obj.ReferenceEquals (s, null) then
+                    InternalCeState.InitState ()
+                else
+                    s
+
+            let prev = s2.OptionDedup
+            s2.OptionDedup <- dedup
+            prev
+
+    static member IsProbing: bool =
+        let s = InternalCeState.state
+        not (obj.ReferenceEquals (s, null)) && s.IsProbing
 
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
     static member SwapProbing(value: bool) : bool =
-        let prev = InternalCeState.isProbing
-        InternalCeState.isProbing <- value
-        prev
+        let s = InternalCeState.state
 
-    static member CurrentRootOwner: Owner = InternalCeState.rootOwner
+        if obj.ReferenceEquals (s, null) && not value then
+            false
+        else
+            let s2 =
+                if obj.ReferenceEquals (s, null) then
+                    InternalCeState.InitState ()
+                else
+                    s
+
+            let prev = s2.IsProbing
+            s2.IsProbing <- value
+            prev
+
+    static member CurrentRootOwner: Owner =
+        let s = InternalCeState.state
+
+        if obj.ReferenceEquals (s, null) then
+            Unchecked.defaultof<Owner>
+        else
+            s.RootOwner
 
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
     static member SwapRootOwner(owner: Owner) : Owner =
-        let prev = InternalCeState.rootOwner
-        InternalCeState.rootOwner <- owner
+        let s = InternalCeState.EnsureState ()
+        let prev = s.RootOwner
+        s.RootOwner <- owner
         prev
 
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
-    static member SwapTableKey<'K>(key: 'K) : struct (bool * obj) =
-        let saved = struct (InternalCeState.hasTableKey, InternalCeState.tableKey)
-        InternalCeState.hasTableKey <- true
-        InternalCeState.tableKey <- box key
+    static member SwapTableKey<'K>(key: 'K) : struct (bool * 'K) =
+        let s = InternalCeState.EnsureState ()
+        let saved = struct (s.HasTableKey, CeTableKeySlot<'K>.Get())
+        s.HasTableKey <- true
+        CeTableKeySlot<'K>.Set key
         saved
 
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
-    static member RestoreTableKey(saved: struct (bool * obj)) : unit =
+    static member RestoreTableKey<'K>(saved: struct (bool * 'K)) : unit =
         let struct (hk, tk) = saved
-        InternalCeState.hasTableKey <- hk
-        InternalCeState.tableKey <- tk
+        let s = InternalCeState.EnsureState ()
+        s.HasTableKey <- hk
+        CeTableKeySlot<'K>.Set tk
 
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
     static member ReadTableKey<'K>() : 'K =
-        if not InternalCeState.hasTableKey then
+        let s = InternalCeState.state
+
+        if obj.ReferenceEquals (s, null) || not s.HasTableKey then
             invalidOp "memoTable.key cannot be evaluated outside an active memoTable computation."
 
-        unbox<'K> InternalCeState.tableKey
+        CeTableKeySlot<'K>.Get()
 #endif
 
 #if FABLE_COMPILER
@@ -1107,18 +1261,30 @@ type MergedReactive<'A, 'B>(source1: IReactive<'A>, source2: IReactive<'B>) =
         if not (obj.ReferenceEquals (source1.Graph, source2.Graph)) then
             raise (InvalidOperationException UntrackedPhase.crossGraphNodes)
 
-    let keyComparer = CustomKeyMerge.tryMergePair source1 source2
+    let mutable keyCmpInit = false
+
+    let mutable keyComparer: IEqualityComparer<struct ('A * 'B)> =
+        Unchecked.defaultof<_>
+
+    member private _.GetCustomComparer() =
+        if not keyCmpInit then
+            keyComparer <- CustomKeyMerge.tryMergePair source1 source2
+            keyCmpInit <- true
+
+        keyComparer
 
     /// <summary>The left reactive source.</summary>
     member _.Source1 = source1
     /// <summary>The right reactive source.</summary>
     member _.Source2 = source2
 
-    override _.CustomKeyComparerObj = box keyComparer
+    override this.CustomKeyComparerObj = box (this.GetCustomComparer ())
 
-    override _.BuildComponentComparerObj() =
-        if not (Platform.isNull (box keyComparer)) then
-            box keyComparer
+    override this.BuildComponentComparerObj() =
+        let kc = this.GetCustomComparer ()
+
+        if not (Platform.isNull (box kc)) then
+            box kc
         else
             box (CustomKeyMerge.buildPair source1 source2)
 
@@ -1134,7 +1300,6 @@ type MergedReactive<'A, 'B>(source1: IReactive<'A>, source2: IReactive<'B>) =
 type MergedReactive<'A, 'B> =
     val private source1: IReactive<'A>
     val private source2: IReactive<'B>
-    val private keyComparer: IEqualityComparer<struct ('A * 'B)>
 
     /// <summary>Creates a paired reactive descriptor belonging to one graph.</summary>
     new(source1: IReactive<'A>, source2: IReactive<'B>) =
@@ -1147,11 +1312,7 @@ type MergedReactive<'A, 'B> =
         if not (obj.ReferenceEquals (source1.Graph, source2.Graph)) then
             raise (InvalidOperationException UntrackedPhase.crossGraphNodes)
 
-        {
-            source1 = source1
-            source2 = source2
-            keyComparer = CustomKeyMerge.tryMergePair source1 source2
-        }
+        { source1 = source1; source2 = source2 }
 
     /// <summary>The left reactive source.</summary>
     member this.Source1 = this.source1
@@ -1159,13 +1320,110 @@ type MergedReactive<'A, 'B> =
     member this.Source2 = this.source2
 
     interface ICustomKeyReactive with
-        member this.CustomKeyComparerObj = box this.keyComparer
+        member this.CustomKeyComparerObj =
+            box (CustomKeyMerge.tryMergePair this.source1 this.source2)
 
         member this.BuildComponentComparerObj() =
-            if not (Platform.isNull (box this.keyComparer)) then
-                box this.keyComparer
+            let kc = CustomKeyMerge.tryMergePair this.source1 this.source2
+
+            if not (Platform.isNull (box kc)) then
+                box kc
             else
                 box (CustomKeyMerge.buildPair this.source1 this.source2)
+
+    interface IReactive<struct ('A * 'B)> with
+        member this.Graph = this.source1.Graph
+
+        member this.ReadTracked() =
+            let a = this.source1.ReadTracked ()
+            let b = this.source2.ReadTracked ()
+            struct (a, b)
+#endif
+
+/// <summary>Unboxed paired reactive descriptor preserving concrete struct source types across <c>and!</c>.</summary>
+#if FABLE_COMPILER
+[<Sealed; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type MergedPair<'S1, 'S2, 'A, 'B when 'S1 :> IReactive<'A> and 'S2 :> IReactive<'B>>(source1: 'S1, source2: 'S2) =
+    inherit CustomKeyReactiveBase()
+
+    do
+        if isNull (box source1) then
+            nullArg (nameof source1)
+
+        if isNull (box source2) then
+            nullArg (nameof source2)
+
+        if not (obj.ReferenceEquals (source1.Graph, source2.Graph)) then
+            raise (InvalidOperationException UntrackedPhase.crossGraphNodes)
+
+    /// <summary>The left reactive source.</summary>
+    member _.Source1 = source1
+    /// <summary>The right reactive source.</summary>
+    member _.Source2 = source2
+
+    override _.CustomKeyComparerObj =
+        box (CustomKeyMerge.tryMergePair (source1 :> IReactive<'A>) (source2 :> IReactive<'B>))
+
+    override _.BuildComponentComparerObj() =
+        let s1 = source1 :> IReactive<'A>
+        let s2 = source2 :> IReactive<'B>
+        let kc = CustomKeyMerge.tryMergePair s1 s2
+
+        if not (Platform.isNull (box kc)) then
+            box kc
+        else
+            box (CustomKeyMerge.buildPair s1 s2)
+
+    interface IReactive<struct ('A * 'B)> with
+        member _.Graph = source1.Graph
+
+        member _.ReadTracked() =
+            let a = source1.ReadTracked ()
+            let b = source2.ReadTracked ()
+            struct (a, b)
+#else
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type MergedPair<'S1, 'S2, 'A, 'B when 'S1 :> IReactive<'A> and 'S2 :> IReactive<'B>> =
+    val private source1: 'S1
+    val private source2: 'S2
+
+    /// <summary>Creates an unboxed paired reactive descriptor belonging to one graph.</summary>
+    new(source1: 'S1, source2: 'S2) =
+        if
+            not typeof<'S1>.IsValueType
+            && obj.ReferenceEquals (box source1, null)
+        then
+            nullArg (nameof source1)
+
+        if
+            not typeof<'S2>.IsValueType
+            && obj.ReferenceEquals (box source2, null)
+        then
+            nullArg (nameof source2)
+
+        if not (obj.ReferenceEquals (source1.Graph, source2.Graph)) then
+            raise (InvalidOperationException UntrackedPhase.crossGraphNodes)
+
+        { source1 = source1; source2 = source2 }
+
+    /// <summary>The left reactive source.</summary>
+    member this.Source1 = this.source1
+    /// <summary>The right reactive source.</summary>
+    member this.Source2 = this.source2
+
+    interface ICustomKeyReactive with
+        member this.CustomKeyComparerObj =
+            box (CustomKeyMerge.tryMergePair (this.source1 :> IReactive<'A>) (this.source2 :> IReactive<'B>))
+
+        member this.BuildComponentComparerObj() =
+            let s1 = this.source1 :> IReactive<'A>
+            let s2 = this.source2 :> IReactive<'B>
+            let kc = CustomKeyMerge.tryMergePair s1 s2
+
+            if not (Platform.isNull (box kc)) then
+                box kc
+            else
+                box (CustomKeyMerge.buildPair s1 s2)
 
     interface IReactive<struct ('A * 'B)> with
         member this.Graph = this.source1.Graph
@@ -1200,23 +1458,28 @@ type internal ReadingKeyComparer<'T>(innerEq: IEqualityComparer<'T>) =
                  * 397)
                 ^^^ 3
 
-/// <summary>Non-throwing Phase-1 reactive descriptor over <c>ITryReactive&lt;'T&gt;.ReadTryTracked</c>.</summary>
+/// <summary>Non-throwing Phase-1 reactive descriptor over <c>ITryReactive&lt;'T&gt;.ReadTryTracked</c> without boxing struct sources.</summary>
 #if FABLE_COMPILER
 [<Sealed; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
-type ReadingReactive<'T>(source: ITryReactive<'T>) =
+type ReadingReactive<'S, 'T when 'S :> ITryReactive<'T>>(source: 'S) =
     inherit CustomKeyReactiveBase()
 
     do
         if isNull (box source) then
             nullArg (nameof source)
 
-    let keyCmp =
-        ReadingKeyComparer<'T>(source.Graph.EncodedComparer<'T>()) :> IEqualityComparer<Reading<'T>>
+    let mutable keyCmpObj: obj = null
 
-    override _.CustomKeyComparerObj = box keyCmp
+    member private _.GetOrCreateComparerObj() =
+        if Platform.isNull keyCmpObj then
+            keyCmpObj <- box (ReadingKeyComparer<'T>(source.Graph.EncodedComparer<'T>()) :> IEqualityComparer<Reading<'T>>)
 
-    override _.BuildComponentComparerObj() =
-        box keyCmp
+        keyCmpObj
+
+    override this.CustomKeyComparerObj = this.GetOrCreateComparerObj ()
+
+    override this.BuildComponentComparerObj() =
+        this.GetOrCreateComparerObj ()
 
     interface IReactive<Reading<'T>> with
         member _.Graph = source.Graph
@@ -1225,25 +1488,25 @@ type ReadingReactive<'T>(source: ITryReactive<'T>) =
             source.ReadTryTracked ()
 #else
 [<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
-type ReadingReactive<'T> =
-    val private source: ITryReactive<'T>
-    val private keyCmp: IEqualityComparer<Reading<'T>>
+type ReadingReactive<'S, 'T when 'S :> ITryReactive<'T>> =
+    val private source: 'S
 
     /// <summary>Creates a non-throwing <c>Reading&lt;'T&gt;</c> descriptor validating non-null <c>source</c>.</summary>
-    new(source: ITryReactive<'T>) =
-        if isNull (box source) then
+    new(source: 'S) =
+        if
+            not typeof<'S>.IsValueType
+            && obj.ReferenceEquals (box source, null)
+        then
             nullArg (nameof source)
 
-        {
-            source = source
-            keyCmp = ReadingKeyComparer<'T>(source.Graph.EncodedComparer<'T>()) :> IEqualityComparer<Reading<'T>>
-        }
+        { source = source }
 
     interface ICustomKeyReactive with
-        member this.CustomKeyComparerObj = box this.keyCmp
+        member this.CustomKeyComparerObj =
+            box (ReadingKeyComparer<'T>(this.source.Graph.EncodedComparer<'T>()) :> IEqualityComparer<Reading<'T>>)
 
         member this.BuildComponentComparerObj() =
-            box this.keyCmp
+            box (ReadingKeyComparer<'T>(this.source.Graph.EncodedComparer<'T>()) :> IEqualityComparer<Reading<'T>>)
 
     interface IReactive<Reading<'T>> with
         member this.Graph = this.source.Graph
@@ -1252,12 +1515,108 @@ type ReadingReactive<'T> =
             this.source.ReadTryTracked ()
 #endif
 
-/// <summary>Combined row input carrier used exclusively by <c>RowBuilder.MergeSources</c>.</summary>
+/// <summary>Zero-allocation merged row input contract used exclusively by <c>RowBuilder.MergeSources</c>.</summary>
+[<EditorBrowsable(EditorBrowsableState.Never)>]
+type IRowInput<'T> =
+    abstract Graph: Graph
+    abstract ReadRow: unit -> 'T
+
+/// <summary>Row input adapter over <c>unit -&gt; 'A</c>.</summary>
 [<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
-type RowInput<'T> =
-    val ReadFn: unit -> 'T
-    val Graph: Graph
-    new(readFn: unit -> 'T, graph: Graph) = { ReadFn = readFn; Graph = graph }
+type RowFn<'A> =
+    val private fn: unit -> 'A
+    new(fn: unit -> 'A) = { fn = fn }
+
+    interface IRowInput<'A> with
+        member _.Graph = Unchecked.defaultof<Graph>
+
+        member this.ReadRow() =
+            this.fn ()
+
+/// <summary>Row input adapter over an unboxed <c>IReactive&lt;'A&gt;</c> source.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type RowReactive<'S, 'A when 'S :> IReactive<'A>> =
+    val private source: 'S
+    val private graph: Graph
+    new(source: 'S, graph: Graph) = { source = source; graph = graph }
+
+    interface IRowInput<'A> with
+        member this.Graph = this.graph
+
+        member this.ReadRow() =
+            this.source.ReadTracked ()
+
+/// <summary>Unboxed nested pair of two <c>IRowInput</c> carriers.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type RowPair<'I1, 'I2, 'A, 'B when 'I1 :> IRowInput<'A> and 'I2 :> IRowInput<'B>> =
+    val private input1: 'I1
+    val private input2: 'I2
+    val private graph: Graph
+
+    new(input1: 'I1, input2: 'I2, graph: Graph) =
+        {
+            input1 = input1
+            input2 = input2
+            graph = graph
+        }
+
+    /// <summary>Resolved reactive graph when any leaf is reactive, or null otherwise.</summary>
+    member this.Graph = this.graph
+
+    interface IRowInput<struct ('A * 'B)> with
+        member this.Graph = this.graph
+
+        member this.ReadRow() =
+            let a = this.input1.ReadRow ()
+            let b = this.input2.ReadRow ()
+            struct (a, b)
+
+/// <summary>Zero-size <c>ITableInput</c> leaf reading <c>memoTable.key</c>.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type TableKeyLeaf<'K> =
+    interface ITableInput<'K, 'K> with
+        member _.Graph = Unchecked.defaultof<Graph>
+
+        member _.ReadTable() =
+            InternalCeState.ReadTableKey<'K>()
+
+/// <summary>Unboxed <c>ITableInput</c> leaf reading a reactive source.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type TableReactiveLeaf<'S, 'K, 'A when 'S :> IReactive<'A>> =
+    val private source: 'S
+    val private graph: Graph
+    new(source: 'S, graph: Graph) = { source = source; graph = graph }
+
+    interface ITableInput<'K, 'A> with
+        member this.Graph = this.graph
+
+        member this.ReadTable() =
+            this.source.ReadTracked ()
+
+/// <summary>Unboxed nested pair of two <c>ITableInput</c> carriers.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type TablePair<'I1, 'I2, 'K, 'A, 'B when 'I1 :> ITableInput<'K, 'A> and 'I2 :> ITableInput<'K, 'B>> =
+    val private input1: 'I1
+    val private input2: 'I2
+    val private graph: Graph
+
+    new(input1: 'I1, input2: 'I2, graph: Graph) =
+        {
+            input1 = input1
+            input2 = input2
+            graph = graph
+        }
+
+    /// <summary>Resolved reactive graph when any leaf is reactive, or null otherwise.</summary>
+    member this.Graph = this.graph
+
+    interface ITableInput<'K, struct ('A * 'B)> with
+        member this.Graph = this.graph
+
+        member this.ReadTable() =
+            let a = this.input1.ReadTable ()
+            let b = this.input2.ReadTable ()
+            struct (a, b)
 
 /// <summary>Pure <c>IScopeHost</c> raising the supplied violation message if an owned node is created.</summary>
 [<Sealed; NoEquality; NoComparison>]
@@ -1333,7 +1692,7 @@ type CeRuntime =
         Fable.Core.Util.jsNative
 #endif
 
-    static member private PickPureHost(pureKind: int, g: Graph) : IScopeHost =
+    static member internal PickPureHost(pureKind: int, g: Graph) : IScopeHost =
         let fallbackHost =
             if pureKind = 1 then PureCeScopeHost.RowInstance
             elif pureKind = 2 then PureCeScopeHost.AsyncInstance
@@ -1550,8 +1909,29 @@ type CeRuntime =
             InternalCeState.SetPhase1Pending ex
             reraise ()
 
-    static member ReadCeTracked<'K>(source: IReactive<'K>) : 'K =
-        CeRuntime.ReadTrackedOn (source.Graph, source.ReadTracked)
+    static member ReadCeTracked<'S, 'K when 'S :> IReactive<'K>>(source: 'S) : 'K =
+        let g = source.Graph
+        let savedObs = InternalCeState.CurrentEffectObserver
+        let activeObs = g.CurrentObserver
+
+        try
+            if not (Platform.isNull (box activeObs)) then
+                source.ReadTracked ()
+            elif
+                not (Platform.isNull savedObs)
+                && obj.ReferenceEquals (g, InternalCeState.CurrentEffectGraph)
+            then
+                let saved = g.EnterResumeTracked (unbox<IComputation> savedObs)
+
+                try
+                    source.ReadTracked ()
+                finally
+                    g.ExitResumeTracked saved
+            else
+                g.Entered ("A reactive read", fun () -> source.ReadTracked ())
+        with NotReadyException _ as ex ->
+            InternalCeState.SetPhase1Pending ex
+            reraise ()
 
     static member ReadRowFnTracked<'T>(readFn: unit -> 'T) : 'T =
         let g = CeRuntime.TryGetAmbientGraph ()
@@ -1561,15 +1941,38 @@ type CeRuntime =
         else
             readFn ()
 
-    static member ReadRowInputTracked<'T>(explicitGraph: Graph, readFn: unit -> 'T) : 'T =
+    static member private ReadRowInputOn<'I, 'T when 'I :> IRowInput<'T>>(g: Graph, input: 'I) : 'T =
+        let savedObs = InternalCeState.CurrentEffectObserver
+        let activeObs = g.CurrentObserver
+
+        try
+            if not (Platform.isNull (box activeObs)) then
+                input.ReadRow ()
+            elif
+                not (Platform.isNull savedObs)
+                && obj.ReferenceEquals (g, InternalCeState.CurrentEffectGraph)
+            then
+                let saved = g.EnterResumeTracked (unbox<IComputation> savedObs)
+
+                try
+                    input.ReadRow ()
+                finally
+                    g.ExitResumeTracked saved
+            else
+                g.Entered ("A reactive read", fun () -> input.ReadRow ())
+        with NotReadyException _ as ex ->
+            InternalCeState.SetPhase1Pending ex
+            reraise ()
+
+    static member ReadRowInputTracked<'I, 'T when 'I :> IRowInput<'T>>(explicitGraph: Graph, input: 'I) : 'T =
         let g = CeRuntime.TryGetAmbientGraph ()
 
         if not (Platform.isNull (box g)) then
-            CeRuntime.ReadTrackedOn (g, readFn)
+            CeRuntime.ReadRowInputOn<'I, 'T>(g, input)
         elif not (Platform.isNull (box explicitGraph)) then
-            CeRuntime.ReadTrackedOn (explicitGraph, readFn)
+            CeRuntime.ReadRowInputOn<'I, 'T>(explicitGraph, input)
         else
-            readFn ()
+            input.ReadRow ()
 
     static member RequireSameGraph(g1: Graph, g2: Graph) : unit =
         if not (obj.ReferenceEquals (g1, g2)) then
@@ -1585,27 +1988,50 @@ type CeRuntime =
         else
             raise (InvalidOperationException UntrackedPhase.crossGraphNodes)
 
-    static member RowSourceGraph<'T>(source: IReactive<'T>) : Graph =
+    static member RowSourceGraph<'S, 'T when 'S :> IReactive<'T>>(source: 'S) : Graph =
+#if FABLE_COMPILER
         if Platform.isNull (box source) then
             nullArg (nameof source)
+#else
+        if
+            not typeof<'S>.IsValueType
+            && obj.ReferenceEquals (box source, null)
+        then
+            nullArg (nameof source)
+#endif
 
         source.Graph
 
-    static member RowSameReactiveGraph<'A, 'B>(source1: IReactive<'A>, source2: IReactive<'B>) : Graph =
+    static member RowSameReactiveGraph<'S1, 'S2, 'A, 'B when 'S1 :> IReactive<'A> and 'S2 :> IReactive<'B>>(source1: 'S1, source2: 'S2) : Graph =
+#if FABLE_COMPILER
         if Platform.isNull (box source1) then
             nullArg (nameof source1)
 
         if Platform.isNull (box source2) then
             nullArg (nameof source2)
+#else
+        if
+            not typeof<'S1>.IsValueType
+            && obj.ReferenceEquals (box source1, null)
+        then
+            nullArg (nameof source1)
 
-        CeRuntime.RequireSameGraph (source1.Graph, source2.Graph)
-        source1.Graph
+        if
+            not typeof<'S2>.IsValueType
+            && obj.ReferenceEquals (box source2, null)
+        then
+            nullArg (nameof source2)
+#endif
+
+        let g1 = source1.Graph
+        CeRuntime.RequireSameGraph (g1, source2.Graph)
+        g1
 
     static member TryCustomKeyComparer<'K>(source: IReactive<'K>) : IEqualityComparer<'K> voption =
         CustomKeyMerge.tryCustomComparer source
 
-    static member private RunUntrackedContinuationCore<'K, 'T>
-        (pureKind: int, owning: bool, pendingMessage: string, g: Graph, key: 'K, cont: 'K -> 'T)
+    static member inline internal RunUntrackedEvalCore<'T>
+        (pureKind: int, owning: bool, pendingMessage: string, g: Graph, [<InlineIfLambda>] eval: unit -> 'T)
         : 'T =
         let struct (obsGraph, obs) =
             let active = g.CurrentObserver
@@ -1620,9 +2046,44 @@ type CeRuntime =
         try
             try
                 if owning then
-                    g.RunUntrackedWith (cont, key)
+#if FABLE_COMPILER
+                    g.RunUntracked eval
+#else
+                    g.Entered (
+                        "An untracked read",
+                        fun () ->
+                            let saved = g.EnterUntrackedOwning ()
+
+                            try
+                                eval ()
+                            finally
+                                g.LeaveUntrackedOwning saved
+                    )
+#endif
                 else
-                    CeRuntime.RunUntrackedPureBody (pureKind, g, cont, key)
+                    g.Entered (
+                        "An untracked read",
+                        fun () ->
+                            let host = CeRuntime.PickPureHost (pureKind, g)
+#if FABLE_COMPILER
+                            g.RunUntrackedPureArg (host, (fun () -> eval ()), ())
+#else
+                            let hasJournal = not (Platform.isNull g.Journal)
+
+                            if hasJournal then
+                                g.Journal.EnterDerived ()
+
+                            let saved = g.EnterUntrackedPure host
+
+                            try
+                                eval ()
+                            finally
+                                g.LeaveUntrackedPure saved
+
+                                if hasJournal then
+                                    g.Journal.LeaveDerived ()
+#endif
+                    )
             with NotReadyException _ as ex ->
                 if obj.ReferenceEquals (ex, InternalCeState.CurrentPhase1Pending) then
                     reraise ()
@@ -1630,6 +2091,14 @@ type CeRuntime =
                     raise (UntrackedPhase.wrapPending pendingMessage ex)
         finally
             InternalCeState.RestoreEffectObserver prevObs
+
+    static member inline internal RunUntrackedEval<'T>(isRow: bool, owning: bool, g: Graph, [<InlineIfLambda>] eval: unit -> 'T) : 'T =
+        CeRuntime.RunUntrackedEvalCore ((if isRow then 1 else 0), owning, UntrackedPhase.mapPending, g, eval)
+
+    static member private RunUntrackedContinuationCore<'K, 'T>
+        (pureKind: int, owning: bool, pendingMessage: string, g: Graph, key: 'K, cont: 'K -> 'T)
+        : 'T =
+        CeRuntime.RunUntrackedEvalCore (pureKind, owning, pendingMessage, g, fun () -> cont key)
 
     static member RunUntrackedContinuation<'K, 'T>(isRow: bool, owning: bool, g: Graph, key: 'K, cont: 'K -> 'T) : 'T =
         CeRuntime.RunUntrackedContinuationCore ((if isRow then 1 else 0), owning, UntrackedPhase.mapPending, g, key, cont)
@@ -1640,18 +2109,7 @@ type CeRuntime =
     static member RunStreamUntrackedContinuation<'K, 'T>(g: Graph, key: 'K, cont: 'K -> 'T) : 'T =
         CeRuntime.RunUntrackedContinuationCore (0, false, UntrackedPhase.streamOnPending, g, key, cont)
 
-    static member RunRowContinuation<'K, 'V>(explicitGraph: Graph, key: 'K, cont: 'K -> 'V) : 'V =
-        let ambient = CeRuntime.TryGetAmbientGraph ()
-
-        if not (Platform.isNull (box ambient)) then
-            CeRuntime.RunUntrackedContinuation (true, false, ambient, key, cont)
-        elif not (Platform.isNull (box explicitGraph)) then
-            use _ = explicitGraph.Activate ()
-            CeRuntime.RunUntrackedContinuation (true, false, explicitGraph, key, cont)
-        else
-            cont key
-
-    static member EvalRow<'V>(eval: unit -> 'V) : 'V =
+    static member EnterEvalRow() : struct (struct (Graph * obj) * exn * bool) =
         let g = CeRuntime.TryGetAmbientGraph ()
 
         let struct (obsGraph, activeObs) =
@@ -1663,16 +2121,24 @@ type CeRuntime =
         let savedObs = InternalCeState.SwapEffectObserver (obsGraph, activeObs)
         let savedPending = InternalCeState.SwapPhase1Pending null
         let savedProbing = InternalCeState.SwapProbing false
+        struct (savedObs, savedPending, savedProbing)
+
+    static member ExitEvalRow(saved: struct (struct (Graph * obj) * exn * bool)) : unit =
+        let struct (savedObs, savedPending, savedProbing) = saved
+        InternalCeState.SwapProbing savedProbing |> ignore
+
+        InternalCeState.SwapPhase1Pending savedPending
+        |> ignore
+
+        InternalCeState.RestoreEffectObserver savedObs
+
+    static member inline EvalRow<'V>([<InlineIfLambda>] eval: unit -> 'V) : 'V =
+        let saved = CeRuntime.EnterEvalRow ()
 
         try
             eval ()
         finally
-            InternalCeState.SwapProbing savedProbing |> ignore
-
-            InternalCeState.SwapPhase1Pending savedPending
-            |> ignore
-
-            InternalCeState.RestoreEffectObserver savedObs
+            CeRuntime.ExitEvalRow saved
 
     static member EvalStreamBody<'V>(graph: Graph, eval: unit -> 'V) : 'V =
         let savedDepth = InternalCeState.EnterEval ()
@@ -1927,6 +2393,33 @@ type CeRuntime =
             let g = reactive.Graph
             CeRuntime.CreateStaticMemo (g, reactive.ReadTracked, mapping, owning, cmp, keyCmp, dedupObj)
 
+    static member CreateMemoFromMergedPair<'S1, 'S2, 'A, 'B, 'U when 'S1 :> IReactive<'A> and 'S2 :> IReactive<'B>>
+        (merged: MergedPair<'S1, 'S2, 'A, 'B>, mapping: struct ('A * 'B) -> 'U, owning: bool, cmp: IEqualityComparer<'U> voption, dedupObj: obj)
+        : Memo<'U> =
+        let reactive = merged :> IReactive<struct ('A * 'B)>
+        let keyCmp = CeRuntime.TryCustomKeyComparer reactive
+        let src1 = merged.Source1 :> IReactive<'A>
+        let src2 = merged.Source2 :> IReactive<'B>
+
+        if
+            not owning
+            && cmp.IsNone
+            && isNull dedupObj
+            && keyCmp.IsNone
+        then
+            match CeRuntime.TryAsSignal src1, CeRuntime.TryAsSignal src2 with
+            | ValueSome s1, ValueSome s2 -> CombinatorMemos.createSignalMap2 (fun a b -> mapping (struct (a, b))) s1 s2
+            | _ ->
+                match CeRuntime.TryAsMemo src1, CeRuntime.TryAsMemo src2 with
+                | ValueSome m1, ValueSome m2 -> CombinatorMemos.createMemoMap2 (fun a b -> mapping (struct (a, b))) m1 m2
+                | _ ->
+                    let g = reactive.Graph
+
+                    g.Entered ("Creating a node", fun () -> Memo<'U>.CreateOn(g, reactive.ReadTracked, mapping, ScopeMode.Pure, ValueNone))
+        else
+            let g = reactive.Graph
+            CeRuntime.CreateStaticMemo (g, reactive.ReadTracked, mapping, owning, cmp, keyCmp, dedupObj)
+
     static member CreateDynamicMemo<'U>(graph: Graph, eval: unit -> 'U, owning: bool, cmp: IEqualityComparer<'U> voption) : Memo<'U> =
         let mode = if owning then ScopeMode.Owning else ScopeMode.Pure
 
@@ -2170,10 +2663,10 @@ type CeRuntime =
     static member DispatchResultWithCancel<'T>(graph: Graph, ct: CancellationToken, step: unit -> DispatchResult<'T>) : Task<'T> =
         CeRuntime.DispatchStepAsync (graph, ct, fun () -> (step ()).Value)
 
-    static member ReadEffectTracked<'K>(source: IReactive<'K>) : 'K =
-        CeRuntime.ReadCeTracked source
+    static member ReadEffectTracked<'S, 'K when 'S :> IReactive<'K>>(source: 'S) : 'K =
+        CeRuntime.ReadCeTracked<'S, 'K> source
 
-    static member RunEffectContinuation<'K>(source: IReactive<'K>, key: 'K, cont: 'K -> unit) : unit =
+    static member inline internal RunEffectEval<'S, 'K when 'S :> IReactive<'K>>(source: 'S, [<InlineIfLambda>] eval: unit -> unit) : unit =
         let g = source.Graph
 
         let struct (obsGraph, obs) =
@@ -2187,7 +2680,20 @@ type CeRuntime =
         let prevObs = InternalCeState.SwapEffectObserver (obsGraph, obs)
 
         try
-            g.RunUntrackedWith (cont, key)
+#if FABLE_COMPILER
+            g.RunUntracked eval
+#else
+            g.Entered (
+                "An untracked read",
+                fun () ->
+                    let saved = g.EnterUntrackedOwning ()
+
+                    try
+                        eval ()
+                    finally
+                        g.LeaveUntrackedOwning saved
+            )
+#endif
         finally
             InternalCeState.RestoreEffectObserver prevObs
 
@@ -2508,9 +3014,11 @@ type MemoRunner =
         else
             MemoDynamic (Unchecked.defaultof<Graph>, fun () -> CeRuntime.RunUsing (resource, fun () -> (body resource).EvalValue()))
 
-    static member BindSource<'K, 'Key, 'Prev, 'U>(source: IReactive<'K>, f: 'K -> 'U) : MemoStep<NotLeaf<'Key>, BoundPhase, 'Prev, 'U> =
+    static member BindSource<'S, 'K, 'Key, 'Prev, 'U when 'S :> IReactive<'K>>
+        (source: 'S, f: 'K -> 'U)
+        : MemoStep<NotLeaf<'Key>, BoundPhase, 'Prev, 'U> =
         if InternalCeState.IsEvaluating then
-            let key = CeRuntime.ReadCeTracked source
+            let key = CeRuntime.ReadCeTracked<'S, 'K> source
             MemoInline (CeRuntime.RunUntrackedMemoBind (InternalCeState.IsOwning, source.Graph, f, key))
         else
             let g = source.Graph
@@ -2518,14 +3026,16 @@ type MemoRunner =
             MemoStatic (
                 g,
                 fun owning cmp dedup timing ->
+                    let boxed = source :> IReactive<'K>
+
                     match timing with
-                    | ValueSome cfg -> CeRuntime.CreateTimedMemo (source, f, owning, cmp, dedup, cfg)
-                    | ValueNone -> CeRuntime.CreateMemoFromReactive (source, f, owning, cmp, dedup)
+                    | ValueSome cfg -> CeRuntime.CreateTimedMemo (boxed, f, owning, cmp, dedup, cfg)
+                    | ValueNone -> CeRuntime.CreateMemoFromReactive (boxed, f, owning, cmp, dedup)
             )
 
     static member BindSignal<'K, 'Key, 'Prev, 'U>(source: Signal<'K>, f: 'K -> 'U) : MemoStep<NotLeaf<'Key>, BoundPhase, 'Prev, 'U> =
         if InternalCeState.IsEvaluating then
-            let key = CeRuntime.ReadTrackedOn (source.Graph, fun () -> source.Value)
+            let key = CeRuntime.ReadCeTracked<Signal<'K>, 'K> source
             MemoInline (CeRuntime.RunUntrackedMemoBind (InternalCeState.IsOwning, source.Graph, f, key))
         else
             let g = source.Graph
@@ -2544,7 +3054,7 @@ type MemoRunner =
 
     static member BindMemo<'K, 'Key, 'Prev, 'U>(source: Memo<'K>, f: 'K -> 'U) : MemoStep<NotLeaf<'Key>, BoundPhase, 'Prev, 'U> =
         if InternalCeState.IsEvaluating then
-            let key = CeRuntime.ReadTrackedOn (source.Graph, fun () -> source.Value)
+            let key = CeRuntime.ReadCeTracked<Memo<'K>, 'K> source
             MemoInline (CeRuntime.RunUntrackedMemoBind (InternalCeState.IsOwning, source.Graph, f, key))
         else
             let g = source.Graph
@@ -2620,20 +3130,36 @@ type MemoRunner =
                     | ValueNone -> CeRuntime.CreateMemoFromMergedReactive (source, f, owning, cmp, dedup)
             )
 
-    static member BindReactiveStatic<'K, 'Key, 'U>
-        (source: IReactive<'K>, continuation: 'K -> MemoStep<IsLeaf, ColdPhase, NoPrev, 'U>)
+    static member BindMergedPair<'S1, 'S2, 'A, 'B, 'Key, 'Prev, 'U when 'S1 :> IReactive<'A> and 'S2 :> IReactive<'B>>
+        (source: MergedPair<'S1, 'S2, 'A, 'B>, f: struct ('A * 'B) -> 'U)
+        : MemoStep<NotLeaf<'Key>, BoundPhase, 'Prev, 'U> =
+        if InternalCeState.IsEvaluating then
+            let key =
+                CeRuntime.ReadCeTracked<MergedPair<'S1, 'S2, 'A, 'B>, struct ('A * 'B)> source
+
+            MemoInline (CeRuntime.RunUntrackedMemoBind (InternalCeState.IsOwning, source.Source1.Graph, f, key))
+        else
+            let g = source.Source1.Graph
+
+            MemoStatic (
+                g,
+                fun owning cmp dedup timing ->
+                    match timing with
+                    | ValueSome cfg -> CeRuntime.CreateTimedMemo (source :> IReactive<struct ('A * 'B)>, f, owning, cmp, dedup, cfg)
+                    | ValueNone -> CeRuntime.CreateMemoFromMergedPair (source, f, owning, cmp, dedup)
+            )
+
+    static member BindReactiveStatic<'S, 'K, 'Key, 'U when 'S :> IReactive<'K>>
+        (source: 'S, continuation: 'K -> MemoStep<IsLeaf, ColdPhase, NoPrev, 'U>)
         : MemoStep<NotLeaf<'Key>, BoundPhase, NoPrev, 'U> =
-        let run () =
-            let key = CeRuntime.ReadCeTracked source
+        if InternalCeState.IsEvaluating then
+            let key = CeRuntime.ReadCeTracked<'S, 'K> source
             let saved = InternalCeState.SwapReactiveBind true
 
             try
-                CeRuntime.RunUntrackedContinuation (false, InternalCeState.IsOwning, source.Graph, key, fun k -> (continuation k).EvalValue())
+                MemoInline (CeRuntime.RunUntrackedEval (false, InternalCeState.IsOwning, source.Graph, fun () -> (continuation key).EvalValue()))
             finally
                 InternalCeState.SwapReactiveBind saved |> ignore
-
-        if InternalCeState.IsEvaluating then
-            MemoInline (run ())
         else
             let g = source.Graph
 
@@ -2643,26 +3169,34 @@ type MemoRunner =
             MemoStatic (
                 g,
                 fun owning cmp dedup timing ->
+                    let boxed = source :> IReactive<'K>
+
                     match timing with
-                    | ValueSome cfg -> CeRuntime.CreateTimedMemo (source, evalStatic, owning, cmp, dedup, cfg)
-                    | ValueNone -> CeRuntime.CreateMemoFromReactive (source, evalStatic, owning, cmp, dedup)
+                    | ValueSome cfg -> CeRuntime.CreateTimedMemo (boxed, evalStatic, owning, cmp, dedup, cfg)
+                    | ValueNone -> CeRuntime.CreateMemoFromReactive (boxed, evalStatic, owning, cmp, dedup)
             )
 
-    static member BindReactive<'K, 'AnyLeaf, 'Phase, 'Prev, 'U>
-        (source: IReactive<'K>, continuation: 'K -> MemoStep<'AnyLeaf, 'Phase, 'Prev, 'U>)
+    static member BindReactive<'S, 'K, 'AnyLeaf, 'Phase, 'Prev, 'U when 'S :> IReactive<'K>>
+        (source: 'S, continuation: 'K -> MemoStep<'AnyLeaf, 'Phase, 'Prev, 'U>)
         : MemoStep<NotLeaf<DynamicKey>, BoundPhase, 'Prev, 'U> =
-        let run () =
-            let key = CeRuntime.ReadCeTracked source
+        if InternalCeState.IsEvaluating then
+            let key = CeRuntime.ReadCeTracked<'S, 'K> source
             let saved = InternalCeState.SwapReactiveBind true
 
             try
-                CeRuntime.RunUntrackedContinuation (false, InternalCeState.IsOwning, source.Graph, key, fun k -> (continuation k).EvalValue())
+                MemoInline (CeRuntime.RunUntrackedEval (false, InternalCeState.IsOwning, source.Graph, fun () -> (continuation key).EvalValue()))
             finally
                 InternalCeState.SwapReactiveBind saved |> ignore
-
-        if InternalCeState.IsEvaluating then
-            MemoInline (run ())
         else
+            let run () =
+                let key = CeRuntime.ReadCeTracked<'S, 'K> source
+                let saved = InternalCeState.SwapReactiveBind true
+
+                try
+                    CeRuntime.RunUntrackedEval (false, InternalCeState.IsOwning, source.Graph, fun () -> (continuation key).EvalValue())
+                finally
+                    InternalCeState.SwapReactiveBind saved |> ignore
+
             MemoDynamic (source.Graph, run)
 
     static member BindPrevVal<'T, 'InLeaf, 'Phase, 'InnerPrev, 'U>
@@ -2739,6 +3273,9 @@ type EffectRunner =
             EffectDynamicFn (Unchecked.defaultof<Graph>, fun () -> CeRuntime.ProbeDisposed ())
         else
             EffectDynamicFn (Unchecked.defaultof<Graph>, fun () -> CeRuntime.RunUsing (resource, fun () -> (body resource).EvalUnit()))
+
+    static member RunStepCont<'S, 'K, 'L, 'P when 'S :> IReactive<'K>>(source: 'S, key: 'K, continuation: 'K -> EffectStep<'L, 'P>) : unit =
+        CeRuntime.RunEffectEval (source, fun () -> (continuation key).EvalUnit())
 
 /// <summary>Step carrier for <c>BridgeBuilder&lt;'T&gt;</c> supporting static 1-bind/<c>and!</c> and dynamic multi-bind bridges.</summary>
 [<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
@@ -2889,34 +3426,45 @@ type BridgeRunner =
         else
             BridgeDynamic (Unchecked.defaultof<Graph>, fun () -> CeRuntime.RunUsing (resource, fun () -> (body resource).EvalValue()))
 
-    static member BindReturnReactive<'K, 'Key, 'T>(source: IReactive<'K>, f: 'K -> 'T) : BridgeStep<NotLeaf<'Key>, BoundPhase, 'T> =
-        let evalDyn () =
-            let key = CeRuntime.ReadCeTracked source
-            CeRuntime.RunUntrackedPureArg (false, source.Graph, f, key)
-
+    static member BindReturnReactive<'S, 'K, 'Key, 'T when 'S :> IReactive<'K>>(source: 'S, f: 'K -> 'T) : BridgeStep<NotLeaf<'Key>, BoundPhase, 'T> =
         if InternalCeState.IsEvaluating then
-            BridgeInline (evalDyn ())
+            let key = CeRuntime.ReadCeTracked<'S, 'K> source
+            BridgeInline (CeRuntime.RunUntrackedPureArg (false, source.Graph, f, key))
         else
             let g = source.Graph
 
-            BridgeStatic (g, (fun port asNode outCmp timing -> BridgeRunner.CreateStatic (source, f, port, asNode, outCmp, timing)), evalDyn)
+            let evalDyn () =
+                let key = CeRuntime.ReadCeTracked<'S, 'K> source
+                CeRuntime.RunUntrackedPureArg (false, g, f, key)
 
-    static member BindReactiveStatic<'K, 'Key, 'T>
-        (source: IReactive<'K>, continuation: 'K -> BridgeStep<IsLeaf, ColdPhase, 'T>)
+            BridgeStatic (
+                g,
+                (fun port asNode outCmp timing -> BridgeRunner.CreateStatic (source :> IReactive<'K>, f, port, asNode, outCmp, timing)),
+                evalDyn
+            )
+
+    static member BindReactiveStatic<'S, 'K, 'Key, 'T when 'S :> IReactive<'K>>
+        (source: 'S, continuation: 'K -> BridgeStep<IsLeaf, ColdPhase, 'T>)
         : BridgeStep<NotLeaf<'Key>, BoundPhase, 'T> =
-        let evalDyn () =
-            let key = CeRuntime.ReadCeTracked source
+        if InternalCeState.IsEvaluating then
+            let key = CeRuntime.ReadCeTracked<'S, 'K> source
             let saved = InternalCeState.SwapReactiveBind true
 
             try
-                CeRuntime.RunUntrackedContinuation (false, false, source.Graph, key, fun k -> (continuation k).EvalValue())
+                BridgeInline (CeRuntime.RunUntrackedEval (false, false, source.Graph, fun () -> (continuation key).EvalValue()))
             finally
                 InternalCeState.SwapReactiveBind saved |> ignore
-
-        if InternalCeState.IsEvaluating then
-            BridgeInline (evalDyn ())
         else
             let g = source.Graph
+
+            let evalDyn () =
+                let key = CeRuntime.ReadCeTracked<'S, 'K> source
+                let saved = InternalCeState.SwapReactiveBind true
+
+                try
+                    CeRuntime.RunUntrackedEval (false, false, g, fun () -> (continuation key).EvalValue())
+                finally
+                    InternalCeState.SwapReactiveBind saved |> ignore
 
             let evalStatic (k: 'K) : 'T =
                 CeRuntime.SuspendNested (fun () -> (continuation k).EvalValue())
@@ -2933,7 +3481,7 @@ type BridgeRunner =
                     let mutable lastOut = Unchecked.defaultof<'T>
 
                     let act (k: 'K) : unit =
-                        let out = CeRuntime.RunUntrackedContinuation (false, false, g, k, evalStatic)
+                        let out = CeRuntime.RunUntrackedEval (false, false, g, fun () -> evalStatic k)
 
                         if
                             not hasOut
@@ -2943,27 +3491,35 @@ type BridgeRunner =
                             lastOut <- out
                             port.Post out
 
+                    let boxed = source :> IReactive<'K>
+
                     match timing with
-                    | ValueSome cfg -> CeRuntime.CreateTimedEffectOn (source, act, asNode, cfg)
-                    | ValueNone -> CeRuntime.CreateEffectOn (source, act, asNode)),
+                    | ValueSome cfg -> CeRuntime.CreateTimedEffectOn (boxed, act, asNode, cfg)
+                    | ValueNone -> CeRuntime.CreateEffectOn (boxed, act, asNode)),
                 evalDyn
             )
 
-    static member BindReactiveDynamic<'K, 'AnyLeaf, 'Phase, 'T>
-        (source: IReactive<'K>, continuation: 'K -> BridgeStep<'AnyLeaf, 'Phase, 'T>)
+    static member BindReactiveDynamic<'S, 'K, 'AnyLeaf, 'Phase, 'T when 'S :> IReactive<'K>>
+        (source: 'S, continuation: 'K -> BridgeStep<'AnyLeaf, 'Phase, 'T>)
         : BridgeStep<NotLeaf<DynamicKey>, BoundPhase, 'T> =
-        let run () =
-            let key = CeRuntime.ReadCeTracked source
+        if InternalCeState.IsEvaluating then
+            let key = CeRuntime.ReadCeTracked<'S, 'K> source
             let saved = InternalCeState.SwapReactiveBind true
 
             try
-                CeRuntime.RunUntrackedContinuation (false, false, source.Graph, key, fun k -> (continuation k).EvalValue())
+                BridgeInline (CeRuntime.RunUntrackedEval (false, false, source.Graph, fun () -> (continuation key).EvalValue()))
             finally
                 InternalCeState.SwapReactiveBind saved |> ignore
-
-        if InternalCeState.IsEvaluating then
-            BridgeInline (run ())
         else
+            let run () =
+                let key = CeRuntime.ReadCeTracked<'S, 'K> source
+                let saved = InternalCeState.SwapReactiveBind true
+
+                try
+                    CeRuntime.RunUntrackedEval (false, false, source.Graph, fun () -> (continuation key).EvalValue())
+                finally
+                    InternalCeState.SwapReactiveBind saved |> ignore
+
             BridgeDynamic (source.Graph, run)
 
 /// <summary>Step carrier shared by <c>EditableBuilder</c> and <c>DraftBuilder</c>.</summary>
@@ -2996,14 +3552,15 @@ type EditableRunner =
     static member EvalCold<'Prev, 'U>(d: unit -> EditableStep<ColdPhase, 'Prev, 'U>, draft: bool) : Editable<'U> =
         CeRuntime.CreateEditable (Graph.Current, (fun () -> (d ()).EvalValue()), draft)
 
-    static member BindReturnReactive<'K, 'Prev, 'U>(source: IReactive<'K>, f: 'K -> 'U) : EditableStep<BoundPhase, 'Prev, 'U> =
-        let run () =
-            let key = CeRuntime.ReadCeTracked source
-            CeRuntime.RunUntrackedPureArg (false, source.Graph, f, key)
-
+    static member BindReturnReactive<'S, 'K, 'Prev, 'U when 'S :> IReactive<'K>>(source: 'S, f: 'K -> 'U) : EditableStep<BoundPhase, 'Prev, 'U> =
         if InternalCeState.IsEvaluating then
-            EditInline (run ())
+            let key = CeRuntime.ReadCeTracked<'S, 'K> source
+            EditInline (CeRuntime.RunUntrackedPureArg (false, source.Graph, f, key))
         else
+            let run () =
+                let key = CeRuntime.ReadCeTracked<'S, 'K> source
+                CeRuntime.RunUntrackedPureArg (false, source.Graph, f, key)
+
             EditDynamic (source.Graph, run)
 
     static member BindReturnPrevVal<'T, 'Phase, 'U>(prev: 'T, f: 'T -> 'U) : EditableStep<'Phase, WithPrev, 'U> =
@@ -3012,21 +3569,27 @@ type EditableRunner =
         else
             EditInline (f prev)
 
-    static member BindReactive<'K, 'Phase, 'Prev, 'U>
-        (source: IReactive<'K>, continuation: 'K -> EditableStep<'Phase, 'Prev, 'U>)
+    static member BindReactive<'S, 'K, 'Phase, 'Prev, 'U when 'S :> IReactive<'K>>
+        (source: 'S, continuation: 'K -> EditableStep<'Phase, 'Prev, 'U>)
         : EditableStep<BoundPhase, 'Prev, 'U> =
-        let run () =
-            let key = CeRuntime.ReadCeTracked source
+        if InternalCeState.IsEvaluating then
+            let key = CeRuntime.ReadCeTracked<'S, 'K> source
             let saved = InternalCeState.SwapReactiveBind true
 
             try
-                CeRuntime.RunUntrackedContinuation (false, false, source.Graph, key, fun k -> (continuation k).EvalValue())
+                EditInline (CeRuntime.RunUntrackedEval (false, false, source.Graph, fun () -> (continuation key).EvalValue()))
             finally
                 InternalCeState.SwapReactiveBind saved |> ignore
-
-        if InternalCeState.IsEvaluating then
-            EditInline (run ())
         else
+            let run () =
+                let key = CeRuntime.ReadCeTracked<'S, 'K> source
+                let saved = InternalCeState.SwapReactiveBind true
+
+                try
+                    CeRuntime.RunUntrackedEval (false, false, source.Graph, fun () -> (continuation key).EvalValue())
+                finally
+                    InternalCeState.SwapReactiveBind saved |> ignore
+
             EditDynamic (source.Graph, run)
 
     static member BindPrevVal<'T, 'Phase, 'InnerPrev, 'U>
@@ -3161,24 +3724,28 @@ type BoundaryRunner =
         else
             BoundaryDynamic (Unchecked.defaultof<Graph>, fun () -> CeRuntime.RunUsing (resource, fun () -> (body resource).EvalValue()))
 
-    static member BindReturnReactive<'K, 'U>(source: IReactive<'K>, f: 'K -> 'U) : BoundaryStep<BoundPhase, 'U> =
-        let run () =
-            let key = CeRuntime.ReadCeTracked source
-            CeRuntime.RunUntrackedBoundaryArg (source.Graph, f, key)
-
+    static member BindReturnReactive<'S, 'K, 'U when 'S :> IReactive<'K>>(source: 'S, f: 'K -> 'U) : BoundaryStep<BoundPhase, 'U> =
         if InternalCeState.IsEvaluating then
-            BoundaryInline (run ())
+            let key = CeRuntime.ReadCeTracked<'S, 'K> source
+            BoundaryInline (CeRuntime.RunUntrackedBoundaryArg (source.Graph, f, key))
         else
+            let run () =
+                let key = CeRuntime.ReadCeTracked<'S, 'K> source
+                CeRuntime.RunUntrackedBoundaryArg (source.Graph, f, key)
+
             BoundaryDynamic (source.Graph, run)
 
-    static member BindReactive<'K, 'Phase, 'U>(source: IReactive<'K>, continuation: 'K -> BoundaryStep<'Phase, 'U>) : BoundaryStep<BoundPhase, 'U> =
-        let run () =
-            let key = CeRuntime.ReadCeTracked source
-            CeRuntime.RunUntrackedContinuation (false, true, source.Graph, key, fun k -> (continuation k).EvalValue())
-
+    static member BindReactive<'S, 'K, 'Phase, 'U when 'S :> IReactive<'K>>
+        (source: 'S, continuation: 'K -> BoundaryStep<'Phase, 'U>)
+        : BoundaryStep<BoundPhase, 'U> =
         if InternalCeState.IsEvaluating then
-            BoundaryInline (run ())
+            let key = CeRuntime.ReadCeTracked<'S, 'K> source
+            BoundaryInline (CeRuntime.RunUntrackedEval (false, true, source.Graph, fun () -> (continuation key).EvalValue()))
         else
+            let run () =
+                let key = CeRuntime.ReadCeTracked<'S, 'K> source
+                CeRuntime.RunUntrackedEval (false, true, source.Graph, fun () -> (continuation key).EvalValue())
+
             BoundaryDynamic (source.Graph, run)
 
 /// <summary>Step carrier for <c>RowBuilder</c> returning <c>unit -&gt; 'V</c> without extra nodes.</summary>
@@ -3191,6 +3758,17 @@ type RowStep<'Phase, 'V> =
         match this with
         | RowReadyVal v -> v
         | RowThunk f -> f ()
+
+    static member RunCont<'K>(explicitGraph: Graph, key: 'K, cont: 'K -> RowStep<'Phase, 'V>) : 'V =
+        let ambient = CeRuntime.TryGetAmbientGraph ()
+
+        if not (Platform.isNull (box ambient)) then
+            CeRuntime.RunUntrackedEval (true, false, ambient, fun () -> (cont key).EvalValue())
+        elif not (Platform.isNull (box explicitGraph)) then
+            use _ = explicitGraph.Activate ()
+            CeRuntime.RunUntrackedEval (true, false, explicitGraph, fun () -> (cont key).EvalValue())
+        else
+            (cont key).EvalValue()
 
 /// <summary>Static builder support for <c>MemoTableBuilder</c> per-key slot execution and table construction.</summary>
 [<AbstractClass; Sealed; EditorBrowsable(EditorBrowsableState.Never)>]
@@ -3209,17 +3787,48 @@ type TableRunner =
         let g = TableRunner.ActiveGraph explicitGraph
 
         if not (Platform.isNull (box g)) then
-            CeRuntime.RunUntrackedContinuation (true, false, g, arg, f)
+            CeRuntime.RunUntrackedEval (true, false, g, fun () -> f arg)
         else
             f arg
 
-    static member ReadInputTracked<'A>(explicitGraph: Graph, readFn: unit -> 'A) : 'A =
+    static member RunClosedStep<'A, 'P, 'K, 'V>(explicitGraph: Graph, arg: 'A, cont: 'A -> TableStep<'P, 'K, 'V>) : 'V =
         let g = TableRunner.ActiveGraph explicitGraph
 
         if not (Platform.isNull (box g)) then
-            CeRuntime.ReadTrackedOn (g, readFn)
+            CeRuntime.RunUntrackedEval (true, false, g, fun () -> (cont arg).EvalValue())
         else
-            readFn ()
+            (cont arg).EvalValue()
+
+    static member private ReadTableInputOn<'I, 'K, 'A when 'I :> ITableInput<'K, 'A>>(g: Graph, input: 'I) : 'A =
+        let savedObs = InternalCeState.CurrentEffectObserver
+        let activeObs = g.CurrentObserver
+
+        try
+            if not (Platform.isNull (box activeObs)) then
+                input.ReadTable ()
+            elif
+                not (Platform.isNull savedObs)
+                && obj.ReferenceEquals (g, InternalCeState.CurrentEffectGraph)
+            then
+                let saved = g.EnterResumeTracked (unbox<IComputation> savedObs)
+
+                try
+                    input.ReadTable ()
+                finally
+                    g.ExitResumeTracked saved
+            else
+                g.Entered ("A reactive read", fun () -> input.ReadTable ())
+        with NotReadyException _ as ex ->
+            InternalCeState.SetPhase1Pending ex
+            reraise ()
+
+    static member ReadInputTracked<'I, 'K, 'A when 'I :> ITableInput<'K, 'A>>(explicitGraph: Graph, input: 'I) : 'A =
+        let g = TableRunner.ActiveGraph explicitGraph
+
+        if not (Platform.isNull (box g)) then
+            TableRunner.ReadTableInputOn<'I, 'K, 'A>(g, input)
+        else
+            input.ReadTable ()
 
     static member UsingStep<'D, 'P, 'OutPhase, 'K, 'V when 'D :> IDisposable>
         (resource: 'D, body: 'D -> TableStep<'P, 'K, 'V>)
@@ -3231,73 +3840,81 @@ type TableRunner =
             TableThunk (Unchecked.defaultof<Graph>, fun () -> CeRuntime.RunUsing (resource, fun () -> (body resource).EvalValue()))
 
     static member BindReturnKey<'K, 'V>(f: 'K -> 'V) : TableStep<BoundPhase, 'K, 'V> =
-        let run () =
-            let k = InternalCeState.ReadTableKey<'K>()
-            TableRunner.RunClosed (Unchecked.defaultof<Graph>, k, f)
-
         if InternalCeState.IsEvaluating then
-            TableReadyVal (run ())
+            let k = InternalCeState.ReadTableKey<'K>()
+            TableReadyVal (TableRunner.RunClosed (Unchecked.defaultof<Graph>, k, f))
         else
+            let run () =
+                let k = InternalCeState.ReadTableKey<'K>()
+                TableRunner.RunClosed (Unchecked.defaultof<Graph>, k, f)
+
             TableThunk (Unchecked.defaultof<Graph>, run)
 
     static member BindKey<'P, 'K, 'V>(continuation: 'K -> TableStep<'P, 'K, 'V>) : TableStep<BoundPhase, 'K, 'V> =
-        let run () =
-            let k = InternalCeState.ReadTableKey<'K>()
-            (continuation k).EvalValue()
-
         if InternalCeState.IsEvaluating then
-            TableReadyVal (run ())
+            let k = InternalCeState.ReadTableKey<'K>()
+            TableReadyVal ((continuation k).EvalValue())
         else
+            let run () =
+                let k = InternalCeState.ReadTableKey<'K>()
+                (continuation k).EvalValue()
+
             TableThunk (Unchecked.defaultof<Graph>, run)
 
-    static member BindReturnReactive<'A, 'K, 'V>(source: IReactive<'A>, f: 'A -> 'V) : TableStep<BoundPhase, 'K, 'V> =
-        let g = CeRuntime.RowSourceGraph source
-
-        let run () =
-            let a = CeRuntime.ReadCeTracked source
-            TableRunner.RunClosed (g, a, f)
+    static member BindReturnReactive<'S, 'A, 'K, 'V when 'S :> IReactive<'A>>(source: 'S, f: 'A -> 'V) : TableStep<BoundPhase, 'K, 'V> =
+        let g = CeRuntime.RowSourceGraph<'S, 'A> source
 
         if InternalCeState.IsEvaluating then
-            TableReadyVal (run ())
+            let a = CeRuntime.ReadCeTracked<'S, 'A> source
+            TableReadyVal (TableRunner.RunClosed (g, a, f))
         else
+            let run () =
+                let a = CeRuntime.ReadCeTracked<'S, 'A> source
+                TableRunner.RunClosed (g, a, f)
+
             TableThunk (g, run)
 
-    static member BindReactive<'A, 'P, 'K, 'V>(source: IReactive<'A>, continuation: 'A -> TableStep<'P, 'K, 'V>) : TableStep<BoundPhase, 'K, 'V> =
-        let g = CeRuntime.RowSourceGraph source
-
-        let run () =
-            let a = CeRuntime.ReadCeTracked source
-            TableRunner.RunClosed (g, a, fun x -> (continuation x).EvalValue())
+    static member BindReactive<'S, 'A, 'P, 'K, 'V when 'S :> IReactive<'A>>
+        (source: 'S, continuation: 'A -> TableStep<'P, 'K, 'V>)
+        : TableStep<BoundPhase, 'K, 'V> =
+        let g = CeRuntime.RowSourceGraph<'S, 'A> source
 
         if InternalCeState.IsEvaluating then
-            TableReadyVal (run ())
+            let a = CeRuntime.ReadCeTracked<'S, 'A> source
+            TableReadyVal (TableRunner.RunClosedStep (g, a, continuation))
         else
+            let run () =
+                let a = CeRuntime.ReadCeTracked<'S, 'A> source
+                TableRunner.RunClosedStep (g, a, continuation)
+
             TableThunk (g, run)
 
-    static member BindReturnInput<'A, 'K, 'V>(input: TableInput<'K, 'A>, f: 'A -> 'V) : TableStep<BoundPhase, 'K, 'V> =
+    static member BindReturnInput<'I, 'A, 'K, 'V when 'I :> ITableInput<'K, 'A>>(input: 'I, f: 'A -> 'V) : TableStep<BoundPhase, 'K, 'V> =
         let g = input.Graph
-        let readFn = input.ReadFn
-
-        let run () =
-            let a = TableRunner.ReadInputTracked (g, readFn)
-            TableRunner.RunClosed (g, a, f)
 
         if InternalCeState.IsEvaluating then
-            TableReadyVal (run ())
+            let a = TableRunner.ReadInputTracked<'I, 'K, 'A>(g, input)
+            TableReadyVal (TableRunner.RunClosed (g, a, f))
         else
+            let run () =
+                let a = TableRunner.ReadInputTracked<'I, 'K, 'A>(g, input)
+                TableRunner.RunClosed (g, a, f)
+
             TableThunk (g, run)
 
-    static member BindInput<'A, 'P, 'K, 'V>(input: TableInput<'K, 'A>, continuation: 'A -> TableStep<'P, 'K, 'V>) : TableStep<BoundPhase, 'K, 'V> =
+    static member BindInput<'I, 'A, 'P, 'K, 'V when 'I :> ITableInput<'K, 'A>>
+        (input: 'I, continuation: 'A -> TableStep<'P, 'K, 'V>)
+        : TableStep<BoundPhase, 'K, 'V> =
         let g = input.Graph
-        let readFn = input.ReadFn
-
-        let run () =
-            let a = TableRunner.ReadInputTracked (g, readFn)
-            TableRunner.RunClosed (g, a, fun x -> (continuation x).EvalValue())
 
         if InternalCeState.IsEvaluating then
-            TableReadyVal (run ())
+            let a = TableRunner.ReadInputTracked<'I, 'K, 'A>(g, input)
+            TableReadyVal (TableRunner.RunClosedStep (g, a, continuation))
         else
+            let run () =
+                let a = TableRunner.ReadInputTracked<'I, 'K, 'A>(g, input)
+                TableRunner.RunClosedStep (g, a, continuation)
+
             TableThunk (g, run)
 
     static member private ResolveGraph<'Phase, 'K, 'V>(explicitGraph: Graph, body: unit -> TableStep<'Phase, 'K, 'V>) : Graph =
@@ -3865,25 +4482,25 @@ type AsyncRunner =
             if not handoff then
                 CeRuntime.DisposeResource enumerator
 
-    static member BindReturnReactive<'K, 'Key, 'U>(source: IReactive<'K>, f: 'K -> 'U) : AsyncStep<NotLeaf<'Key>, BoundPhase, 'U> =
+    static member BindReturnReactive<'S, 'K, 'Key, 'U when 'S :> IReactive<'K>>(source: 'S, f: 'K -> 'U) : AsyncStep<NotLeaf<'Key>, BoundPhase, 'U> =
         if InternalCeState.IsEvaluating then
-            let key = CeRuntime.ReadCeTracked source
+            let key = CeRuntime.ReadCeTracked<'S, 'K> source
             AsyncInline (CeRuntime.RunAsyncUntrackedArg (InternalCeState.IsOwning, source.Graph, f, key))
         else
             let build (k: 'K) (_prev: Previous<'U>) (_ct: CancellationToken) : Task<'U> =
                 Task.FromResult (CeRuntime.SuspendNested (fun () -> f k))
 
             let evalDyn (_prev: Previous<'U>) (_ct: CancellationToken) : AsyncEval<'U> =
-                let key = CeRuntime.ReadCeTracked source
+                let key = CeRuntime.ReadCeTracked<'S, 'K> source
                 AsyncEvalSync (CeRuntime.RunAsyncUntrackedArg (InternalCeState.IsOwning, source.Graph, f, key))
 
-            AsyncStatic (AsyncOnFactory<'K, 'U>(source, build) :> IAsyncStaticFactory<'U>, evalDyn)
+            AsyncStatic (AsyncOnFactory<'K, 'U>(source :> IReactive<'K>, build) :> IAsyncStaticFactory<'U>, evalDyn)
 
-    static member BindReactiveStatic<'K, 'Key, 'U>
-        (source: IReactive<'K>, continuation: 'K -> AsyncStep<IsLeaf, ColdPhase, 'U>)
+    static member BindReactiveStatic<'S, 'K, 'Key, 'U when 'S :> IReactive<'K>>
+        (source: 'S, continuation: 'K -> AsyncStep<IsLeaf, ColdPhase, 'U>)
         : AsyncStep<NotLeaf<'Key>, BoundPhase, 'U> =
         let evalDyn (prev: Previous<'U>) (ct: CancellationToken) : AsyncEval<'U> =
-            let key = CeRuntime.ReadCeTracked source
+            let key = CeRuntime.ReadCeTracked<'S, 'K> source
             CeRuntime.RunAsyncUntrackedContinuation (InternalCeState.IsOwning, source.Graph, key, fun k -> (continuation k).EvalAsync(prev, ct))
 
         if InternalCeState.IsEvaluating then
@@ -3892,13 +4509,13 @@ type AsyncRunner =
             let build (k: 'K) (prev: Previous<'U>) (ct: CancellationToken) : Task<'U> =
                 CeRuntime.SuspendNested (fun () -> AsyncRunner.EvalTask (fun () -> (continuation k).EvalAsync(prev, ct)))
 
-            AsyncStatic (AsyncOnFactory<'K, 'U>(source, build) :> IAsyncStaticFactory<'U>, evalDyn)
+            AsyncStatic (AsyncOnFactory<'K, 'U>(source :> IReactive<'K>, build) :> IAsyncStaticFactory<'U>, evalDyn)
 
-    static member BindReactiveDynamic<'K, 'AnyLeaf, 'ContPhase, 'U>
-        (source: IReactive<'K>, continuation: 'K -> AsyncStep<'AnyLeaf, 'ContPhase, 'U>)
+    static member BindReactiveDynamic<'S, 'K, 'AnyLeaf, 'ContPhase, 'U when 'S :> IReactive<'K>>
+        (source: 'S, continuation: 'K -> AsyncStep<'AnyLeaf, 'ContPhase, 'U>)
         : AsyncStep<NotLeaf<DynamicKey>, BoundPhase, 'U> =
         let evalDyn (prev: Previous<'U>) (ct: CancellationToken) : AsyncEval<'U> =
-            let key = CeRuntime.ReadCeTracked source
+            let key = CeRuntime.ReadCeTracked<'S, 'K> source
             let saved = InternalCeState.SwapReactiveBind true
 
             try
@@ -4286,25 +4903,27 @@ type StreamRunner =
         else
             StreamDynamic (Unchecked.defaultof<Graph>, fun ct -> CeRuntime.RunUsing (resource, fun () -> (body resource).EvalResult(ct)))
 
-    static member BindReturnReactive<'K, 'Key, 'T>(source: IReactive<'K>, f: 'K -> StreamSource<'T>) : StreamStep<NotLeaf<'Key>, BoundPhase, 'T> =
+    static member BindReturnReactive<'S, 'K, 'Key, 'T when 'S :> IReactive<'K>>
+        (source: 'S, f: 'K -> StreamSource<'T>)
+        : StreamStep<NotLeaf<'Key>, BoundPhase, 'T> =
         if InternalCeState.IsEvaluating then
-            let key = CeRuntime.ReadCeTracked source
+            let key = CeRuntime.ReadCeTracked<'S, 'K> source
             StreamReady (CeRuntime.RunStreamUntrackedArg (source.Graph, f, key))
         else
             let build (k: 'K) (_ct: CancellationToken) : StreamSource<'T> =
                 CeRuntime.SuspendNested (fun () -> f k)
 
             let evalDyn (_ct: CancellationToken) : StreamEval<'T> =
-                let key = CeRuntime.ReadCeTracked source
+                let key = CeRuntime.ReadCeTracked<'S, 'K> source
                 StreamEvalSource (CeRuntime.RunStreamUntrackedArg (source.Graph, f, key))
 
-            StreamStatic (StreamOnFactory<'K, 'T>(source, build) :> IStreamStaticFactory<'T>, evalDyn)
+            StreamStatic (StreamOnFactory<'K, 'T>(source :> IReactive<'K>, build) :> IStreamStaticFactory<'T>, evalDyn)
 
-    static member BindReactiveStatic<'K, 'Key, 'T>
-        (source: IReactive<'K>, continuation: 'K -> StreamStep<IsLeaf, ColdPhase, 'T>)
+    static member BindReactiveStatic<'S, 'K, 'Key, 'T when 'S :> IReactive<'K>>
+        (source: 'S, continuation: 'K -> StreamStep<IsLeaf, ColdPhase, 'T>)
         : StreamStep<NotLeaf<'Key>, BoundPhase, 'T> =
         let evalDyn (ct: CancellationToken) : StreamEval<'T> =
-            let key = CeRuntime.ReadCeTracked source
+            let key = CeRuntime.ReadCeTracked<'S, 'K> source
             CeRuntime.RunStreamUntrackedContinuation (source.Graph, key, fun k -> (continuation k).EvalResult(ct))
 
         if InternalCeState.IsEvaluating then
@@ -4313,13 +4932,13 @@ type StreamRunner =
             let build (k: 'K) (ct: CancellationToken) : StreamSource<'T> =
                 CeRuntime.SuspendNested (fun () -> (continuation k).EvalSource(ct))
 
-            StreamStatic (StreamOnFactory<'K, 'T>(source, build) :> IStreamStaticFactory<'T>, evalDyn)
+            StreamStatic (StreamOnFactory<'K, 'T>(source :> IReactive<'K>, build) :> IStreamStaticFactory<'T>, evalDyn)
 
-    static member BindReactiveDynamic<'K, 'AnyLeaf, 'ContPhase, 'T>
-        (source: IReactive<'K>, continuation: 'K -> StreamStep<'AnyLeaf, 'ContPhase, 'T>)
+    static member BindReactiveDynamic<'S, 'K, 'AnyLeaf, 'ContPhase, 'T when 'S :> IReactive<'K>>
+        (source: 'S, continuation: 'K -> StreamStep<'AnyLeaf, 'ContPhase, 'T>)
         : StreamStep<NotLeaf<DynamicKey>, BoundPhase, 'T> =
         let evalDyn (ct: CancellationToken) : StreamEval<'T> =
-            let key = CeRuntime.ReadCeTracked source
+            let key = CeRuntime.ReadCeTracked<'S, 'K> source
             let saved = InternalCeState.SwapReactiveBind true
 
             try
@@ -4547,10 +5166,6 @@ type MemoBuilder() =
         MergedMemos<'A, 'B>(source1, source2)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: IReactive<'A>, source2: IReactive<'B>) : MergedReactive<'A, 'B> =
-        MergedReactive<'A, 'B>(source1, source2)
-
-    [<EditorBrowsable(EditorBrowsableState.Never)>]
     member inline _.BindReturn(source: Signal<'K>, f: 'K -> 'U) : MemoStep<NotLeaf<'Key>, BoundPhase, 'Prev, 'U> =
         MemoRunner.BindSignal (source, f)
 
@@ -4571,8 +5186,10 @@ type MemoBuilder() =
         MemoRunner.BindMergedReactive (source, f)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.BindReturn(source: IReactive<'K>, f: 'K -> 'U) : MemoStep<NotLeaf<'Key>, BoundPhase, 'Prev, 'U> =
-        MemoRunner.BindSource (source, f)
+    member inline _.BindReturn<'S1, 'S2, 'A, 'B, 'Key, 'Prev, 'U when 'S1 :> IReactive<'A> and 'S2 :> IReactive<'B>>
+        (source: MergedPair<'S1, 'S2, 'A, 'B>, f: struct ('A * 'B) -> 'U)
+        : MemoStep<NotLeaf<'Key>, BoundPhase, 'Prev, 'U> =
+        MemoRunner.BindMergedPair<'S1, 'S2, 'A, 'B, 'Key, 'Prev, 'U>(source, f)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
     member inline _.BindReturn(_token: MemoPreviousToken, f: 'U voption -> 'U) : MemoStep<'Leaf, 'Phase, WithPrev, 'U> =
@@ -4583,10 +5200,10 @@ type MemoBuilder() =
         MemoRunner.BindReturnPrevVal (InternalCeState.ReadPreviousOr token.Seed, f)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.Bind
-        (source: IReactive<'K>, continuation: 'K -> MemoStep<IsLeaf, ColdPhase, NoPrev, 'U>)
+    member inline _.Bind<'S, 'K, 'Key, 'U when 'S :> IReactive<'K>>
+        (source: 'S, continuation: 'K -> MemoStep<IsLeaf, ColdPhase, NoPrev, 'U>)
         : MemoStep<NotLeaf<'Key>, BoundPhase, NoPrev, 'U> =
-        MemoRunner.BindReactiveStatic (source, continuation)
+        MemoRunner.BindReactiveStatic<'S, 'K, 'Key, 'U>(source, continuation)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
     member inline _.Bind
@@ -4602,7 +5219,9 @@ type MemoBuilder() =
         MemoRunner.BindPrevVal (seed, (fun () -> InternalCeState.ReadPreviousOr seed), continuation)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.Bind(source: IReactive<'K>, continuation: 'K -> MemoTail<IsLeaf, ColdPhase, 'U>) : MemoTail<NotLeaf<'Key>, BoundPhase, 'U> =
+    member inline _.Bind<'S, 'K, 'Key, 'U when 'S :> IReactive<'K>>
+        (source: 'S, continuation: 'K -> MemoTail<IsLeaf, ColdPhase, 'U>)
+        : MemoTail<NotLeaf<'Key>, BoundPhase, 'U> =
         let g = source.Graph
 
         let binder (k: 'K) =
@@ -4611,9 +5230,11 @@ type MemoBuilder() =
         TailStatic (
             g,
             fun cmp timing ->
+                let boxed = source :> IReactive<'K>
+
                 match timing with
-                | ValueSome cfg -> CeRuntime.CreateTimedTail (source, binder, cmp, cfg)
-                | ValueNone -> CeRuntime.CreateStaticTail (source, binder, cmp)
+                | ValueSome cfg -> CeRuntime.CreateTimedTail (boxed, binder, cmp, cfg)
+                | ValueNone -> CeRuntime.CreateStaticTail (boxed, binder, cmp)
         )
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
@@ -4802,17 +5423,12 @@ type EffectBuilder() =
         MergedMemos<'A, 'B>(source1, source2)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: IReactive<'A>, source2: IReactive<'B>) : MergedReactive<'A, 'B> =
-        MergedReactive<'A, 'B>(source1, source2)
-
-    [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.Bind(source: IReactive<'K>, continuation: 'K -> EffectStep<IsLeaf, 'ContPhase>) : EffectStep<NotLeaf<'Key>, BoundPhase> =
-        let evalDyn () =
-            let key = CeRuntime.ReadEffectTracked source
-            CeRuntime.RunEffectContinuation (source, key, fun k -> (continuation k).EvalUnit())
-
+    member inline _.Bind<'S, 'K, 'ContPhase, 'Key when 'S :> IReactive<'K>>
+        (source: 'S, continuation: 'K -> EffectStep<IsLeaf, 'ContPhase>)
+        : EffectStep<NotLeaf<'Key>, BoundPhase> =
         if InternalCeState.IsEvaluating then
-            evalDyn ()
+            let key = CeRuntime.ReadEffectTracked<'S, 'K> source
+            EffectRunner.RunStepCont<'S, 'K, IsLeaf, 'ContPhase>(source, key, continuation)
             EffectUnit
         else
             let g = source.Graph
@@ -4820,12 +5436,18 @@ type EffectBuilder() =
             let act (k: 'K) =
                 (continuation k).EvalUnit()
 
+            let evalDyn () =
+                let key = CeRuntime.ReadEffectTracked<'S, 'K> source
+                EffectRunner.RunStepCont<'S, 'K, IsLeaf, 'ContPhase>(source, key, continuation)
+
             EffectStatic (
                 g,
                 (fun asNode timing ->
+                    let boxed = source :> IReactive<'K>
+
                     match timing with
-                    | ValueSome cfg -> CeRuntime.CreateTimedEffectOn (source, act, asNode, cfg)
-                    | ValueNone -> CeRuntime.CreateEffectOn (source, act, asNode)),
+                    | ValueSome cfg -> CeRuntime.CreateTimedEffectOn (boxed, act, asNode, cfg)
+                    | ValueNone -> CeRuntime.CreateEffectOn (boxed, act, asNode)),
                 evalDyn
             )
 
@@ -4913,12 +5535,8 @@ type EditableBuilder() =
         MergedMemos<'A, 'B>(source1, source2)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: IReactive<'A>, source2: IReactive<'B>) : MergedReactive<'A, 'B> =
-        MergedReactive<'A, 'B>(source1, source2)
-
-    [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.BindReturn(source: IReactive<'K>, f: 'K -> 'U) : EditableStep<BoundPhase, 'Prev, 'U> =
-        EditableRunner.BindReturnReactive (source, f)
+    member inline _.BindReturn<'S, 'K, 'Prev, 'U when 'S :> IReactive<'K>>(source: 'S, f: 'K -> 'U) : EditableStep<BoundPhase, 'Prev, 'U> =
+        EditableRunner.BindReturnReactive<'S, 'K, 'Prev, 'U>(source, f)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
     member inline _.BindReturn(_token: EditablePreviousToken, f: 'U voption -> 'U) : EditableStep<'Phase, WithPrev, 'U> =
@@ -4929,8 +5547,10 @@ type EditableBuilder() =
         EditableRunner.BindReturnPrevVal (InternalCeState.ReadPreviousOr token.Seed, f)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.Bind(source: IReactive<'K>, continuation: 'K -> EditableStep<'Phase, 'Prev, 'U>) : EditableStep<BoundPhase, 'Prev, 'U> =
-        EditableRunner.BindReactive (source, continuation)
+    member inline _.Bind<'S, 'K, 'Phase, 'Prev, 'U when 'S :> IReactive<'K>>
+        (source: 'S, continuation: 'K -> EditableStep<'Phase, 'Prev, 'U>)
+        : EditableStep<BoundPhase, 'Prev, 'U> =
+        EditableRunner.BindReactive<'S, 'K, 'Phase, 'Prev, 'U>(source, continuation)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
     member inline _.Bind
@@ -5013,12 +5633,8 @@ type DraftBuilder() =
         MergedMemos<'A, 'B>(source1, source2)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: IReactive<'A>, source2: IReactive<'B>) : MergedReactive<'A, 'B> =
-        MergedReactive<'A, 'B>(source1, source2)
-
-    [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.BindReturn(source: IReactive<'K>, f: 'K -> 'U) : EditableStep<BoundPhase, 'Prev, 'U> =
-        EditableRunner.BindReturnReactive (source, f)
+    member inline _.BindReturn<'S, 'K, 'Prev, 'U when 'S :> IReactive<'K>>(source: 'S, f: 'K -> 'U) : EditableStep<BoundPhase, 'Prev, 'U> =
+        EditableRunner.BindReturnReactive<'S, 'K, 'Prev, 'U>(source, f)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
     member inline _.BindReturn(_token: DraftPreviousToken, f: 'U voption -> 'U) : EditableStep<'Phase, WithPrev, 'U> =
@@ -5029,8 +5645,10 @@ type DraftBuilder() =
         EditableRunner.BindReturnPrevVal (InternalCeState.ReadPreviousOr token.Seed, f)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.Bind(source: IReactive<'K>, continuation: 'K -> EditableStep<'Phase, 'Prev, 'U>) : EditableStep<BoundPhase, 'Prev, 'U> =
-        EditableRunner.BindReactive (source, continuation)
+    member inline _.Bind<'S, 'K, 'Phase, 'Prev, 'U when 'S :> IReactive<'K>>
+        (source: 'S, continuation: 'K -> EditableStep<'Phase, 'Prev, 'U>)
+        : EditableStep<BoundPhase, 'Prev, 'U> =
+        EditableRunner.BindReactive<'S, 'K, 'Phase, 'Prev, 'U>(source, continuation)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
     member inline _.Bind
@@ -5175,16 +5793,14 @@ type BoundaryBuilder() =
         MergedMemos<'A, 'B>(source1, source2)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: IReactive<'A>, source2: IReactive<'B>) : MergedReactive<'A, 'B> =
-        MergedReactive<'A, 'B>(source1, source2)
+    member inline _.BindReturn<'S, 'K, 'U when 'S :> IReactive<'K>>(source: 'S, f: 'K -> 'U) : BoundaryStep<BoundPhase, 'U> =
+        BoundaryRunner.BindReturnReactive<'S, 'K, 'U>(source, f)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.BindReturn(source: IReactive<'K>, f: 'K -> 'U) : BoundaryStep<BoundPhase, 'U> =
-        BoundaryRunner.BindReturnReactive (source, f)
-
-    [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.Bind(source: IReactive<'K>, continuation: 'K -> BoundaryStep<'Phase, 'U>) : BoundaryStep<BoundPhase, 'U> =
-        BoundaryRunner.BindReactive (source, continuation)
+    member inline _.Bind<'S, 'K, 'Phase, 'U when 'S :> IReactive<'K>>
+        (source: 'S, continuation: 'K -> BoundaryStep<'Phase, 'U>)
+        : BoundaryStep<BoundPhase, 'U> =
+        BoundaryRunner.BindReactive<'S, 'K, 'Phase, 'U>(source, continuation)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
     member inline _.Run(d: unit -> ConfiguredBoundary<WithPending<'U>, NoFailed, NoCmp, ColdPhase, 'U>) : Boundary<'U> =
@@ -5273,106 +5889,65 @@ type RowBuilder() =
                 (body item).EvalValue())
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: unit -> 'A, source2: unit -> 'B) : RowInput<struct ('A * 'B)> =
-        RowInput<struct ('A * 'B)>(
-            (fun () ->
-                let a = source1 ()
-                let b = source2 ()
-                struct (a, b)),
-            Unchecked.defaultof<Graph>
-        )
+    member inline _.MergeSources(source1: unit -> 'A, source2: unit -> 'B) : RowPair<RowFn<'A>, RowFn<'B>, 'A, 'B> =
+        RowPair<RowFn<'A>, RowFn<'B>, 'A, 'B>(RowFn<'A> source1, RowFn<'B> source2, Unchecked.defaultof<Graph>)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: unit -> 'A, source2: IReactive<'B>) : RowInput<struct ('A * 'B)> =
-        let g = CeRuntime.RowSourceGraph source2
-
-        RowInput<struct ('A * 'B)>(
-            (fun () ->
-                let a = source1 ()
-                let b = source2.ReadTracked ()
-                struct (a, b)),
-            g
-        )
+    member inline _.MergeSources<'A, 'S2, 'B when 'S2 :> IReactive<'B>>
+        (source1: unit -> 'A, source2: 'S2)
+        : RowPair<RowFn<'A>, RowReactive<'S2, 'B>, 'A, 'B> =
+        let g = CeRuntime.RowSourceGraph<'S2, 'B> source2
+        RowPair<RowFn<'A>, RowReactive<'S2, 'B>, 'A, 'B>(RowFn<'A> source1, RowReactive<'S2, 'B>(source2, g), g)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: IReactive<'A>, source2: unit -> 'B) : RowInput<struct ('A * 'B)> =
-        let g = CeRuntime.RowSourceGraph source1
-
-        RowInput<struct ('A * 'B)>(
-            (fun () ->
-                let a = source1.ReadTracked ()
-                let b = source2 ()
-                struct (a, b)),
-            g
-        )
+    member inline _.MergeSources<'S1, 'A, 'B when 'S1 :> IReactive<'A>>
+        (source1: 'S1, source2: unit -> 'B)
+        : RowPair<RowReactive<'S1, 'A>, RowFn<'B>, 'A, 'B> =
+        let g = CeRuntime.RowSourceGraph<'S1, 'A> source1
+        RowPair<RowReactive<'S1, 'A>, RowFn<'B>, 'A, 'B>(RowReactive<'S1, 'A>(source1, g), RowFn<'B> source2, g)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: IReactive<'A>, source2: IReactive<'B>) : RowInput<struct ('A * 'B)> =
-        let g = CeRuntime.RowSameReactiveGraph (source1, source2)
-
-        RowInput<struct ('A * 'B)>(
-            (fun () ->
-                let a = source1.ReadTracked ()
-                let b = source2.ReadTracked ()
-                struct (a, b)),
-            g
-        )
+    member inline _.MergeSources<'S1, 'S2, 'A, 'B when 'S1 :> IReactive<'A> and 'S2 :> IReactive<'B>>
+        (source1: 'S1, source2: 'S2)
+        : RowPair<RowReactive<'S1, 'A>, RowReactive<'S2, 'B>, 'A, 'B> =
+        let g = CeRuntime.RowSameReactiveGraph<'S1, 'S2, 'A, 'B>(source1, source2)
+        RowPair<RowReactive<'S1, 'A>, RowReactive<'S2, 'B>, 'A, 'B>(RowReactive<'S1, 'A>(source1, g), RowReactive<'S2, 'B>(source2, g), g)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: unit -> 'A, source2: RowInput<'B>) : RowInput<struct ('A * 'B)> =
-        RowInput<struct ('A * 'B)>(
-            (fun () ->
-                let a = source1 ()
-                let b = source2.ReadFn ()
-                struct (a, b)),
-            source2.Graph
-        )
+    member inline _.MergeSources<'A, 'I1, 'I2, 'B1, 'B2 when 'I1 :> IRowInput<'B1> and 'I2 :> IRowInput<'B2>>
+        (source1: unit -> 'A, source2: RowPair<'I1, 'I2, 'B1, 'B2>)
+        : RowPair<RowFn<'A>, RowPair<'I1, 'I2, 'B1, 'B2>, 'A, struct ('B1 * 'B2)> =
+        RowPair<RowFn<'A>, RowPair<'I1, 'I2, 'B1, 'B2>, 'A, struct ('B1 * 'B2)>(RowFn<'A> source1, source2, source2.Graph)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: IReactive<'A>, source2: RowInput<'B>) : RowInput<struct ('A * 'B)> =
-        let g = CeRuntime.CombineGraphs (CeRuntime.RowSourceGraph source1, source2.Graph)
-
-        RowInput<struct ('A * 'B)>(
-            (fun () ->
-                let a = source1.ReadTracked ()
-                let b = source2.ReadFn ()
-                struct (a, b)),
-            g
-        )
+    member inline _.MergeSources<'S1, 'A, 'I1, 'I2, 'B1, 'B2 when 'S1 :> IReactive<'A> and 'I1 :> IRowInput<'B1> and 'I2 :> IRowInput<'B2>>
+        (source1: 'S1, source2: RowPair<'I1, 'I2, 'B1, 'B2>)
+        : RowPair<RowReactive<'S1, 'A>, RowPair<'I1, 'I2, 'B1, 'B2>, 'A, struct ('B1 * 'B2)> =
+        let g1 = CeRuntime.RowSourceGraph<'S1, 'A> source1
+        let g = CeRuntime.CombineGraphs (g1, source2.Graph)
+        RowPair<RowReactive<'S1, 'A>, RowPair<'I1, 'I2, 'B1, 'B2>, 'A, struct ('B1 * 'B2)>(RowReactive<'S1, 'A>(source1, g1), source2, g)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: RowInput<'A>, source2: unit -> 'B) : RowInput<struct ('A * 'B)> =
-        RowInput<struct ('A * 'B)>(
-            (fun () ->
-                let a = source1.ReadFn ()
-                let b = source2 ()
-                struct (a, b)),
-            source1.Graph
-        )
+    member inline _.MergeSources<'I1, 'I2, 'A1, 'A2, 'B when 'I1 :> IRowInput<'A1> and 'I2 :> IRowInput<'A2>>
+        (source1: RowPair<'I1, 'I2, 'A1, 'A2>, source2: unit -> 'B)
+        : RowPair<RowPair<'I1, 'I2, 'A1, 'A2>, RowFn<'B>, struct ('A1 * 'A2), 'B> =
+        RowPair<RowPair<'I1, 'I2, 'A1, 'A2>, RowFn<'B>, struct ('A1 * 'A2), 'B>(source1, RowFn<'B> source2, source1.Graph)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: RowInput<'A>, source2: IReactive<'B>) : RowInput<struct ('A * 'B)> =
-        let g = CeRuntime.CombineGraphs (source1.Graph, CeRuntime.RowSourceGraph source2)
-
-        RowInput<struct ('A * 'B)>(
-            (fun () ->
-                let a = source1.ReadFn ()
-                let b = source2.ReadTracked ()
-                struct (a, b)),
-            g
-        )
+    member inline _.MergeSources<'I1, 'I2, 'A1, 'A2, 'S2, 'B when 'I1 :> IRowInput<'A1> and 'I2 :> IRowInput<'A2> and 'S2 :> IReactive<'B>>
+        (source1: RowPair<'I1, 'I2, 'A1, 'A2>, source2: 'S2)
+        : RowPair<RowPair<'I1, 'I2, 'A1, 'A2>, RowReactive<'S2, 'B>, struct ('A1 * 'A2), 'B> =
+        let g2 = CeRuntime.RowSourceGraph<'S2, 'B> source2
+        let g = CeRuntime.CombineGraphs (source1.Graph, g2)
+        RowPair<RowPair<'I1, 'I2, 'A1, 'A2>, RowReactive<'S2, 'B>, struct ('A1 * 'A2), 'B>(source1, RowReactive<'S2, 'B>(source2, g2), g)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: RowInput<'A>, source2: RowInput<'B>) : RowInput<struct ('A * 'B)> =
+    member inline _.MergeSources<'I1, 'I2, 'A1, 'A2, 'J1, 'J2, 'B1, 'B2
+        when 'I1 :> IRowInput<'A1> and 'I2 :> IRowInput<'A2> and 'J1 :> IRowInput<'B1> and 'J2 :> IRowInput<'B2>>
+        (source1: RowPair<'I1, 'I2, 'A1, 'A2>, source2: RowPair<'J1, 'J2, 'B1, 'B2>)
+        : RowPair<RowPair<'I1, 'I2, 'A1, 'A2>, RowPair<'J1, 'J2, 'B1, 'B2>, struct ('A1 * 'A2), struct ('B1 * 'B2)> =
         let g = CeRuntime.CombineGraphs (source1.Graph, source2.Graph)
-
-        RowInput<struct ('A * 'B)>(
-            (fun () ->
-                let a = source1.ReadFn ()
-                let b = source2.ReadFn ()
-                struct (a, b)),
-            g
-        )
+        RowPair<RowPair<'I1, 'I2, 'A1, 'A2>, RowPair<'J1, 'J2, 'B1, 'B2>, struct ('A1 * 'A2), struct ('B1 * 'B2)>(source1, source2, g)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
     member inline _.BindReturn(source: unit -> 'A, f: 'A -> 'V) : RowStep<BoundPhase, 'V> =
@@ -5380,29 +5955,41 @@ type RowBuilder() =
         RowReadyVal (CeRuntime.RunUntrackedRowArg (Unchecked.defaultof<Graph>, f, v))
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.BindReturn(source: IReactive<'A>, f: 'A -> 'V) : RowStep<BoundPhase, 'V> =
-        let v = CeRuntime.ReadCeTracked source
+    member inline _.BindReturn<'S, 'A, 'V when 'S :> IReactive<'A>>(source: 'S, f: 'A -> 'V) : RowStep<BoundPhase, 'V> =
+        let v = CeRuntime.ReadCeTracked<'S, 'A> source
         RowReadyVal (CeRuntime.RunUntrackedRowArg (source.Graph, f, v))
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.BindReturn(source: RowInput<'A>, f: 'A -> 'V) : RowStep<BoundPhase, 'V> =
-        let v = CeRuntime.ReadRowInputTracked (source.Graph, source.ReadFn)
-        RowReadyVal (CeRuntime.RunUntrackedRowArg (source.Graph, f, v))
+    member inline _.BindReturn<'I1, 'I2, 'A, 'B, 'V when 'I1 :> IRowInput<'A> and 'I2 :> IRowInput<'B>>
+        (source: RowPair<'I1, 'I2, 'A, 'B>, f: struct ('A * 'B) -> 'V)
+        : RowStep<BoundPhase, 'V> =
+        let g = source.Graph
+
+        let v =
+            CeRuntime.ReadRowInputTracked<RowPair<'I1, 'I2, 'A, 'B>, struct ('A * 'B)>(g, source)
+
+        RowReadyVal (CeRuntime.RunUntrackedRowArg (g, f, v))
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
     member inline _.Bind(source: unit -> 'A, continuation: 'A -> RowStep<'Phase, 'V>) : RowStep<BoundPhase, 'V> =
         let v = CeRuntime.ReadRowFnTracked source
-        RowReadyVal (CeRuntime.RunRowContinuation (Unchecked.defaultof<Graph>, v, fun k -> (continuation k).EvalValue()))
+        RowReadyVal (RowStep<'Phase, 'V>.RunCont(Unchecked.defaultof<Graph>, v, continuation))
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.Bind(source: IReactive<'A>, continuation: 'A -> RowStep<'Phase, 'V>) : RowStep<BoundPhase, 'V> =
-        let v = CeRuntime.ReadCeTracked source
-        RowReadyVal (CeRuntime.RunRowContinuation (source.Graph, v, fun k -> (continuation k).EvalValue()))
+    member inline _.Bind<'S, 'A, 'Phase, 'V when 'S :> IReactive<'A>>(source: 'S, continuation: 'A -> RowStep<'Phase, 'V>) : RowStep<BoundPhase, 'V> =
+        let v = CeRuntime.ReadCeTracked<'S, 'A> source
+        RowReadyVal (RowStep<'Phase, 'V>.RunCont(source.Graph, v, continuation))
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.Bind(source: RowInput<'A>, continuation: 'A -> RowStep<'Phase, 'V>) : RowStep<BoundPhase, 'V> =
-        let v = CeRuntime.ReadRowInputTracked (source.Graph, source.ReadFn)
-        RowReadyVal (CeRuntime.RunRowContinuation (source.Graph, v, fun k -> (continuation k).EvalValue()))
+    member inline _.Bind<'I1, 'I2, 'A, 'B, 'Phase, 'V when 'I1 :> IRowInput<'A> and 'I2 :> IRowInput<'B>>
+        (source: RowPair<'I1, 'I2, 'A, 'B>, continuation: struct ('A * 'B) -> RowStep<'Phase, 'V>)
+        : RowStep<BoundPhase, 'V> =
+        let g = source.Graph
+
+        let v =
+            CeRuntime.ReadRowInputTracked<RowPair<'I1, 'I2, 'A, 'B>, struct ('A * 'B)>(g, source)
+
+        RowReadyVal (RowStep<'Phase, 'V>.RunCont(g, v, continuation))
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
     member inline _.Run(d: unit -> RowStep<ColdPhase, 'V>) : unit -> 'V =
@@ -5547,12 +6134,8 @@ type AsyncMemoBuilder() =
         MergedMemos<'A, 'B>(source1, source2)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: IReactive<'A>, source2: IReactive<'B>) : MergedReactive<'A, 'B> =
-        MergedReactive<'A, 'B>(source1, source2)
-
-    [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.BindReturn(source: IReactive<'K>, f: 'K -> 'U) : AsyncStep<NotLeaf<'Key>, BoundPhase, 'U> =
-        AsyncRunner.BindReturnReactive (source, f)
+    member inline _.BindReturn<'S, 'K, 'Key, 'U when 'S :> IReactive<'K>>(source: 'S, f: 'K -> 'U) : AsyncStep<NotLeaf<'Key>, BoundPhase, 'U> =
+        AsyncRunner.BindReturnReactive<'S, 'K, 'Key, 'U>(source, f)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
     member inline _.BindReturn(_token: AsyncPreviousToken, f: Previous<'U> -> 'U) : AsyncStep<'Leaf, 'Phase, 'U> =
@@ -5573,8 +6156,10 @@ type AsyncMemoBuilder() =
 #endif
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.Bind(source: IReactive<'K>, continuation: 'K -> AsyncStep<IsLeaf, ColdPhase, 'U>) : AsyncStep<NotLeaf<'Key>, BoundPhase, 'U> =
-        AsyncRunner.BindReactiveStatic (source, continuation)
+    member inline _.Bind<'S, 'K, 'Key, 'U when 'S :> IReactive<'K>>
+        (source: 'S, continuation: 'K -> AsyncStep<IsLeaf, ColdPhase, 'U>)
+        : AsyncStep<NotLeaf<'Key>, BoundPhase, 'U> =
+        AsyncRunner.BindReactiveStatic<'S, 'K, 'Key, 'U>(source, continuation)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
     member inline _.Bind(_token: AsyncPreviousToken, continuation: Previous<'U> -> AsyncStep<'Leaf, 'Phase, 'U>) : AsyncStep<'Leaf, 'Phase, 'U> =
@@ -5797,20 +6382,20 @@ type StreamBuilder() =
         MergedMemos<'A, 'B>(source1, source2)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: IReactive<'A>, source2: IReactive<'B>) : MergedReactive<'A, 'B> =
-        MergedReactive<'A, 'B>(source1, source2)
-
-    [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.BindReturn(source: IReactive<'K>, f: 'K -> StreamSource<'T>) : StreamStep<NotLeaf<'Key>, BoundPhase, 'T> =
-        StreamRunner.BindReturnReactive (source, f)
+    member inline _.BindReturn<'S, 'K, 'Key, 'T when 'S :> IReactive<'K>>
+        (source: 'S, f: 'K -> StreamSource<'T>)
+        : StreamStep<NotLeaf<'Key>, BoundPhase, 'T> =
+        StreamRunner.BindReturnReactive<'S, 'K, 'Key, 'T>(source, f)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
     member inline _.BindReturn(_token: StreamCancellationToken, f: CancellationToken -> StreamSource<'T>) : StreamStep<'Leaf, 'Phase, 'T> =
         StreamDynamic (Unchecked.defaultof<Graph>, fun ct -> StreamEvalSource (f ct))
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.Bind(source: IReactive<'K>, continuation: 'K -> StreamStep<IsLeaf, ColdPhase, 'T>) : StreamStep<NotLeaf<'Key>, BoundPhase, 'T> =
-        StreamRunner.BindReactiveStatic (source, continuation)
+    member inline _.Bind<'S, 'K, 'Key, 'T when 'S :> IReactive<'K>>
+        (source: 'S, continuation: 'K -> StreamStep<IsLeaf, ColdPhase, 'T>)
+        : StreamStep<NotLeaf<'Key>, BoundPhase, 'T> =
+        StreamRunner.BindReactiveStatic<'S, 'K, 'Key, 'T>(source, continuation)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
     member inline _.Bind
@@ -6624,66 +7209,79 @@ type MemoTableBuilder() =
         )
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: IReactive<'A>, source2: IReactive<'B>) : MergedReactive<'A, 'B> =
-        MergedReactive<'A, 'B>(source1, source2)
+    member inline _.MergeSources<'S1, 'S2, 'A, 'B when 'S1 :> IReactive<'A> and 'S2 :> IReactive<'B>>
+        (source1: 'S1, source2: 'S2)
+        : MergedPair<'S1, 'S2, 'A, 'B> =
+        MergedPair<'S1, 'S2, 'A, 'B>(source1, source2)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(_key: MemoTableKeyToken, source2: IReactive<'B>) : TableInput<'K, struct ('K * 'B)> =
-        let g = CeRuntime.RowSourceGraph source2
+    member inline _.MergeSources<'K>(_key1: MemoTableKeyToken, _key2: MemoTableKeyToken) : TablePair<TableKeyLeaf<'K>, TableKeyLeaf<'K>, 'K, 'K, 'K> =
+        TablePair<TableKeyLeaf<'K>, TableKeyLeaf<'K>, 'K, 'K, 'K>(TableKeyLeaf<'K>(), TableKeyLeaf<'K>(), Unchecked.defaultof<Graph>)
 
-        TableInput<'K, struct ('K * 'B)>(
-            (fun () ->
-                let k = InternalCeState.ReadTableKey<'K>()
-                let b = source2.ReadTracked ()
-                struct (k, b)),
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.MergeSources<'K, 'S2, 'B when 'S2 :> IReactive<'B>>
+        (_key: MemoTableKeyToken, source2: 'S2)
+        : TablePair<TableKeyLeaf<'K>, TableReactiveLeaf<'S2, 'K, 'B>, 'K, 'K, 'B> =
+        let g = CeRuntime.RowSourceGraph<'S2, 'B> source2
+        TablePair<TableKeyLeaf<'K>, TableReactiveLeaf<'S2, 'K, 'B>, 'K, 'K, 'B>(TableKeyLeaf<'K>(), TableReactiveLeaf<'S2, 'K, 'B>(source2, g), g)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.MergeSources<'S1, 'A, 'K when 'S1 :> IReactive<'A>>
+        (source1: 'S1, _key: MemoTableKeyToken)
+        : TablePair<TableReactiveLeaf<'S1, 'K, 'A>, TableKeyLeaf<'K>, 'K, 'A, 'K> =
+        let g = CeRuntime.RowSourceGraph<'S1, 'A> source1
+        TablePair<TableReactiveLeaf<'S1, 'K, 'A>, TableKeyLeaf<'K>, 'K, 'A, 'K>(TableReactiveLeaf<'S1, 'K, 'A>(source1, g), TableKeyLeaf<'K>(), g)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.MergeSources<'I1, 'I2, 'K, 'A1, 'A2 when 'I1 :> ITableInput<'K, 'A1> and 'I2 :> ITableInput<'K, 'A2>>
+        (source1: TablePair<'I1, 'I2, 'K, 'A1, 'A2>, _key: MemoTableKeyToken)
+        : TablePair<TablePair<'I1, 'I2, 'K, 'A1, 'A2>, TableKeyLeaf<'K>, 'K, struct ('A1 * 'A2), 'K> =
+        TablePair<TablePair<'I1, 'I2, 'K, 'A1, 'A2>, TableKeyLeaf<'K>, 'K, struct ('A1 * 'A2), 'K>(source1, TableKeyLeaf<'K>(), source1.Graph)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.MergeSources<'I1, 'I2, 'K, 'B1, 'B2 when 'I1 :> ITableInput<'K, 'B1> and 'I2 :> ITableInput<'K, 'B2>>
+        (_key: MemoTableKeyToken, source2: TablePair<'I1, 'I2, 'K, 'B1, 'B2>)
+        : TablePair<TableKeyLeaf<'K>, TablePair<'I1, 'I2, 'K, 'B1, 'B2>, 'K, 'K, struct ('B1 * 'B2)> =
+        TablePair<TableKeyLeaf<'K>, TablePair<'I1, 'I2, 'K, 'B1, 'B2>, 'K, 'K, struct ('B1 * 'B2)>(TableKeyLeaf<'K>(), source2, source2.Graph)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.MergeSources<'I1, 'I2, 'S2, 'K, 'A1, 'A2, 'B
+        when 'I1 :> ITableInput<'K, 'A1> and 'I2 :> ITableInput<'K, 'A2> and 'S2 :> IReactive<'B>>
+        (source1: TablePair<'I1, 'I2, 'K, 'A1, 'A2>, source2: 'S2)
+        : TablePair<TablePair<'I1, 'I2, 'K, 'A1, 'A2>, TableReactiveLeaf<'S2, 'K, 'B>, 'K, struct ('A1 * 'A2), 'B> =
+        let g2 = CeRuntime.RowSourceGraph<'S2, 'B> source2
+        let g = CeRuntime.CombineGraphs (source1.Graph, g2)
+
+        TablePair<TablePair<'I1, 'I2, 'K, 'A1, 'A2>, TableReactiveLeaf<'S2, 'K, 'B>, 'K, struct ('A1 * 'A2), 'B>(
+            source1,
+            TableReactiveLeaf<'S2, 'K, 'B>(source2, g2),
             g
         )
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: IReactive<'A>, _key: MemoTableKeyToken) : TableInput<'K, struct ('A * 'K)> =
-        let g = CeRuntime.RowSourceGraph source1
+    member inline _.MergeSources<'S1, 'I1, 'I2, 'K, 'A, 'B1, 'B2
+        when 'S1 :> IReactive<'A> and 'I1 :> ITableInput<'K, 'B1> and 'I2 :> ITableInput<'K, 'B2>>
+        (source1: 'S1, source2: TablePair<'I1, 'I2, 'K, 'B1, 'B2>)
+        : TablePair<TableReactiveLeaf<'S1, 'K, 'A>, TablePair<'I1, 'I2, 'K, 'B1, 'B2>, 'K, 'A, struct ('B1 * 'B2)> =
+        let g1 = CeRuntime.RowSourceGraph<'S1, 'A> source1
+        let g = CeRuntime.CombineGraphs (g1, source2.Graph)
 
-        TableInput<'K, struct ('A * 'K)>(
-            (fun () ->
-                let a = source1.ReadTracked ()
-                let k = InternalCeState.ReadTableKey<'K>()
-                struct (a, k)),
+        TablePair<TableReactiveLeaf<'S1, 'K, 'A>, TablePair<'I1, 'I2, 'K, 'B1, 'B2>, 'K, 'A, struct ('B1 * 'B2)>(
+            TableReactiveLeaf<'S1, 'K, 'A>(source1, g1),
+            source2,
             g
         )
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: TableInput<'K, 'A>, source2: IReactive<'B>) : TableInput<'K, struct ('A * 'B)> =
-        let g = CeRuntime.CombineGraphs (source1.Graph, CeRuntime.RowSourceGraph source2)
-
-        TableInput<'K, struct ('A * 'B)>(
-            (fun () ->
-                let a = source1.ReadFn ()
-                let b = source2.ReadTracked ()
-                struct (a, b)),
-            g
-        )
-
-    [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: IReactive<'A>, source2: TableInput<'K, 'B>) : TableInput<'K, struct ('A * 'B)> =
-        let g = CeRuntime.CombineGraphs (CeRuntime.RowSourceGraph source1, source2.Graph)
-
-        TableInput<'K, struct ('A * 'B)>(
-            (fun () ->
-                let a = source1.ReadTracked ()
-                let b = source2.ReadFn ()
-                struct (a, b)),
-            g
-        )
-
-    [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: TableInput<'K, 'A>, source2: TableInput<'K, 'B>) : TableInput<'K, struct ('A * 'B)> =
+    member inline _.MergeSources<'I1, 'I2, 'J1, 'J2, 'K, 'A1, 'A2, 'B1, 'B2
+        when 'I1 :> ITableInput<'K, 'A1> and 'I2 :> ITableInput<'K, 'A2> and 'J1 :> ITableInput<'K, 'B1> and 'J2 :> ITableInput<'K, 'B2>>
+        (source1: TablePair<'I1, 'I2, 'K, 'A1, 'A2>, source2: TablePair<'J1, 'J2, 'K, 'B1, 'B2>)
+        : TablePair<TablePair<'I1, 'I2, 'K, 'A1, 'A2>, TablePair<'J1, 'J2, 'K, 'B1, 'B2>, 'K, struct ('A1 * 'A2), struct ('B1 * 'B2)> =
         let g = CeRuntime.CombineGraphs (source1.Graph, source2.Graph)
 
-        TableInput<'K, struct ('A * 'B)>(
-            (fun () ->
-                let a = source1.ReadFn ()
-                let b = source2.ReadFn ()
-                struct (a, b)),
+        TablePair<TablePair<'I1, 'I2, 'K, 'A1, 'A2>, TablePair<'J1, 'J2, 'K, 'B1, 'B2>, 'K, struct ('A1 * 'A2), struct ('B1 * 'B2)>(
+            source1,
+            source2,
             g
         )
 
@@ -6692,24 +7290,30 @@ type MemoTableBuilder() =
         TableRunner.BindReturnKey f
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.BindReturn(source: IReactive<'A>, f: 'A -> 'V) : TableStep<BoundPhase, 'K, 'V> =
-        TableRunner.BindReturnReactive (source, f)
+    member inline _.BindReturn<'S, 'A, 'K, 'V when 'S :> IReactive<'A>>(source: 'S, f: 'A -> 'V) : TableStep<BoundPhase, 'K, 'V> =
+        TableRunner.BindReturnReactive<'S, 'A, 'K, 'V>(source, f)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.BindReturn(source: TableInput<'K, 'A>, f: 'A -> 'V) : TableStep<BoundPhase, 'K, 'V> =
-        TableRunner.BindReturnInput (source, f)
+    member inline _.BindReturn<'I1, 'I2, 'K, 'A, 'B, 'V when 'I1 :> ITableInput<'K, 'A> and 'I2 :> ITableInput<'K, 'B>>
+        (source: TablePair<'I1, 'I2, 'K, 'A, 'B>, f: struct ('A * 'B) -> 'V)
+        : TableStep<BoundPhase, 'K, 'V> =
+        TableRunner.BindReturnInput<TablePair<'I1, 'I2, 'K, 'A, 'B>, struct ('A * 'B), 'K, 'V>(source, f)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
     member inline _.Bind(_token: MemoTableKeyToken, continuation: 'K -> TableStep<'P, 'K, 'V>) : TableStep<BoundPhase, 'K, 'V> =
         TableRunner.BindKey continuation
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.Bind(source: IReactive<'A>, continuation: 'A -> TableStep<'P, 'K, 'V>) : TableStep<BoundPhase, 'K, 'V> =
-        TableRunner.BindReactive (source, continuation)
+    member inline _.Bind<'S, 'A, 'P, 'K, 'V when 'S :> IReactive<'A>>
+        (source: 'S, continuation: 'A -> TableStep<'P, 'K, 'V>)
+        : TableStep<BoundPhase, 'K, 'V> =
+        TableRunner.BindReactive<'S, 'A, 'P, 'K, 'V>(source, continuation)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.Bind(source: TableInput<'K, 'A>, continuation: 'A -> TableStep<'P, 'K, 'V>) : TableStep<BoundPhase, 'K, 'V> =
-        TableRunner.BindInput (source, continuation)
+    member inline _.Bind<'I1, 'I2, 'K, 'A, 'B, 'P, 'V when 'I1 :> ITableInput<'K, 'A> and 'I2 :> ITableInput<'K, 'B>>
+        (source: TablePair<'I1, 'I2, 'K, 'A, 'B>, continuation: struct ('A * 'B) -> TableStep<'P, 'K, 'V>)
+        : TableStep<BoundPhase, 'K, 'V> =
+        TableRunner.BindInput<TablePair<'I1, 'I2, 'K, 'A, 'B>, struct ('A * 'B), 'P, 'K, 'V>(source, continuation)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
     member inline _.Run(d: unit -> ConfiguredMemoTable<HasTableBudget, NoTableCutoff, 'KC, 'DM, 'CY, 'GR, 'Ph, 'K, 'V>) : MemoTable<'K, 'V> =
@@ -6901,18 +7505,14 @@ type BridgeBuilder<'T> =
         MergedMemos<'A, 'B>(source1, source2)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.MergeSources(source1: IReactive<'A>, source2: IReactive<'B>) : MergedReactive<'A, 'B> =
-        MergedReactive<'A, 'B>(source1, source2)
+    member inline _.BindReturn<'S, 'K, 'T when 'S :> IReactive<'K>>(source: 'S, f: 'K -> 'T) : BridgeStep<NotLeaf<StaticKey>, BoundPhase, 'T> =
+        BridgeRunner.BindReturnReactive<'S, 'K, StaticKey, 'T>(source, f)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.BindReturn(source: IReactive<'K>, f: 'K -> 'T) : BridgeStep<NotLeaf<StaticKey>, BoundPhase, 'T> =
-        BridgeRunner.BindReturnReactive (source, f)
-
-    [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.Bind
-        (source: IReactive<'K>, continuation: 'K -> BridgeStep<IsLeaf, ColdPhase, 'T>)
+    member inline _.Bind<'S, 'K, 'T when 'S :> IReactive<'K>>
+        (source: 'S, continuation: 'K -> BridgeStep<IsLeaf, ColdPhase, 'T>)
         : BridgeStep<NotLeaf<StaticKey>, BoundPhase, 'T> =
-        BridgeRunner.BindReactiveStatic (source, continuation)
+        BridgeRunner.BindReactiveStatic<'S, 'K, StaticKey, 'T>(source, continuation)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
     member inline this.Run(d: unit -> BridgeStep<'Leaf, ColdPhase, 'T>) : unit =
@@ -7027,11 +7627,8 @@ module Builders =
     /// via <c>.TryValue</c> without suspending or faulting the enclosing computation.
     /// </summary>
     /// <exception cref="T:System.ArgumentNullException"><c>source</c> is null.</exception>
-    let inline tryRead (source: #ITryReactive<'T>) : ReadingReactive<'T> =
-        if isNull (box source) then
-            nullArg (nameof source)
-
-        ReadingReactive<'T>(source :> ITryReactive<'T>)
+    let inline tryRead<'S, 'T when 'S :> ITryReactive<'T>> (source: 'S) : ReadingReactive<'S, 'T> =
+        ReadingReactive<'S, 'T> source
 
     /// <summary>Creates an owned <c>Timed&lt;'T&gt;</c> node debouncing <c>source</c> by <c>delay</c> on <c>source.Graph</c>.</summary>
     let debounced (delay: TimeSpan) (source: IReactive<'T>) : Timed<'T> =
@@ -7069,6 +7666,12 @@ module Builders =
 [<AutoOpen>]
 module BuilderExtensions =
     type MemoBuilder with
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.MergeSources<'S1, 'S2, 'A, 'B when 'S1 :> IReactive<'A> and 'S2 :> IReactive<'B>>
+            (source1: 'S1, source2: 'S2)
+            : MergedPair<'S1, 'S2, 'A, 'B> =
+            MergedPair<'S1, 'S2, 'A, 'B>(source1, source2)
+
         [<EditorBrowsable(EditorBrowsableState.Never)>]
         member inline _.Combine
             (first: MemoStep<'L1, 'P1, 'Prev, unit>, [<InlineIfLambda>] second: unit -> MemoStep<'L2, 'P2, 'Prev, 'U>)
@@ -7135,17 +7738,23 @@ module BuilderExtensions =
             )
 
         [<EditorBrowsable(EditorBrowsableState.Never)>]
-        member inline _.Bind
-            (source: IReactive<'K>, continuation: 'K -> MemoStep<'AnyLeaf, 'Phase, 'Prev, 'U>)
-            : MemoStep<NotLeaf<DynamicKey>, BoundPhase, 'Prev, 'U> =
-            MemoRunner.BindReactive (source, continuation)
+        member inline _.BindReturn<'S, 'K, 'Key, 'Prev, 'U when 'S :> IReactive<'K>>
+            (source: 'S, f: 'K -> 'U)
+            : MemoStep<NotLeaf<'Key>, BoundPhase, 'Prev, 'U> =
+            MemoRunner.BindSource<'S, 'K, 'Key, 'Prev, 'U>(source, f)
 
         [<EditorBrowsable(EditorBrowsableState.Never)>]
-        member inline _.Bind
-            (source: IReactive<'K>, continuation: 'K -> MemoTail<'AnyLeaf, 'Phase, 'U>)
+        member inline _.Bind<'S, 'K, 'AnyLeaf, 'Phase, 'Prev, 'U when 'S :> IReactive<'K>>
+            (source: 'S, continuation: 'K -> MemoStep<'AnyLeaf, 'Phase, 'Prev, 'U>)
+            : MemoStep<NotLeaf<DynamicKey>, BoundPhase, 'Prev, 'U> =
+            MemoRunner.BindReactive<'S, 'K, 'AnyLeaf, 'Phase, 'Prev, 'U>(source, continuation)
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.Bind<'S, 'K, 'AnyLeaf, 'Phase, 'U when 'S :> IReactive<'K>>
+            (source: 'S, continuation: 'K -> MemoTail<'AnyLeaf, 'Phase, 'U>)
             : MemoTail<NotLeaf<DynamicKey>, BoundPhase, 'U> =
             let g = source.Graph
-            TailStatic (g, fun cmp _timing -> CeRuntime.CreateStaticTail (source, (fun k -> (continuation k).EvalMemo()), cmp))
+            TailStatic (g, fun cmp _timing -> CeRuntime.CreateStaticTail (source :> IReactive<'K>, (fun k -> (continuation k).EvalMemo()), cmp))
 
         [<EditorBrowsable(EditorBrowsableState.Never)>]
         member inline _.Run(d: unit -> MemoStep<'Leaf, BoundPhase, 'Prev, 'U>) : Memo<'U> =
@@ -7244,6 +7853,12 @@ module BuilderExtensions =
 
     type EffectBuilder with
         [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.MergeSources<'S1, 'S2, 'A, 'B when 'S1 :> IReactive<'A> and 'S2 :> IReactive<'B>>
+            (source1: 'S1, source2: 'S2)
+            : MergedPair<'S1, 'S2, 'A, 'B> =
+            MergedPair<'S1, 'S2, 'A, 'B>(source1, source2)
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
         member inline _.Combine
             (first: EffectStep<'L1, 'P1>, [<InlineIfLambda>] second: unit -> EffectStep<'L2, 'P2>)
             : EffectStep<NotLeaf<DynamicKey>, 'OutPhase> =
@@ -7307,10 +7922,12 @@ module BuilderExtensions =
             )
 
         [<EditorBrowsable(EditorBrowsableState.Never)>]
-        member inline _.Bind(source: IReactive<'K>, continuation: 'K -> EffectStep<'AnyLeaf, 'Phase>) : EffectStep<NotLeaf<DynamicKey>, BoundPhase> =
+        member inline _.Bind<'S, 'K, 'AnyLeaf, 'Phase when 'S :> IReactive<'K>>
+            (source: 'S, continuation: 'K -> EffectStep<'AnyLeaf, 'Phase>)
+            : EffectStep<NotLeaf<DynamicKey>, BoundPhase> =
             if InternalCeState.IsEvaluating then
-                let key = CeRuntime.ReadEffectTracked source
-                CeRuntime.RunEffectContinuation (source, key, fun k -> (continuation k).EvalUnit())
+                let key = CeRuntime.ReadEffectTracked<'S, 'K> source
+                EffectRunner.RunStepCont<'S, 'K, 'AnyLeaf, 'Phase>(source, key, continuation)
                 EffectUnit
             else
                 let g = source.Graph
@@ -7318,8 +7935,8 @@ module BuilderExtensions =
                 EffectDynamicFn (
                     g,
                     fun () ->
-                        let key = CeRuntime.ReadEffectTracked source
-                        CeRuntime.RunEffectContinuation (source, key, fun k -> (continuation k).EvalUnit())
+                        let key = CeRuntime.ReadEffectTracked<'S, 'K> source
+                        EffectRunner.RunStepCont<'S, 'K, 'AnyLeaf, 'Phase>(source, key, continuation)
                 )
 
         [<EditorBrowsable(EditorBrowsableState.Never)>]
@@ -7349,6 +7966,12 @@ module BuilderExtensions =
             EffectRunner.EvalBound (cfg.Body, true, ValueSome cfg.Header.Timing.Config)
 
     type EditableBuilder with
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.MergeSources<'S1, 'S2, 'A, 'B when 'S1 :> IReactive<'A> and 'S2 :> IReactive<'B>>
+            (source1: 'S1, source2: 'S2)
+            : MergedPair<'S1, 'S2, 'A, 'B> =
+            MergedPair<'S1, 'S2, 'A, 'B>(source1, source2)
+
         [<EditorBrowsable(EditorBrowsableState.Never)>]
         member inline _.Combine
             (first: EditableStep<'P1, 'Prev, unit>, [<InlineIfLambda>] second: unit -> EditableStep<'P2, 'Prev, 'U>)
@@ -7389,6 +8012,12 @@ module BuilderExtensions =
 
     type DraftBuilder with
         [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.MergeSources<'S1, 'S2, 'A, 'B when 'S1 :> IReactive<'A> and 'S2 :> IReactive<'B>>
+            (source1: 'S1, source2: 'S2)
+            : MergedPair<'S1, 'S2, 'A, 'B> =
+            MergedPair<'S1, 'S2, 'A, 'B>(source1, source2)
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
         member inline _.Combine
             (first: EditableStep<'P1, 'Prev, unit>, [<InlineIfLambda>] second: unit -> EditableStep<'P2, 'Prev, 'U>)
             : EditableStep<'OutPhase, 'Prev, 'U> =
@@ -7427,6 +8056,12 @@ module BuilderExtensions =
             EditableRunner.EvalBound (d, true)
 
     type BoundaryBuilder with
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.MergeSources<'S1, 'S2, 'A, 'B when 'S1 :> IReactive<'A> and 'S2 :> IReactive<'B>>
+            (source1: 'S1, source2: 'S2)
+            : MergedPair<'S1, 'S2, 'A, 'B> =
+            MergedPair<'S1, 'S2, 'A, 'B>(source1, source2)
+
         [<EditorBrowsable(EditorBrowsableState.Never)>]
         member inline _.Combine
             (first: BoundaryStep<'P1, unit>, [<InlineIfLambda>] second: unit -> BoundaryStep<'P2, 'U>)
@@ -7575,6 +8210,12 @@ module BuilderExtensions =
 
     type AsyncMemoBuilder with
         [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.MergeSources<'S1, 'S2, 'A, 'B when 'S1 :> IReactive<'A> and 'S2 :> IReactive<'B>>
+            (source1: 'S1, source2: 'S2)
+            : MergedPair<'S1, 'S2, 'A, 'B> =
+            MergedPair<'S1, 'S2, 'A, 'B>(source1, source2)
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
         member inline _.ReturnFrom(value: Task) : AsyncStep<'Leaf, 'Phase, unit> =
             AsyncRunner.ReturnUnitTask value
 
@@ -7639,10 +8280,10 @@ module BuilderExtensions =
 #endif
 
         [<EditorBrowsable(EditorBrowsableState.Never)>]
-        member inline _.Bind
-            (source: IReactive<'K>, continuation: 'K -> AsyncStep<'AnyLeaf, 'ContPhase, 'U>)
+        member inline _.Bind<'S, 'K, 'AnyLeaf, 'ContPhase, 'U when 'S :> IReactive<'K>>
+            (source: 'S, continuation: 'K -> AsyncStep<'AnyLeaf, 'ContPhase, 'U>)
             : AsyncStep<NotLeaf<DynamicKey>, BoundPhase, 'U> =
-            AsyncRunner.BindReactiveDynamic (source, continuation)
+            AsyncRunner.BindReactiveDynamic<'S, 'K, 'AnyLeaf, 'ContPhase, 'U>(source, continuation)
 
         [<EditorBrowsable(EditorBrowsableState.Never)>]
         member inline _.Run(d: unit -> AsyncStep<'Leaf, BoundPhase, 'U>) : AsyncMemo<'U> =
@@ -7770,6 +8411,12 @@ module BuilderExtensions =
 
     type StreamBuilder with
         [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.MergeSources<'S1, 'S2, 'A, 'B when 'S1 :> IReactive<'A> and 'S2 :> IReactive<'B>>
+            (source1: 'S1, source2: 'S2)
+            : MergedPair<'S1, 'S2, 'A, 'B> =
+            MergedPair<'S1, 'S2, 'A, 'B>(source1, source2)
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
         member inline _.Combine
             (first: StreamStep<'L1, 'P1, unit>, [<InlineIfLambda>] second: unit -> StreamStep<'L2, 'P2, 'T>)
             : StreamStep<NotLeaf<DynamicKey>, 'OutPhase, 'T> =
@@ -7839,10 +8486,10 @@ module BuilderExtensions =
             )
 
         [<EditorBrowsable(EditorBrowsableState.Never)>]
-        member inline _.Bind
-            (source: IReactive<'K>, continuation: 'K -> StreamStep<'AnyLeaf, 'ContPhase, 'T>)
+        member inline _.Bind<'S, 'K, 'AnyLeaf, 'ContPhase, 'T when 'S :> IReactive<'K>>
+            (source: 'S, continuation: 'K -> StreamStep<'AnyLeaf, 'ContPhase, 'T>)
             : StreamStep<NotLeaf<DynamicKey>, BoundPhase, 'T> =
-            StreamRunner.BindReactiveDynamic (source, continuation)
+            StreamRunner.BindReactiveDynamic<'S, 'K, 'AnyLeaf, 'ContPhase, 'T>(source, continuation)
 
         [<EditorBrowsable(EditorBrowsableState.Never)>]
         member inline _.Run(d: unit -> StreamStep<'Leaf, BoundPhase, 'T>) : StreamMemo<'T> =
@@ -7868,6 +8515,12 @@ module BuilderExtensions =
             StreamRunner.EvalBoundFold (cfg.Body, cfg.Header.Mode.Seed, cfg.Header.Mode.Folder, ValueSome cfg.Header.Timing.Config)
 
     type BridgeBuilder<'T> with
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.MergeSources<'S1, 'S2, 'A, 'B when 'S1 :> IReactive<'A> and 'S2 :> IReactive<'B>>
+            (source1: 'S1, source2: 'S2)
+            : MergedPair<'S1, 'S2, 'A, 'B> =
+            MergedPair<'S1, 'S2, 'A, 'B>(source1, source2)
+
         [<EditorBrowsable(EditorBrowsableState.Never)>]
         member inline _.Combine
             (first: BridgeStep<'L1, 'P1, unit>, [<InlineIfLambda>] second: unit -> BridgeStep<'L2, 'P2, 'U>)
@@ -7934,10 +8587,10 @@ module BuilderExtensions =
             )
 
         [<EditorBrowsable(EditorBrowsableState.Never)>]
-        member inline _.Bind
-            (source: IReactive<'K>, continuation: 'K -> BridgeStep<'AnyLeaf, 'Phase, 'T>)
+        member inline _.Bind<'S, 'K, 'AnyLeaf, 'Phase, 'T when 'S :> IReactive<'K>>
+            (source: 'S, continuation: 'K -> BridgeStep<'AnyLeaf, 'Phase, 'T>)
             : BridgeStep<NotLeaf<DynamicKey>, BoundPhase, 'T> =
-            BridgeRunner.BindReactiveDynamic (source, continuation)
+            BridgeRunner.BindReactiveDynamic<'S, 'K, 'AnyLeaf, 'Phase, 'T>(source, continuation)
 
         [<EditorBrowsable(EditorBrowsableState.Never)>]
         member inline this.Run(d: unit -> BridgeStep<'Leaf, BoundPhase, 'T>) : unit =

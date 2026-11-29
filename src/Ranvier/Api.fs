@@ -1101,7 +1101,7 @@ module Api =
     /// </para>
     /// </remarks>
     let createLookup (f: 'S -> 'K -> 'V) (affected: 'S -> 'S -> 'K seq) (source: unit -> 'S) : Lookup<'K, 'V> =
-        new LookupOf<'S, 'K, 'V> (Graph.Current, f, affected, source) :> Lookup<'K, 'V>
+        (new LookupOf<'S, 'K, 'V> (Graph.Current, f, affected, source)).Init()
 
     /// <summary>
     /// Membership in a single-valued selection: <c>selector.Get k</c> is true for
@@ -1114,7 +1114,7 @@ module Api =
     /// as the lookup's cell map does.
     /// </remarks>
     let createSelector (source: unit -> 'K) : Lookup<'K, bool> =
-        new SelectorLookup<'K> (Graph.Current, source) :> Lookup<'K, bool>
+        (new SelectorLookup<'K> (Graph.Current, source)).Init()
 
     let private createValueMemoTableCore<'K, 'V when 'K: equality>
         (graph: Graph)
@@ -2024,12 +2024,11 @@ module List =
     /// </code>
     /// </example>
     let updateBy (keyOf: 'T -> 'K) (key: 'K) (f: 'T -> 'T) (xs: 'T list) : 'T list =
-        let keys = HashIdentity.Structural<'K>
         let mutable rest = xs
         let mutable index = 0
 
         while not rest.IsEmpty
-              && not (keys.Equals (keyOf rest.Head, key)) do
+              && not (Platform.keyEquals (keyOf rest.Head) key) do
             rest <- rest.Tail
             index <- index + 1
 
@@ -2071,11 +2070,10 @@ module Array =
     /// </code>
     /// </example>
     let updateBy (keyOf: 'T -> 'K) (key: 'K) (f: 'T -> 'T) (xs: 'T array) : 'T array =
-        let keys = HashIdentity.Structural<'K>
         let mutable index = 0
 
         while index < xs.Length
-              && not (keys.Equals (keyOf xs[index], key)) do
+              && not (Platform.keyEquals (keyOf xs[index]) key) do
             index <- index + 1
 
         if index = xs.Length then
