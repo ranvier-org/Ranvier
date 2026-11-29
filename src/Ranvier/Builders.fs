@@ -4018,7 +4018,10 @@ type AsyncEval<'U> =
     | AsyncEvalSync of syncVal: 'U
     | AsyncEvalTask of asyncTask: Task<'U>
 
-/// <summary>Static factory bridge allowing <c>AsyncStatic</c> to wrap context tokens while preserving <c>CreateOn</c> and <c>keyComparer</c>.</summary>
+/// <summary>
+/// Static factory bridge allowing <c>AsyncStatic</c> to wrap context tokens while preserving <c>CreateOn</c> and
+/// <c>keyComparer</c>.
+/// </summary>
 [<EditorBrowsable(EditorBrowsableState.Never)>]
 type IAsyncStaticFactory<'U> =
     abstract Graph: Graph
@@ -4731,7 +4734,10 @@ type IStreamStaticFactory<'T> =
     abstract CreateFold: seed: 'S * folder: ('S -> 'T -> 'S) * timing: TimedConfig voption -> StreamMemo<'S>
     abstract WithContext: extract: (CancellationToken -> IStreamStaticFactory<'T>) -> IStreamStaticFactory<'T>
 
-/// <summary>Static factory implementation dispatching single or merged reactive <c>stream</c> blocks to <c>CreateOn</c>/<c>CreateFoldOn</c>.</summary>
+/// <summary>
+/// Static factory implementation dispatching single or merged reactive <c>stream</c> blocks to <c>CreateOn</c> or
+/// <c>CreateFoldOn</c>.
+/// </summary>
 [<Sealed; EditorBrowsable(EditorBrowsableState.Never)>]
 type StreamOnFactory<'K, 'T>(source: IReactive<'K>, build: 'K -> CancellationToken -> StreamSource<'T>) =
     member _.InvokeKey(k: 'K, ct: CancellationToken) : StreamSource<'T> =
@@ -4989,6 +4995,11 @@ open Ranvier
 open Ranvier.Internal
 
 /// <summary>Computation expression builder producing <c>Memo&lt;'U&gt;</c> nodes with compile-time static combinator selection.</summary>
+/// <remarks>
+/// Phase-1 <c>let! ... and! ...</c> binds compile to fused static <c>SignalMap</c>/<c>CreateOn</c>/<c>SplitBind</c> nodes in
+/// <c>O(1)</c> without <c>graph.Activate ()</c>, running Phase 2 untracked (falling back to dynamic tracking on nested
+/// <c>let!</c>). Supports <c>owning</c>, <c>option</c>, <c>comparer</c>, and <c>debounce</c>/<c>throttle*</c> headers.
+/// </remarks>
 [<Sealed>]
 type MemoBuilder() =
     /// <summary>Context token bound via <c>let! prev = memo.previous</c> for <c>'U voption</c>.</summary>
@@ -5296,6 +5307,11 @@ type MemoBuilder() =
         invalidOp "Timing operations require a reactive Phase-1 'let!' bind."
 
 /// <summary>Computation expression builder producing <c>Effect</c> / <c>EffectOn</c> nodes with closed action bodies.</summary>
+/// <remarks>
+/// Phase-1 <c>let! ... and! ...</c> binds compile to static <c>EffectOn</c> nodes in <c>O(1)</c> without
+/// <c>graph.Activate ()</c>, running Phase 2 untracked in an owning scope (falling back to dynamic tracking on nested
+/// <c>let!</c>). Supports <c>node</c> and <c>debounce</c>/<c>throttle*</c> headers.
+/// </remarks>
 [<Sealed>]
 type EffectBuilder() =
     [<EditorBrowsable(EditorBrowsableState.Never)>]
@@ -5472,6 +5488,11 @@ type EffectBuilder() =
         invalidOp "Timing operations require a reactive Phase-1 'let!' bind."
 
 /// <summary>Computation expression builder producing <c>Editable&lt;'U&gt;</c> handles.</summary>
+/// <remarks>
+/// Seeds a locally writable <c>Editable&lt;'U&gt;</c> (1 signal + 2 memos, <c>O(1)</c>) whose Phase-2 body runs untracked and
+/// drops local overrides whenever the upstream seed publishes an unequal value. Contrast with <c>draft</c>, which retains
+/// edits across upstream reloads until <c>Reset ()</c>.
+/// </remarks>
 [<Sealed>]
 type EditableBuilder() =
     /// <summary>Context token bound via <c>let! prev = editable.previous</c> for the seed's previous value.</summary>
@@ -5570,6 +5591,11 @@ type EditableBuilder() =
         EditableRunner.EvalCold (d, false)
 
 /// <summary>Computation expression builder producing draft <c>Editable&lt;'U&gt;</c> handles that keep edits until <c>Reset</c>.</summary>
+/// <remarks>
+/// Seeds a locally writable draft <c>Editable&lt;'U&gt;</c> (1 signal + 2 memos, <c>O(1)</c>) whose Phase-2 body runs
+/// untracked and retains form edits across upstream reloads until <c>Reset ()</c>. Contrast with <c>editable</c>, which drops
+/// edits on unequal upstream seeds.
+/// </remarks>
 [<Sealed>]
 type DraftBuilder() =
     /// <summary>Context token bound via <c>let! prev = draft.previous</c> for the seed's previous value.</summary>
@@ -5668,6 +5694,10 @@ type DraftBuilder() =
         EditableRunner.EvalCold (d, true)
 
 /// <summary>Computation expression builder producing <c>Boundary&lt;'U&gt;</c> suspense/error boundaries.</summary>
+/// <remarks>
+/// Catches <c>NotReadyException</c> (<c>pending</c>) and/or exceptions (<c>failed</c>) from tracked Phase-1
+/// <c>let! ... and! ...</c> reads in <c>O(1)</c>, running Phase 2 untracked inside an owning scope (optional <c>comparer</c>).
+/// </remarks>
 [<Sealed>]
 type BoundaryBuilder() =
     [<EditorBrowsable(EditorBrowsableState.Never)>]
@@ -5832,7 +5862,14 @@ type BoundaryBuilder() =
         let cfg = d ()
         BoundaryRunner.EvalCold (cfg.Body, ValueSome cfg.Header.Pend.OnPending, ValueSome cfg.Header.Fail.OnFailed, ValueSome cfg.Header.Cmp.Comparer)
 
-/// <summary>Computation expression builder producing per-key projection reader functions <c>unit -&gt; 'V</c> without extra node allocations.</summary>
+/// <summary>
+/// Computation expression builder producing per-key projection readers <c>unit -&gt; 'V</c> without extra node allocations.
+/// </summary>
+/// <remarks>
+/// Compiles per-key <c>let! ... and! ...</c> reads of row item thunks (<c>unit -&gt; 'A</c>) and <c>IReactive&lt;'A&gt;</c>
+/// sources into a <c>0</c>-node <c>unit -&gt; 'V</c> reader for <c>createProjectionWith</c> and <c>Projection.mapWith</c>,
+/// running Phase 2 untracked (<c>O(1)</c> per demanded row).
+/// </remarks>
 [<Sealed>]
 type RowBuilder() =
     [<EditorBrowsable(EditorBrowsableState.Never)>]
@@ -5995,7 +6032,15 @@ type RowBuilder() =
     member inline _.Run(d: unit -> RowStep<ColdPhase, 'V>) : unit -> 'V =
         fun () -> CeRuntime.EvalRow (fun () -> (d ()).EvalValue())
 
-/// <summary>Two-phase computation expression builder producing <c>AsyncMemo&lt;'U&gt;</c> nodes with compile-time static/dynamic dispatch.</summary>
+/// <summary>
+/// Two-phase computation expression builder producing <c>AsyncMemo&lt;'U&gt;</c> nodes with compile-time static/dynamic
+/// dispatch.
+/// </summary>
+/// <remarks>
+/// Phase-1 <c>let! ... and! ...</c> reactive binds compile to static <c>AsyncMemo.CreateOn</c> in <c>O(1)</c> without
+/// <c>graph.Activate ()</c>, launching Phase-2 <c>Task</c>/<c>ValueTask</c> flights untracked. Supports <c>owning</c>,
+/// <c>policy</c>, <c>comparer</c>, and <c>debounce</c>/<c>throttle*</c> headers.
+/// </remarks>
 [<Sealed>]
 type AsyncMemoBuilder() =
     /// <summary>Context token bound via <c>let! prev = asyncMemo.previous</c> for <c>Previous&lt;'U&gt;</c>.</summary>
@@ -6237,6 +6282,11 @@ type AsyncMemoBuilder() =
         invalidOp "Timing operations require a reactive Phase-1 'let!' bind."
 
 /// <summary>Two-phase computation expression builder producing <c>StreamMemo&lt;'U&gt;</c> nodes.</summary>
+/// <remarks>
+/// Phase-1 <c>let! ... and! ...</c> reactive binds compile to static <c>StreamMemo.CreateOn</c>/<c>CreateFoldOn</c> in
+/// <c>O(1)</c> without <c>graph.Activate ()</c>, running Phase-2 stream setup untracked. Supports <c>fold</c> and
+/// <c>debounce</c>/<c>throttle*</c> headers.
+/// </remarks>
 [<Sealed>]
 type StreamBuilder() =
     /// <summary>Context token bound via <c>let! ct = stream.cancellationToken</c> for the stream run <c>CancellationToken</c>.</summary>
@@ -6424,6 +6474,10 @@ type StreamBuilder() =
         invalidOp "Timing operations require a reactive Phase-1 'let!' bind."
 
 /// <summary>Computation expression builder producing <c>Signal&lt;'T&gt;</c> sources on the active <c>Graph</c>.</summary>
+/// <remarks>
+/// Resolves <c>Graph.Current</c> in <c>O(1)</c> (<c>O(1)</c> reads, <c>O(observers)</c> writes; optional <c>comparer</c>
+/// header overrides write cutoff).
+/// </remarks>
 [<Sealed>]
 type SignalBuilder() =
     [<EditorBrowsable(EditorBrowsableState.Never)>]
@@ -6499,6 +6553,7 @@ type SignalBuilder() =
         CeRuntime.CreateSignalWithCmp (cfg.Header.Cmp.Comparer, fun () -> (cfg.Body ()).Value)
 
 /// <summary>Computation expression builder registering a <c>unit</c> cleanup action on the innermost enclosing scope.</summary>
+/// <remarks>Registers a LIFO cleanup in <c>O(1)</c> (<c>onCleanup</c>), running untracked before re-run and at disposal.</remarks>
 [<Sealed>]
 type CleanupBuilder() =
     [<EditorBrowsable(EditorBrowsableState.Never)>]
@@ -6545,6 +6600,7 @@ type CleanupBuilder() =
         Api.onCleanup d
 
 /// <summary>Computation expression builder deferring effect execution across grouped signal writes (<c>batch</c>).</summary>
+/// <remarks>Enter overhead is <c>O(1)</c>; deferred passes and effects flush once when the outermost batch exits.</remarks>
 [<Sealed>]
 type BatchedBuilder() =
     [<EditorBrowsable(EditorBrowsableState.Never)>]
@@ -6597,6 +6653,7 @@ type BatchedBuilder() =
         Api.batch d
 
 /// <summary>Computation expression builder executing reads without recording reactive dependencies (<c>untrack</c>).</summary>
+/// <remarks>Enter and restore run in <c>O(1)</c> without allocating a scope.</remarks>
 [<Sealed>]
 type UntrackedBuilder() =
     [<EditorBrowsable(EditorBrowsableState.Never)>]
@@ -6649,6 +6706,10 @@ type UntrackedBuilder() =
         Api.untrack d
 
 /// <summary>Computation expression builder creating a nested disposable <c>Owner</c> scope (<c>createRoot</c>).</summary>
+/// <remarks>
+/// Allocates an <c>Owner</c> scope in <c>O(1)</c>, returning the <c>Owner</c> directly for <c>unit</c> bodies or <c>'T</c>
+/// when <c>let! o = root.owner</c> and <c>return</c> are used.
+/// </remarks>
 [<Sealed>]
 type RootBuilder() =
     /// <summary>Context token bound via <c>let! o = root.owner</c> to obtain the created <c>Owner</c>.</summary>
@@ -6720,6 +6781,11 @@ type RootBuilder() =
 /// Computation expression builder marshaling work into <c>graph</c>'s consistency domain, routing <c>unit</c> blocks to
 /// <c>Graph.Dispatch</c> and <c>return</c> / <c>cancellation</c> blocks to <c>Graph.DispatchAsync</c>.
 /// </summary>
+/// <remarks>
+/// Preserves FIFO command and multi-signal transaction ordering across threads (<c>O(queued calls)</c> space, optional
+/// <c>Task&lt;'T&gt;</c> result). Prefer <c>bridge</c> or <c>SignalPort</c> for <c>O(1)</c> / <c>0 B</c> coalesced latest-state
+/// propagation.
+/// </remarks>
 [<Struct; NoEquality; NoComparison>]
 type DispatchBuilder =
     val private graph: Graph
@@ -6922,6 +6988,11 @@ module GraphCeExtensions =
             Api.runWithOwner this (fun () -> delayed.Invoke ())
 
 /// <summary>Computation expression builder producing bounded reactive <see cref="T:Ranvier.MemoTable`2"/> instances.</summary>
+/// <remarks>
+/// Bounded weighted-LRU pull cache (<c>O(1)</c> amortized hit, <c>maxEntries</c>/<c>maxWeight</c>, optional <c>stamp</c> for
+/// eviction-invariant cutoff) over large, open, or recursive key spaces (<c>memoTable.key</c>). Contrast: <c>Lookup</c>
+/// (<c>O(affected)</c> push index), <c>KeyedCollection</c> (mutable signal map), and <c>Projection</c> + <c>row</c>.
+/// </remarks>
 [<Sealed>]
 type MemoTableBuilder() =
     /// <summary>Context token bound via <c>let! k = memoTable.key</c> for the active slot's key.</summary>
@@ -7343,6 +7414,11 @@ type MemoTableBuilder() =
 /// Computation expression builder bridging derived values from a source graph into a target
 /// <see cref="T:Ranvier.Signal`1"/> or <see cref="T:Ranvier.SignalPort`1"/> with two-level input/output cutoff.
 /// </summary>
+/// <remarks>
+/// Compiles Phase-1 <c>let! ... and! ...</c> binds without <c>graph.Activate ()</c> and coalesces off-thread bursts in
+/// <c>O(1)</c> time and <c>0 B</c> steady-state space. Use <c>dispatch</c> instead for FIFO ordered commands, transactions, or
+/// <c>Task&lt;'T&gt;</c> results.
+/// </remarks>
 [<Struct; NoEquality; NoComparison>]
 type BridgeBuilder<'T> =
     val private port: SignalPort<'T>
@@ -7547,55 +7623,116 @@ type BridgeBuilder<'T> =
     member inline _.Run(_d: unit -> ConfiguredBridge<'Out, 'Cmp, TimedSpec<'Clk>, 'Leaf, ColdPhase, 'T>) : unit =
         invalidOp "Timing operations require a reactive Phase-1 'let!' bind."
 
-/// <summary>Computation expression builders and combinators explicitly gated behind <c>Ranvier.CE</c>.</summary>
+/// <summary>Computation expression builders and reactive combinators opened via <c>open Ranvier.CE</c>.</summary>
+/// <remarks>
+/// Reactive builders (<c>memo</c>, <c>effect</c>, <c>bridge</c>, <c>asyncMemo</c>, <c>stream</c>) compile Phase-1
+/// <c>let! ... and! ...</c> binds into fused static nodes without <c>graph.Activate ()</c> and run Phase-2 bodies untracked.
+/// </remarks>
 [<AutoOpen>]
 module Builders =
     /// <summary>Computation expression builder producing <c>Signal&lt;'T&gt;</c> sources on the active <c>Graph</c>.</summary>
+    /// <remarks>
+    /// Resolves <c>Graph.Current</c> in <c>O(1)</c> (<c>O(1)</c> reads, <c>O(observers)</c> writes; optional <c>comparer</c>
+    /// header). Narrow to read-only via <c>Signal.readOnly</c> or write-only via <c>Signal.createPort</c>.
+    /// </remarks>
     let signal = SignalBuilder ()
 
     /// <summary>Computation expression builder producing <c>Memo&lt;'U&gt;</c> nodes with closed Phase-2 bodies.</summary>
+    /// <remarks>
+    /// Phase-1 <c>let! ... and! ...</c> binds compile to fused static <c>SignalMap</c>/<c>CreateOn</c>/<c>SplitBind</c> nodes
+    /// in <c>O(1)</c> without <c>graph.Activate ()</c>, running Phase 2 untracked (<c>owning</c>, <c>option</c>,
+    /// <c>comparer</c>, and <c>debounce</c>/<c>throttle*</c> headers).
+    /// </remarks>
     let memo = MemoBuilder ()
 
     /// <summary>Computation expression builder producing bounded reactive <c>MemoTable&lt;'K, 'V&gt;</c> instances.</summary>
+    /// <remarks>
+    /// Bounded weighted-LRU pull cache (<c>O(1)</c> amortized hit, <c>maxEntries</c>/<c>maxWeight</c>, optional <c>stamp</c>)
+    /// over large, open, or recursive key spaces (<c>memoTable.key</c>). Contrast: <c>Lookup</c> (<c>O(affected)</c> push
+    /// index), <c>KeyedCollection</c> (mutable signal map), and <c>Projection</c> + <c>row</c> (ordered list).
+    /// </remarks>
     let memoTable = MemoTableBuilder ()
 
     /// <summary>Computation expression builder producing <c>Effect</c> / <c>EffectOn</c> nodes with closed action bodies.</summary>
+    /// <remarks>
+    /// Phase-1 <c>let! ... and! ...</c> binds compile to static <c>EffectOn</c> nodes in <c>O(1)</c> without
+    /// <c>graph.Activate ()</c>, running the Phase-2 action untracked in an owning scope (<c>node</c> and
+    /// <c>debounce</c>/<c>throttle*</c> headers).
+    /// </remarks>
     let effect = EffectBuilder ()
 
     /// <summary>Computation expression builder producing <c>AsyncMemo&lt;'U&gt;</c> nodes with compile-time Phase-1/Phase-2 dispatch.</summary>
+    /// <remarks>
+    /// Phase-1 <c>let! ... and! ...</c> reactive binds compile to static <c>AsyncMemo.CreateOn</c> in <c>O(1)</c> without
+    /// <c>graph.Activate ()</c>, launching Phase-2 <c>Task</c>/<c>ValueTask</c> flights untracked (<c>owning</c>,
+    /// <c>policy</c>, <c>comparer</c>, and <c>debounce</c>/<c>throttle*</c> headers).
+    /// </remarks>
     let asyncMemo = AsyncMemoBuilder ()
 
     /// <summary>Computation expression builder producing <c>StreamMemo&lt;'U&gt;</c> nodes with latest-item or <c>fold</c> mode.</summary>
+    /// <remarks>
+    /// Phase-1 <c>let! ... and! ...</c> reactive binds compile to static <c>StreamMemo.CreateOn</c>/<c>CreateFoldOn</c> in
+    /// <c>O(1)</c> without <c>graph.Activate ()</c>, running Phase-2 stream setup untracked (<c>fold</c> and
+    /// <c>debounce</c>/<c>throttle*</c> headers).
+    /// </remarks>
     let stream = StreamBuilder ()
 
     /// <summary>Computation expression builder producing <c>Editable&lt;'U&gt;</c> handles.</summary>
+    /// <remarks>
+    /// Seeds a locally writable <c>Editable&lt;'U&gt;</c> (1 signal + 2 memos, <c>O(1)</c>) whose Phase-2 body runs untracked
+    /// and drops local overrides on unequal upstream seeds; use <c>draft</c> to retain form edits until <c>Reset ()</c>.
+    /// </remarks>
     let editable = EditableBuilder ()
 
     /// <summary>Computation expression builder producing draft <c>Editable&lt;'U&gt;</c> handles.</summary>
+    /// <remarks>
+    /// Seeds a locally writable draft <c>Editable&lt;'U&gt;</c> (1 signal + 2 memos, <c>O(1)</c>) whose Phase-2 body runs
+    /// untracked and retains form edits across upstream reloads until <c>Reset ()</c>; use <c>editable</c> to drop on change.
+    /// </remarks>
     let draft = DraftBuilder ()
 
     /// <summary>Computation expression builder producing <c>Boundary&lt;'U&gt;</c> suspense/error boundaries.</summary>
+    /// <remarks>
+    /// Catches <c>NotReadyException</c> (<c>pending</c>) and/or exceptions (<c>failed</c>) from tracked Phase-1
+    /// <c>let! ... and! ...</c> reads in <c>O(1)</c>, running Phase 2 untracked inside an owning scope (<c>comparer</c>).
+    /// </remarks>
     let boundary = BoundaryBuilder ()
 
     /// <summary>Computation expression builder producing per-key projection readers <c>unit -&gt; 'V</c>.</summary>
+    /// <remarks>
+    /// Compiles per-key <c>let! ... and! ...</c> reads of row item thunks and <c>IReactive&lt;'A&gt;</c> sources into a
+    /// <c>0</c>-node <c>unit -&gt; 'V</c> reader for <c>createProjectionWith</c> and <c>Projection.mapWith</c>, running Phase 2
+    /// untracked (<c>O(1)</c> per demanded row).
+    /// </remarks>
     let row = RowBuilder ()
 
     /// <summary>Computation expression builder registering a <c>unit</c> cleanup action on the innermost enclosing scope.</summary>
+    /// <remarks>Registers a LIFO cleanup in <c>O(1)</c> (<c>onCleanup</c>), running untracked before re-run and at disposal.</remarks>
     let cleanup = CleanupBuilder ()
 
     /// <summary>Computation expression builder deferring effect execution across grouped signal writes (<c>batch</c>).</summary>
+    /// <remarks>Enter overhead is <c>O(1)</c>; deferred passes and effects flush once when the outermost batch exits.</remarks>
     let batched = BatchedBuilder ()
 
     /// <summary>Computation expression builder executing reads without recording reactive dependencies (<c>untrack</c>).</summary>
+    /// <remarks>Enter and restore run in <c>O(1)</c> without allocating a scope.</remarks>
     let untracked = UntrackedBuilder ()
 
     /// <summary>Computation expression builder creating a nested disposable <c>Owner</c> scope (<c>createRoot</c>).</summary>
+    /// <remarks>
+    /// Allocates an <c>Owner</c> scope in <c>O(1)</c>, returning the <c>Owner</c> directly for <c>unit</c> bodies or <c>'T</c>
+    /// when <c>let! o = root.owner</c> and <c>return</c> are used.
+    /// </remarks>
     let root = RootBuilder ()
 
     /// <summary>
     /// Creates a computation expression builder marshaling work into <c>graph</c>'s consistency domain (<c>Graph.Dispatch</c> for
     /// <c>unit</c> blocks, <c>Graph.DispatchAsync</c> when <c>return</c> or <c>cancellation</c> is used).
     /// </summary>
+    /// <remarks>
+    /// Enqueues FIFO commands or multi-signal transactions (<c>O(queued calls)</c> space, optional <c>Task&lt;'T&gt;</c>
+    /// result). Prefer <c>bridge</c> or <c>SignalPort</c> for <c>O(1)</c> / <c>0 B</c> coalesced latest-state propagation.
+    /// </remarks>
     /// <exception cref="T:System.ArgumentNullException"><c>graph</c> is null.</exception>
     let inline dispatch (graph: Graph) : DispatchBuilder =
         DispatchBuilder graph
@@ -7604,6 +7741,10 @@ module Builders =
     /// Creates a computation expression builder bridging derived values from a source graph into <c>target</c>
     /// (<see cref="T:Ranvier.Signal`1"/> or <see cref="T:Ranvier.SignalPort`1"/>) via its coalescing port.
     /// </summary>
+    /// <remarks>
+    /// Compiles Phase-1 <c>let! ... and! ...</c> binds without <c>graph.Activate ()</c>, with two-level input/output cutoff and
+    /// <c>O(1)</c> / <c>0 B</c> off-thread coalescing. Use <c>dispatch</c> instead for FIFO ordered commands or transactions.
+    /// </remarks>
     /// <exception cref="T:System.ArgumentNullException"><c>target</c> is null.</exception>
     let inline bridge (target: #ISignalTarget<'T>) : BridgeBuilder<'T> =
         if isNull (box target) then
@@ -7631,38 +7772,70 @@ module Builders =
         ReadingReactive<'S, 'T> source
 
     /// <summary>Creates an owned <c>Timed&lt;'T&gt;</c> node debouncing <c>source</c> by <c>delay</c> on <c>source.Graph</c>.</summary>
+    /// <remarks>Time: <c>O(1)</c> per capture; space: <c>O(1)</c> single timer.</remarks>
     let debounced (delay: TimeSpan) (source: IReactive<'T>) : Timed<'T> =
         CeRuntime.PipeTimed (TimedOptions.defaults<'T>, delay, 0, source)
 
-    /// <summary>Creates an owned <c>Timed&lt;'T&gt;</c> node debouncing <c>source</c> by <c>delay</c> with <c>options</c> on <c>source.Graph</c>.</summary>
+    /// <summary>
+    /// Creates an owned <c>Timed&lt;'T&gt;</c> node debouncing <c>source</c> by <c>delay</c> with <c>options</c> on
+    /// <c>source.Graph</c>.
+    /// </summary>
+    /// <remarks>Time: <c>O(1)</c> per capture; space: <c>O(1)</c> single timer.</remarks>
     let debouncedWith (options: TimedOptions<'T>) (delay: TimeSpan) (source: IReactive<'T>) : Timed<'T> =
         CeRuntime.PipeTimed (options, delay, 0, source)
 
-    /// <summary>Creates an owned <c>Timed&lt;'T&gt;</c> node throttling <c>source</c> by <c>interval</c> (leading + trailing) on <c>source.Graph</c>.</summary>
+    /// <summary>
+    /// Creates an owned <c>Timed&lt;'T&gt;</c> node throttling <c>source</c> by <c>interval</c> (leading + trailing) on
+    /// <c>source.Graph</c>.
+    /// </summary>
+    /// <remarks>Time: <c>O(1)</c> per capture; space: <c>O(1)</c> single timer.</remarks>
     let throttled (interval: TimeSpan) (source: IReactive<'T>) : Timed<'T> =
         CeRuntime.PipeTimed (TimedOptions.defaults<'T>, interval, 3, source)
 
-    /// <summary>Creates an owned <c>Timed&lt;'T&gt;</c> node throttling <c>source</c> by <c>interval</c> (leading + trailing) with <c>options</c> on <c>source.Graph</c>.</summary>
+    /// <summary>
+    /// Creates an owned <c>Timed&lt;'T&gt;</c> node throttling <c>source</c> by <c>interval</c> (leading + trailing) with
+    /// <c>options</c> on <c>source.Graph</c>.
+    /// </summary>
+    /// <remarks>Time: <c>O(1)</c> per capture; space: <c>O(1)</c> single timer.</remarks>
     let throttledWith (options: TimedOptions<'T>) (interval: TimeSpan) (source: IReactive<'T>) : Timed<'T> =
         CeRuntime.PipeTimed (options, interval, 3, source)
 
-    /// <summary>Creates an owned <c>Timed&lt;'T&gt;</c> node throttling <c>source</c> by <c>interval</c> (leading edge only) on <c>source.Graph</c>.</summary>
+    /// <summary>
+    /// Creates an owned <c>Timed&lt;'T&gt;</c> node throttling <c>source</c> by <c>interval</c> (leading edge only) on
+    /// <c>source.Graph</c>.
+    /// </summary>
+    /// <remarks>Time: <c>O(1)</c> per capture; space: <c>O(1)</c> with zero timers.</remarks>
     let throttledFirst (interval: TimeSpan) (source: IReactive<'T>) : Timed<'T> =
         CeRuntime.PipeTimed (TimedOptions.defaults<'T>, interval, 1, source)
 
-    /// <summary>Creates an owned <c>Timed&lt;'T&gt;</c> node throttling <c>source</c> by <c>interval</c> (leading edge only) with <c>options</c> on <c>source.Graph</c>.</summary>
+    /// <summary>
+    /// Creates an owned <c>Timed&lt;'T&gt;</c> node throttling <c>source</c> by <c>interval</c> (leading edge only) with
+    /// <c>options</c> on <c>source.Graph</c>.
+    /// </summary>
+    /// <remarks>Time: <c>O(1)</c> per capture; space: <c>O(1)</c> with zero timers.</remarks>
     let throttledFirstWith (options: TimedOptions<'T>) (interval: TimeSpan) (source: IReactive<'T>) : Timed<'T> =
         CeRuntime.PipeTimed (options, interval, 1, source)
 
-    /// <summary>Creates an owned <c>Timed&lt;'T&gt;</c> node throttling <c>source</c> by <c>interval</c> (trailing edge only) on <c>source.Graph</c>.</summary>
+    /// <summary>
+    /// Creates an owned <c>Timed&lt;'T&gt;</c> node throttling <c>source</c> by <c>interval</c> (trailing edge only) on
+    /// <c>source.Graph</c>.
+    /// </summary>
+    /// <remarks>Time: <c>O(1)</c> per capture; space: <c>O(1)</c> single timer.</remarks>
     let throttledLast (interval: TimeSpan) (source: IReactive<'T>) : Timed<'T> =
         CeRuntime.PipeTimed (TimedOptions.defaults<'T>, interval, 2, source)
 
-    /// <summary>Creates an owned <c>Timed&lt;'T&gt;</c> node throttling <c>source</c> by <c>interval</c> (trailing edge only) with <c>options</c> on <c>source.Graph</c>.</summary>
+    /// <summary>
+    /// Creates an owned <c>Timed&lt;'T&gt;</c> node throttling <c>source</c> by <c>interval</c> (trailing edge only) with
+    /// <c>options</c> on <c>source.Graph</c>.
+    /// </summary>
+    /// <remarks>Time: <c>O(1)</c> per capture; space: <c>O(1)</c> single timer.</remarks>
     let throttledLastWith (options: TimedOptions<'T>) (interval: TimeSpan) (source: IReactive<'T>) : Timed<'T> =
         CeRuntime.PipeTimed (options, interval, 2, source)
 
-/// <summary>Lower-priority <c>BoundPhase</c> computation-expression overloads resolving unambiguously against intrinsic <c>ColdPhase</c> methods.</summary>
+/// <summary>
+/// Lower-priority <c>BoundPhase</c> computation-expression overloads resolving unambiguously against intrinsic
+/// <c>ColdPhase</c> methods.
+/// </summary>
 [<AutoOpen>]
 module BuilderExtensions =
     type MemoBuilder with

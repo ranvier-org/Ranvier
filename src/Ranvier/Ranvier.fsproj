@@ -19,6 +19,7 @@
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <Version>0.2.6</Version>
         <AssemblyVersion>0.0.0.0</AssemblyVersion>
+        <WarnOn>$(WarnOn);3390</WarnOn>
     </PropertyGroup>
 
     <!-- `RanvierAotClean` compiles reflection-free and marks the assembly trimmable and AOT-compatible

@@ -144,7 +144,10 @@ type ProjectionDelta<'K when 'K: equality> internal (changes: KeyChanges<'K>, ke
     /// The edits that turn <c>PreviousKeys</c> into <c>Keys</c> when applied in sequence: removals from back to front, then the
     /// moves and inserts in key order. Empty while <c>OrderChanged</c> is false.
     /// </summary>
-    /// <remarks>Computed by the first read of the property, O(N log N), and cached.</remarks>
+    /// <remarks>
+    /// Computed on first read and cached: <c>O(N)</c> shared prefix/suffix trim plus <c>O(M log M)</c> longest-increasing-subsequence
+    /// diff over the changed middle slice of length <c>M</c>, using <c>O(M)</c> auxiliary space.
+    /// </remarks>
     member this.Positional: IReadOnlyList<PositionalChange<'K>> =
         if Platform.isNull positional then
             positional <-
@@ -168,9 +171,9 @@ type internal IKeyLogHost<'K when 'K: equality> =
 
 /// <summary>A cursor over projection changes. Disposed with the scope that created it.</summary>
 /// <remarks>
-/// Each reader keeps its own changes, at most <c>max(64, N)</c> of them with <c>N</c> the live key count as each change
-/// arrives; past that its next read reports a reset. A write that removes most keys can therefore read as a reset. Created
-/// by <c>Projection.NewKeyReader</c> or <c>Projection.NewValueReader</c>; the latter also reports settled value changes.
+/// Buffers at most <c>max(64, N)</c> coalesced key changes (<c>O(max(64, N))</c> space for live key count <c>N</c>); exceeding
+/// the cap clears the buffer and reports <c>IsReset = true</c> on the next read. Created by <c>Projection.NewKeyReader</c> or
+/// <c>Projection.NewValueReader</c> (which also records settled value changes).
 /// </remarks>
 and
 #if FABLE_COMPILER
@@ -233,8 +236,9 @@ and
     /// The changes since this reader's previous read, as a tracked read of the projection's <c>Keys</c>. Advances the cursor.
     /// </summary>
     /// <remarks>
-    /// Wakes its reader on every change it reports. While the projection's pass is pending or failed, raises what the pass
-    /// raised, as <c>Keys</c> does, and keeps the changes for the next read. Reads with no change in between return one cached delta.
+    /// Coalesces key changes in <c>O(Δ)</c> up to <c>max(64, N)</c> with <c>O(N)</c> reset fallback and <c>O(max(64, N))</c>
+    /// space; consecutive idle reads return one cached delta in <c>O(1)</c>. While the projection pass is pending or failed, raises
+    /// as <c>Keys</c> does and retains buffered changes for the next read.
     /// </remarks>
     /// <exception cref="T:System.ObjectDisposedException">The reader was disposed.</exception>
     member _.Read() : ProjectionDelta<'K> =

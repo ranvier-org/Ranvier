@@ -389,14 +389,11 @@ module internal ProjectionFailures =
             fun () -> Platform.rethrowStored captured
 
 /// <summary>
-/// A keyed collection derived from a source collection: a key set, and one row
-/// per live key.
+/// A keyed collection derived from a source collection: an ordered key array and one lazy reactive row per live key.
 /// </summary>
 /// <remarks>
-/// A row is a lazy computation over the key's item and whatever its reader
-/// reads. A reader of a row wakes when the row's value changes or its key is
-/// removed; a reader of <c>Keys</c> wakes when membership or order changes. Every
-/// reader also wakes when a pass fails, suspends or recovers.
+/// Row readers wake when their row's value changes or its key leaves; <c>Keys</c> readers wake on membership or order
+/// changes, and all readers wake on pass failure, suspension, or recovery. Space: <c>O(N)</c> for <c>N</c> live keys.
 /// </remarks>
 [<AbstractClass>]
 #if FABLE_COMPILER
@@ -1781,9 +1778,8 @@ type Projection<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
                 if not observed && rowObserved entry then
                     this.MarkObserved ()
 
-    /// <summary>
-    /// The key set, in source order. A tracked read of the keys cell.
-    /// </summary>
+    /// <summary>The key set, in source order, as a tracked read of the keys cell.</summary>
+    /// <remarks>Time: <c>O(1)</c> when the projection is clean; runs any stale pass first.</remarks>
     member this.Keys: 'K[] =
         graph.Track (beacon :> ISource)
 
@@ -1806,9 +1802,8 @@ type Projection<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
 
         result
 
-    /// <summary>
-    /// How many keys are live. Tracked, through the keys cell.
-    /// </summary>
+    /// <summary>How many keys are live, as a tracked read of <c>Keys</c>.</summary>
+    /// <remarks>Time: <c>O(1)</c> when the projection is clean.</remarks>
     member this.Count: int = this.Keys.Length
 
     /// <summary>The version of <c>Keys</c>: every new key array has a new version.</summary>
@@ -1844,12 +1839,11 @@ type Projection<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
             ValueNone
 
     /// <summary>
-    /// The value of the row at <c>key</c>, as a tracked read of that row, or of the
-    /// key set when <c>key</c> is absent. Computes the row if it is stale.
+    /// The value of the row at <c>key</c>, as a tracked read of that row, or of <c>Keys</c> when <c>key</c> is absent.
     /// </summary>
     /// <remarks>
-    /// A pending row raises <c>NotReadyException</c>; a failed row re-raises its
-    /// reader's exception. Raises <c>KeyNotFoundException</c> for an absent key.
+    /// Time: <c>O(1)</c> amortized hash lookup plus the row memo read when clean (recomputing the row if stale). Pending rows
+    /// raise <c>NotReadyException</c>, failed rows re-raise their exception, and absent keys raise <c>KeyNotFoundException</c>.
     /// </remarks>
     member this.Get(key: 'K) : 'V =
         if
@@ -1968,10 +1962,11 @@ type Projection<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
         else
             this.GetRow (key, false)
 
-    /// <summary>
-    /// <c>Get</c>, with <c>ValueNone</c> for an absent key. A pending or failed row raises as
-    /// <c>Get</c> does.
-    /// </summary>
+    /// <summary><c>Get</c>, returning <c>ValueNone</c> when <c>key</c> is absent.</summary>
+    /// <remarks>
+    /// Time: <c>O(1)</c> amortized hash lookup plus the row memo read when clean. Pending or failed rows raise as <c>Get</c>
+    /// does.
+    /// </remarks>
     member this.TryGet(key: 'K) : 'V voption =
         graph.Track (beacon :> ISource)
 
@@ -2038,6 +2033,7 @@ type Projection<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
     /// <c>Ready ValueNone</c> when absent, <c>Pending</c> while the pass or row is suspended, or <c>Failed ex</c>
     /// when the pass or row failed.
     /// </summary>
+    /// <remarks>Time: <c>O(1)</c> amortized hash lookup plus the row memo read when clean.</remarks>
     member this.TryRead(key: 'K) : Reading<'V voption> =
         if disposed && this.GetRaisesDisposed then
             raise (ObjectDisposedException "The projection was disposed.")
@@ -2187,15 +2183,11 @@ type Projection<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
     /// <summary>Whether <c>Get</c> on the disposed projection raises <c>ObjectDisposedException</c>.</summary>
     member val internal GetRaisesDisposed = false with get, set
 
-    /// <summary>
-    /// The rows with a settled value, in key order, read untracked. Computes
-    /// every stale row.
-    /// </summary>
+    /// <summary>The rows with a settled value, in key order, read untracked after refreshing stale rows.</summary>
     /// <remarks>
-    /// A pending or failed row holds its last settled value, and a row that
-    /// has never settled is absent. A read while the pass is suspended raises
-    /// <c>NotReadyException</c>, as <c>Keys</c> does, and the reader wakes when the pass
-    /// settles.
+    /// Time: <c>O(N)</c> across <c>N</c> live keys (plus any stale row evaluations); space: <c>O(N)</c> dictionary copy.
+    /// Pending or failed rows hold their last settled value (absent before first settle); a suspended pass raises
+    /// <c>NotReadyException</c> and wakes the caller on settle.
     /// </remarks>
     member this.Snapshot: IReadOnlyDictionary<'K, 'V> =
         let reader = graph.CurrentComputation
@@ -2233,21 +2225,13 @@ type Projection<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
 
 #if !FABLE_COMPILER
     /// <summary>
-    /// A new <c>ObservableCollection</c> holding the rows' values in key order, kept current by an effect owned by the
-    /// calling scope. Raises <c>InvalidOperationException</c> inside a pure body, as creating an effect does.
+    /// A new <c>ObservableCollection</c> holding settled row values in key order, kept current by an effect owned by the
+    /// calling scope. Raises <c>InvalidOperationException</c> inside a pure body.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// The first population raises one <c>Reset</c> and one <c>Add</c> per value. Each later change raises a <c>Remove</c> per
-    /// departed row, an <c>Add</c> per new row, at most one <c>Move</c> per row outside the longest run of rows that kept their
-    /// order, and a <c>Replace</c> per unequal value or replaced row. Value-only edits cost O(changed rows);
-    /// membership, order and reset reconciliation cost O(N log N).
-    /// </para>
-    /// <para>
-    /// Rows follow the rule <c>Snapshot</c> gives for pending and failed rows. While the pass is suspended, the collection
-    /// keeps its last contents. The updates stop when the calling scope is disposed or re-runs, or when the projection is
-    /// disposed.
-    /// </para>
+    /// Time: <c>O(changed rows)</c> for value-only edits and <c>O(N log N)</c> for membership, order, or reset diffs; space:
+    /// <c>O(N)</c>. Pending and failed rows retain their last settled value (absent before first settle), a suspended pass
+    /// keeps the last contents, and updates stop when either the calling scope or the projection is disposed.
     /// </remarks>
     member this.AsObservableCollection() : ObservableCollection<'V> =
         this.RequireRowMemos "AsObservableCollection"
@@ -2411,10 +2395,10 @@ type Projection<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
     member _.Status = status
 
     /// <summary>
-    /// Disposes every row with the nodes its factory created, and the
-    /// projection's own edges. A disposed projection reads as empty, and a
-    /// reader of <c>Keys</c> wakes to the empty key set.
+    /// Disposes every row with the nodes its factory created and detaches the projection's edges. A disposed projection reads
+    /// as empty, waking <c>Keys</c> readers to the empty key set.
     /// </summary>
+    /// <remarks>Time: <c>O(N)</c> in live rows and owned key scopes.</remarks>
     member this.Dispose() =
         if not disposed then
             disposed <- true
@@ -4036,29 +4020,12 @@ type internal LookupCell<'V>(graph: Graph, equal: IEqualityComparer<'V>, orphane
     member _.ObserverCount = observers.Count
 
 /// <summary>
-/// A pointwise derived collection over an open key domain.
+/// A pointwise push-invalidated index over an open key domain whose cells exist only while observed.
 /// </summary>
 /// <remarks>
-/// <para>
-/// A source change costs O(affected): only live cells among the keys returned
-/// by <c>affected prev next</c> are recomputed. For a selector that set is <c>{prev, next}</c>.
-/// </para>
-/// <para>
-/// Cells exist only for keys that have been read through <c>Get</c>, so the lookup
-/// exposes a cell count rather than a key set. An unobserved cell is evicted
-/// at the lookup's next <c>Get</c> or transition.
-/// </para>
-/// <para>
-/// A key whose computation throws holds the exception: a read of the key
-/// raises it, and the key is recomputed on every later source change until it
-/// succeeds. A source that throws fails every live cell the same way. A
-/// pending source suspends every live cell: a read raises <c>NotReadyException</c>
-/// until the source settles.
-/// </para>
-/// <para>
-/// A key's computation is pure: a key whose computation creates an owned node
-/// fails with <c>InvalidOperationException</c>.
-/// </para>
+/// Source transitions cost <c>O(affected)</c>; unobserved cells auto-evict in <c>O(1)</c> amortized time on the next read or
+/// transition (<c>O(observed keys)</c> space, <c>0</c> unobserved retention). Pure per-key computations suspend or fail on
+/// pending or failed sources; prefer <c>MemoTable</c> for bounded LRU pull caches and <c>KeyedCollection</c> for mutable maps.
 /// </remarks>
 [<AbstractClass>]
 #if FABLE_COMPILER
@@ -4431,13 +4398,12 @@ type Lookup<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
                 cell.Suspend ())
 
     /// <summary>
-    /// The value at <c>key</c>, as a tracked read of that key's cell. Creates the
-    /// cell on first read. An unobserved cell is evicted at the lookup's next
-    /// transition or <c>Get</c> of another key. Raises <c>ObjectDisposedException</c>
-    /// once the lookup is disposed.
+    /// Tracked read of <c>key</c>'s cell, creating and evaluating the cell on first read. Raises
+    /// <c>ObjectDisposedException</c> once disposed.
     /// </summary>
     /// <remarks>
-    /// Effects woken while the read computes keys run after it returns.
+    /// Time: <c>O(1)</c> amortized hash lookup plus cell read (and stale source refresh); unobserved cells auto-evict in
+    /// <c>O(1)</c> on the next transition or <c>Get</c>. Effects woken while computing keys run after the read returns.
     /// </remarks>
     member this.Get(key: 'K) : 'V =
         if disposed then
@@ -4467,10 +4433,10 @@ type Lookup<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
             graph.ExitPull ()
 
     /// <summary>
-    /// The value at <c>key</c> if its cell is live, as a tracked read of that cell.
-    /// A key without a live cell returns <c>ValueNone</c> untracked, and creates no cell.
-    /// Raises <c>ObjectDisposedException</c> once the lookup is disposed.
+    /// Tracked read of <c>key</c> when its cell is live, or <c>ValueNone</c> untracked without creating a cell. Raises
+    /// <c>ObjectDisposedException</c> once disposed.
     /// </summary>
+    /// <remarks>Time: <c>O(1)</c> amortized hash lookup plus cell read when live.</remarks>
     member this.TryGet(key: 'K) : 'V voption =
         if disposed then
             raise (ObjectDisposedException (nameof Lookup))
@@ -4490,10 +4456,10 @@ type Lookup<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
             graph.ExitPull ()
 
     /// <summary>
-    /// Non-throwing tracked read of <c>key</c>'s cell, creating the cell on first read and returning
-    /// <c>Ready</c>, <c>Pending</c>, or <c>Failed</c>. Raises <c>ObjectDisposedException</c> once the
-    /// lookup is disposed.
+    /// Non-throwing tracked read of <c>key</c>'s cell, creating the cell on first read and returning <c>Ready</c>,
+    /// <c>Pending</c>, or <c>Failed</c>. Raises <c>ObjectDisposedException</c> once disposed.
     /// </summary>
+    /// <remarks>Time: <c>O(1)</c> amortized hash lookup plus cell read; unobserved cells auto-evict in <c>O(1)</c>.</remarks>
     member this.TryRead(key: 'K) : Reading<'V> =
         if disposed then
             raise (ObjectDisposedException (nameof Lookup))
@@ -4556,13 +4522,13 @@ type Lookup<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
             false
 #endif
 
-    /// <summary>
-    /// The number of live cells, read untracked.
-    /// </summary>
+    /// <summary>The number of live cells, read untracked in <c>O(1)</c>.</summary>
     member _.CellCount = cells.Count
 
     member internal _.Cells = cells
 
+    /// <summary>Disposes the lookup, clearing live cells and releasing its owned scope. Idempotent.</summary>
+    /// <remarks>Time: <c>O(live cells)</c>.</remarks>
     member _.Dispose() =
         if not disposed then
             disposed <- true

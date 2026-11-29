@@ -48,14 +48,12 @@ type CycleDetectedException(key: obj, message: string) =
 #endif
 
 /// <summary>
-/// Bit-packed control flags for a <c>TableSlot</c> (Theorem T20: <c>packed_slot_flags_bijection</c>).
-/// Bits 0..1: payload tag (0 = NonValue, 1 = Resident, 2 = Evicted).
-/// Bit 2: HasStamp (4).
-/// Bit 3: InPayloadLru (8).
-/// Bit 4: InDormantRing (16).
-/// Bit 5: Refilling (32).
-/// Bits 6..29: 24-bit pin count (step = 64, Smi-safe &lt; 2^30).
+/// Bit-packed control flags for a <c>TableSlot</c>.
 /// </summary>
+/// <remarks>
+/// Bits 0..1 hold payload tag (0 = NonValue, 1 = Resident, 2 = Evicted), bit 2 HasStamp, bit 3 InPayloadLru,
+/// bit 4 InDormantRing, bit 5 Refilling, and bits 6..29 a 24-bit pin count (step = 64, Smi-safe &lt; 2^30).
+/// </remarks>
 module internal SlotBits =
     [<Literal>]
     let TagNonValue = 0
@@ -184,10 +182,11 @@ type internal SlotKeyMap<'K, 'V when 'K: equality and 'V: not struct>(customComp
 
 /// <summary>
 /// Base per-key reactive control block owned by a <see cref="T:Ranvier.MemoTable`2"/>.
-/// Holds the <c>MemoNode</c>, cached payload (or default when evicted), bit-packed <c>SlotFlags</c> + 24-bit pin count,
-/// cached weight (<c>-1L</c> marks a transient Ruling R5 oversized value awaiting unpin), and intrusive doubly-linked
-/// payload-LRU and dormant-ring pointers.
 /// </summary>
+/// <remarks>
+/// Holds the <c>MemoNode</c>, cached payload, bit-packed <c>SlotFlags</c> + 24-bit pin count, cached weight (<c>-1L</c> marks a
+/// transient oversized value awaiting unpin), and intrusive doubly-linked payload-LRU and dormant-ring pointers.
+/// </remarks>
 [<AbstractClass>]
 type internal TableSlot<'K, 'V>(key: 'K, initialNode: MemoNode) =
 #if FABLE_COMPILER && !RANVIER_TRACE
@@ -321,23 +320,13 @@ type internal IMemoTableOps<'K, 'V> =
     abstract RefillCleanSlot: slot: TableSlot<'K, 'V> -> 'V
 
 /// <summary>
-/// A bounded, fine-grained reactive memoization table mapping keys <c>'K</c> to derived values <c>'V</c>.
-/// Each accessed key owns a lightweight <c>MemoNode</c> in the reactive graph while resident payloads <c>'V</c>
-/// are bounded by a weighted <c>O(1)</c> intrusive LRU cache (<c>TotalWeight &lt;= MaxWeight</c> when unpinned).
+/// Bounded on-demand reactive memoization table mapping <c>'K</c> to derived <c>'V</c> under an <c>O(1)</c> intrusive weighted LRU
+/// cache (<c>TotalWeight &lt;= MaxWeight</c> when unpinned); also configurable via <c>Ranvier.CE.memoTable</c>.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Unlike <c>Dictionary&lt;'K, Memo&lt;'V&gt;&gt;</c>, evicting a cold entry releases its <c>'V</c> reference for garbage
-/// collection without severing active observer edges: a live downstream <c>Memo</c> or <c>Effect</c> stays subscribed
-/// to the key's lightweight slot, receives <c>Check</c>/<c>Dirty</c> notifications when upstream signals change, and
-/// transparently refills <c>'V</c> on demand if read while <c>Clean</c>.
-/// </para>
-/// <para>
-/// Calling <c>Get</c> or <c>TryGet</c> on a cache miss attaches the internal slot node to the table's own scope rather
-/// than the caller's scope, so <c>MemoTable.Get</c> is safe to call inside pure <c>createMemo</c> computations and
-/// inside <c>untrack</c> (Theorem T1). Disposing the table is passive and idempotent, matching <c>Lookup.Dispose</c>
-/// (Ruling R3, Theorem T5).
-/// </para>
+/// Uses <c>O(ResidentCount)</c> payloads plus <c>O(observed + min(unobserved, MaxDormantNodes))</c> slots (+ 1 <c>'Stamp</c>/slot
+/// when stamped), preserving observer edges across eviction and owning slots internally (safe in <c>createMemo</c>/<c>untrack</c>).
+/// Use <c>Lookup&lt;'K, 'V&gt;</c> for <c>affected</c>-driven state projections and <c>KeyedCollection&lt;'K, 'V&gt;</c> for mutable rows.
 /// </remarks>
 [<AbstractClass>]
 type MemoTable<'K, 'V when 'K: equality>
@@ -714,13 +703,15 @@ type MemoTable<'K, 'V when 'K: equality>
     // -------------------------------------------------------------------------
 
     /// <summary>
-    /// Tracked read of <c>key</c>'s memoized value. Creates the slot on cache miss, refreshes stale upstream
-    /// dependencies, and transparently refills evicted payloads while bounding resident payload weight to <c>MaxWeight</c>.
+    /// Tracked read of <c>key</c>'s memoized value, creating its slot on miss, refreshing stale dependencies, and refilling
+    /// evicted payloads within <c>MaxWeight</c>.
     /// </summary>
+    /// <remarks>
+    /// <c>O(1)</c> amortized hash lookup and intrusive LRU move when resident and clean; <c>O(compute + stale deps + evictions)</c>
+    /// on cache miss, stale refresh, or clean payload refill.
+    /// </remarks>
     /// <exception cref="T:System.ObjectDisposedException">The table has been disposed.</exception>
-    /// <exception cref="T:Ranvier.CycleDetectedException">
-    /// <c>key</c>'s computation is already active and no <c>onCycle</c> handler was provided.
-    /// </exception>
+    /// <exception cref="T:Ranvier.CycleDetectedException"><c>key</c> is already active and no <c>onCycle</c> handler was provided.</exception>
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
     member this.Get(key: 'K) : 'V =
         if disposed then
@@ -739,10 +730,14 @@ type MemoTable<'K, 'V when 'K: equality>
             this.GetSlow (key, Unchecked.defaultof<_>)
 
     /// <summary>
-    /// Non-throwing tracked read of <c>key</c>, creating and evaluating its slot on demand and returning
-    /// <c>Ready</c>, <c>Pending</c>, or <c>Failed</c>. Raises <see cref="T:System.ObjectDisposedException"/> if the
-    /// table itself has been disposed.
+    /// Non-throwing tracked read of <c>key</c>, creating and evaluating its slot on demand and returning <c>Ready</c>,
+    /// <c>Pending</c>, or <c>Failed</c>.
     /// </summary>
+    /// <remarks>
+    /// <c>O(1)</c> amortized hash lookup and intrusive LRU move when resident and clean; <c>O(compute + stale deps + evictions)</c>
+    /// on miss, stale refresh, or refill.
+    /// </remarks>
+    /// <exception cref="T:System.ObjectDisposedException">The table has been disposed.</exception>
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
     member this.TryRead(key: 'K) : Reading<'V> =
         if disposed then
@@ -1023,10 +1018,13 @@ type MemoTable<'K, 'V when 'K: equality>
                 graph.ExitPull ()
 
     /// <summary>
-    /// Tracked read of <c>key</c> only if a live slot currently exists in the table; returns <c>ValueNone</c>
-    /// untracked without allocating a slot when absent. A pending, failed, or cyclic live slot raises as <c>Get</c>
-    /// does.
+    /// Tracked read of <c>key</c> if a live slot exists; returns <c>ValueNone</c> untracked in <c>O(1)</c> time and <c>O(1)</c>
+    /// space without allocating a slot when absent.
     /// </summary>
+    /// <remarks>
+    /// When a live slot exists, matches <c>Get</c>: <c>O(1)</c> when resident and clean, or <c>O(compute + stale deps + evictions)</c>
+    /// when stale or evicted, raising on pending, failed, or cyclic state.
+    /// </remarks>
     /// <exception cref="T:System.ObjectDisposedException">The table has been disposed.</exception>
     member this.TryGet(key: 'K) : 'V voption =
         if disposed then
@@ -1055,8 +1053,10 @@ type MemoTable<'K, 'V when 'K: equality>
 
 #if !FABLE_COMPILER
     /// <summary>
-    /// <c>TryGet</c> in the <c>TryGetValue</c> shape: <c>true</c> with the value when a live slot exists for <c>key</c>.
+    /// <c>TryGet</c> in the <c>TryGetValue</c> shape: <c>true</c> with the value when a live slot exists for <c>key</c>
+    /// (<c>O(1)</c> time and <c>O(1)</c> space when absent or clean-resident).
     /// </summary>
+    /// <exception cref="T:System.ObjectDisposedException">The table has been disposed.</exception>
     member this.TryGetValue(key: 'K, [<System.Runtime.InteropServices.Out>] value: byref<'V>) : bool =
         match this.TryGet key with
         | ValueSome found ->
@@ -1068,8 +1068,8 @@ type MemoTable<'K, 'V when 'K: equality>
 #endif
 
     /// <summary>
-    /// Untracked inspection returning <c>ValueSome v</c> when <c>key</c> currently holds a resident payload in the
-    /// LRU cache, or <c>ValueNone</c> when absent, evicted, or unready. Never refreshes or mutates LRU order.
+    /// Untracked <c>O(1)</c>-time, <c>O(1)</c>-space lookup returning <c>ValueSome</c> when <c>key</c> holds a resident LRU
+    /// payload, or <c>ValueNone</c> when absent, evicted, or unready, without refreshing or moving LRU order.
     /// </summary>
     member _.PeekResident(key: 'K) : 'V voption =
         if disposed then
@@ -1085,14 +1085,15 @@ type MemoTable<'K, 'V when 'K: equality>
             else
                 ValueNone
 
-    /// <summary>True when <c>key</c> currently has a live slot (resident or payload-evicted), read untracked.</summary>
+    /// <summary>
+    /// Untracked <c>O(1)</c>-time, <c>O(1)</c>-space check returning <c>true</c> when <c>key</c> has a live slot (resident or evicted).
+    /// </summary>
     member _.ContainsKey(key: 'K) : bool =
         not disposed
         && not (obj.ReferenceEquals (slots.Find key, null))
 
     /// <summary>
-    /// Untracked diagnostic returning the number of dirty recompute runs executed on <c>key</c>'s current slot,
-    /// or <c>0</c> when <c>key</c> has no live slot.
+    /// Untracked <c>O(1)</c> diagnostic returning the dirty recompute count of <c>key</c>'s live slot, or <c>0</c> when absent.
     /// </summary>
     member _.SlotRuns(key: 'K) : int =
         if disposed then
@@ -1106,9 +1107,13 @@ type MemoTable<'K, 'V when 'K: equality>
                 slot.Node.RunsField
 
     /// <summary>
-    /// Explicitly evicts the cached payload <c>'V</c> of <c>key</c> if resident, unpinned, and idle, retaining its
-    /// reactive slot for live observers. Returns <c>true</c> when a resident payload was evicted.
+    /// Evicts <c>key</c>'s cached payload <c>'V</c> if resident, unpinned, and idle, retaining its reactive slot for live
+    /// observers. Returns <c>true</c> when a resident payload was evicted.
     /// </summary>
+    /// <remarks>
+    /// <c>O(1)</c> when pinned, absent, or retained for observers; <c>O(sources)</c> if dormant-ring trimming retires an
+    /// unobserved slot.
+    /// </remarks>
     member this.Evict(key: 'K) : bool =
         if disposed then
             false
@@ -1126,9 +1131,12 @@ type MemoTable<'K, 'V when 'K: equality>
                 evicted
 
     /// <summary>
-    /// Enforces both <c>MaxWeight</c> on resident payloads and <c>MaxDormantNodes</c> on unobserved slots, scanning
-    /// any newly-unobserved slots into the dormant ring when <c>SlotCount &gt; MaxDormantNodes</c>.
+    /// Enforces <c>MaxWeight</c> on resident payloads and <c>MaxDormantNodes</c> on unobserved slots.
     /// </summary>
+    /// <remarks>
+    /// Runs in <c>O(evicted entries)</c> for LRU weight trimming, plus an <c>O(SlotCount)</c> slot scan and <c>O(retired sources)</c>
+    /// detach when <c>SlotCount &gt; MaxDormantNodes</c>.
+    /// </remarks>
     member this.Trim() =
         if not disposed then
             this.TrimLru ()
@@ -1185,9 +1193,10 @@ type MemoTable<'K, 'V when 'K: equality>
     member _.IsDisposed = disposed
 
     /// <summary>
-    /// Passively disposes the table, releasing all cached payloads, slots, and upstream subscriptions immediately
-    /// without queuing reentrant effect flushes (Ruling R3, Theorem T5, Theorem T27). Idempotent.
+    /// Passively disposes the table, releasing all cached payloads, slots, and upstream subscriptions without queuing reentrant
+    /// effect flushes. Idempotent.
     /// </summary>
+    /// <remarks>Runs in <c>O(SlotCount + resident sources)</c> across live slots and their upstream edges.</remarks>
     member _.Dispose() =
         if not disposed then
             disposed <- true
@@ -1428,7 +1437,7 @@ module internal TableSlotExec =
 #endif
             g.NoteStaleTransition ()
 
-/// <summary>Slot subtype for <c>ValueMemoTable</c> (<c>IEqualityComparer&lt;'V&gt;</c> cutoff, Ruling R2 / Theorem T9b).</summary>
+/// <summary>Slot subtype for <c>ValueMemoTable</c> (<c>IEqualityComparer&lt;'V&gt;</c> cutoff).</summary>
 [<Sealed>]
 type internal ValueTableSlot<'K, 'V when 'K: equality>(table: ValueMemoTable<'K, 'V>, key: 'K, node: MemoNode) =
     inherit TableSlot<'K, 'V>(key, node)
@@ -1445,8 +1454,8 @@ type internal ValueTableSlot<'K, 'V when 'K: equality>(table: ValueMemoTable<'K,
 #endif
 
 /// <summary>
-/// <c>MemoTable</c> specialization using <c>IEqualityComparer&lt;'V&gt;</c> cutoff (Ruling R2, Theorem T9b).
-/// Resident slots suppress equal recomputations; evicted slots conservatively propagate moves when dirtied.
+/// <c>MemoTable</c> specialization using <c>IEqualityComparer&lt;'V&gt;</c> cutoff: resident slots suppress equal recomputations
+/// while evicted slots conservatively propagate moves when dirtied.
 /// </summary>
 and [<Sealed>] internal ValueMemoTable<'K, 'V when 'K: equality>
     (
@@ -1681,7 +1690,7 @@ and [<Sealed>] internal ValueMemoTable<'K, 'V when 'K: equality>
                 Tracer.RunEnd (g, n.NodeId, n.Status)
                 nextVal
 
-/// <summary>Slot subtype for <c>StampMemoTable</c> (<c>'V -&gt; 'Stamp</c> cutoff retained across eviction, Ruling R2 / Theorem T9a).</summary>
+/// <summary>Slot subtype for <c>StampMemoTable</c> (<c>'V -&gt; 'Stamp</c> cutoff retained across eviction).</summary>
 [<Sealed>]
 type internal StampTableSlot<'K, 'V, 'Stamp when 'K: equality>(table: StampMemoTable<'K, 'V, 'Stamp>, key: 'K, node: MemoNode) =
     inherit TableSlot<'K, 'V>(key, node)
@@ -1702,9 +1711,8 @@ type internal StampTableSlot<'K, 'V, 'Stamp when 'K: equality>(table: StampMemoT
 #endif
 
 /// <summary>
-/// <c>MemoTable</c> specialization using <c>'V -&gt; 'Stamp</c> cutoff (Ruling R2, Theorem T8, Theorem T9a).
-/// Retains the lightweight <c>'Stamp</c> across payload eviction so downstream <c>Effect</c> run counts are 100%
-/// invariant to eviction.
+/// <c>MemoTable</c> specialization using <c>'V -&gt; 'Stamp</c> cutoff, retaining <c>'Stamp</c> across payload eviction so
+/// downstream <c>Effect</c> run counts remain invariant to eviction.
 /// </summary>
 and [<Sealed>] internal StampMemoTable<'K, 'V, 'Stamp when 'K: equality>
     (

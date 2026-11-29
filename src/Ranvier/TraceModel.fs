@@ -7,14 +7,19 @@ open System.Text
 /// <summary>A payload value of one of the four types every trace schema writes losslessly.</summary>
 [<RequireQualifiedAccess>]
 type TraceScalar =
+    /// <summary>32-bit signed integer scalar.</summary>
     | Int of int
+    /// <summary>Non-null UTF-16 string scalar.</summary>
     | String of string
+    /// <summary>Boolean scalar.</summary>
     | Bool of bool
+    /// <summary>IEEE 754 double-precision float scalar (<c>NaN</c> and infinities included).</summary>
     | Float of float
 
 /// <summary>A recorded value in a trace contract document or a schema 3 dump, marked as lossless or lossy.</summary>
 [<RequireQualifiedAccess>]
 type TracePayload =
+    /// <summary>A null reference payload (or timing-carrier placeholder on <c>TimedState</c>).</summary>
     | Null
     /// <summary>An <c>int</c>, <c>string</c>, <c>bool</c> or <c>float</c>, held exactly.</summary>
     | Exact of TraceScalar
@@ -54,9 +59,13 @@ type WhyRoot =
 /// <summary>One event of a <c>Trace.why</c> chain.</summary>
 type WhyStep =
     {
+        /// <summary>The <c>Seq</c> of this causal event.</summary>
         Seq: int
+        /// <summary>The kind of trace event at <c>Seq</c>.</summary>
         Kind: TraceEventKind
+        /// <summary>Primary node id recorded on the event.</summary>
         Node: int
+        /// <summary>Secondary node id (such as source or puller), or 0.</summary>
         Other: int
         /// <summary>The value or exception recorded by a <c>Write</c>, <c>Moved</c>, <c>Settle</c> or <c>Fail</c>.</summary>
         Value: obj option
@@ -76,6 +85,7 @@ type WhyStep =
 /// <summary>The cause chain of one run, from its <c>RunStart</c> back to a <c>WhyRoot</c>.</summary>
 type Why =
     {
+        /// <summary>Graph-local id of the node whose run is explained.</summary>
         Node: int
         /// <summary>The run number explained.</summary>
         Run: int
@@ -163,6 +173,7 @@ type TraceRun =
 /// <summary>A node's recorded runs, in <c>Trace.history</c>.</summary>
 type TraceHistory =
     {
+        /// <summary>Graph-local id of the queried node.</summary>
         Node: int
         /// <summary>The runs, oldest first.</summary>
         Runs: TraceRun list
@@ -216,6 +227,7 @@ type TraceFlight =
         Start: int
         /// <summary>The number of the run that started the flight, or 0 when the log does not record it.</summary>
         Run: int
+        /// <summary>Current or terminal state of this flight at the query point.</summary>
         State: TraceFlightState
     }
 
@@ -232,6 +244,7 @@ type TraceFlight =
 /// <summary>What a node waits on, in <c>Trace.waitingOn</c>.</summary>
 type TraceWaiting =
     {
+        /// <summary>Graph-local id of the queried node.</summary>
         Node: int
         /// <summary>The pending sources read by the node's last run, in read order.</summary>
         Sources: int list
@@ -257,6 +270,7 @@ type TraceNodeStatus =
     | Running
     /// <summary>The last run ended with the <c>RunStatus</c>.</summary>
     | Ended of RunStatus
+    /// <summary>The node has been disposed.</summary>
     | Disposed
 
     /// <summary>The node state's case name and the run status of an ended run.</summary>
@@ -270,7 +284,9 @@ type TraceNodeStatus =
 /// <summary>A node in a <c>TraceSnapshot</c>.</summary>
 type TraceSnapshotNode =
     {
+        /// <summary>Graph-local node id.</summary>
         Id: int
+        /// <summary>Reactive node kind recorded at creation.</summary>
         Kind: TraceNodeKind
         /// <summary>The owner id recorded by the node's <c>NodeNew</c>, or 0.</summary>
         Owner: int
@@ -278,6 +294,7 @@ type TraceSnapshotNode =
         Path: string
         /// <summary>The <c>k</c> of the node's <c>@k</c> suffix: 1 for the first node to hold the path.</summary>
         Incarnation: int
+        /// <summary>Latest explicit label assigned to the node, if any.</summary>
         Label: string option
         /// <summary>The creation site, or <c>"?"</c>.</summary>
         Site: string
@@ -289,13 +306,15 @@ type TraceSnapshotNode =
         LastRun: int
         /// <summary>The first dirty <c>Mark</c> seq since the last <c>RunStart</c>, or 0.</summary>
         PendingMark: int
+        /// <summary>Folded lifecycle and latest-run status at the snapshot seq.</summary>
         Status: TraceNodeStatus
         /// <summary>
-        /// The <c>valueText</c> of the latest value or exception recorded by a moving <c>Write</c>, a <c>Moved</c>, or
-        /// an async source's <c>Settle</c> or <c>Fail</c>. A null written by a <c>Write</c> or settled by an async source,
-        /// or a <c>Moved</c> to null by a memo, async memo, boundary, lookup cell or timed node, gives
-        /// <c>valueText null</c>.
+        /// <c>valueText</c> of the latest value or exception recorded by a moving <c>Write</c>, <c>Moved</c>, <c>Settle</c>, or <c>Fail</c>.
         /// </summary>
+        /// <remarks>
+        /// Null writes, settles, or <c>Moved</c> events on memos, async memos, boundaries, lookup cells, and timed nodes record
+        /// <c>valueText null</c>.
+        /// </remarks>
         Value: string option
     }
 
@@ -321,6 +340,7 @@ type TraceSnapshotNode =
 /// <summary>An owner in a <c>TraceSnapshot</c>.</summary>
 type TraceSnapshotOwner =
     {
+        /// <summary>Log-local owner scope id.</summary>
         Id: int
         /// <summary>The parent owner id, or 0 for the graph root.</summary>
         Parent: int
@@ -330,7 +350,9 @@ type TraceSnapshotOwner =
         Root: bool
         /// <summary>The identity path. A run scope shares its host's path; the graph root's is empty.</summary>
         Path: string
+        /// <summary>Explicit label assigned via <c>Trace.named</c>, if any.</summary>
         Label: string option
+        /// <summary>True once <c>OwnerDispose</c> has been recorded for this scope.</summary>
         Disposed: bool
     }
 
@@ -354,7 +376,9 @@ type TraceSnapshot =
         Seq: int
         /// <summary>The graph root's owner id, or 0 before <c>GraphNew</c>.</summary>
         Root: int
+        /// <summary>Folded node records keyed by graph-local node id.</summary>
         Nodes: Map<int, TraceSnapshotNode>
+        /// <summary>Folded owner scope records keyed by log-local owner id.</summary>
         Owners: Map<int, TraceSnapshotOwner>
         /// <summary>Each computation's sources, in slot order. Empty lists are left out.</summary>
         Sources: Map<int, int list>
@@ -392,6 +416,7 @@ type TraceDump =
     {
         /// <summary>The dump schema: 1, 2 with timed nodes, or 3 with payload forms.</summary>
         Schema: int
+        /// <summary>Runtime target identifier recorded in the dump header (such as <c>"net"</c> or <c>"fable"</c>).</summary>
         Target: string
         /// <summary>The graph's root owner id.</summary>
         Graph: int
@@ -399,13 +424,15 @@ type TraceDump =
         Checkpoint: string
         /// <summary>The seq of the first event after the snapshot.</summary>
         SeqFrom: int
+        /// <summary>Initial checkpoint snapshot preceding <c>SeqFrom</c>.</summary>
         Snapshot: TraceSnapshot
+        /// <summary>Retained trace events from <c>SeqFrom</c> onward, excluding gaps.</summary>
         Events: TraceEvent[]
-        /// <summary>
-        /// The form of each event's payload, at the event's index. Schema 3 gives the form written. Schemas 1 and 2
-        /// carry no type: null gives <c>Null</c>, and text gives <c>Lossy</c>. A <c>TimedState</c> event's payload is
-        /// its timing, and its form is <c>Null</c>.
-        /// </summary>
+        /// <summary>Payload form at each index of <c>Events</c>.</summary>
+        /// <remarks>
+        /// Schema 3 preserves the written form; schemas 1 and 2 map null to <c>Null</c> and text to <c>Lossy</c>. <c>TimedState</c>
+        /// events carry their timing in <c>Payload</c> with form <c>Null</c>.
+        /// </remarks>
         Payloads: TracePayload[]
         /// <summary>
         /// The inclusive seq ranges of the stream's gap lines, in stream order. The events of a gap's range are absent
@@ -463,10 +490,12 @@ module TraceModel =
                 | None -> ValueNone
 
     /// <summary>
-    /// A value as one line of at most 60 characters: an exception as its type name and message, a string as itself,
-    /// and collections as up to 64 elements, nested up to four levels. Other values use <c>ToString</c> on .NET
-    /// and <c>%A</c> under Fable. Application payloads must supply an AOT-compatible <c>ToString</c> for NativeAOT.
+    /// Formats <c>value</c> as a single diagnostic line of at most 60 characters.
     /// </summary>
+    /// <remarks>
+    /// Formats exceptions as type and message, strings verbatim, collections up to 64 elements four levels deep, and other values
+    /// via <c>ToString</c> on .NET (must be NativeAOT-safe) or <c>%A</c> under Fable.
+    /// </remarks>
     let valueText (value: obj) : string =
         let lines (text: string) =
             text.Split ([| '\r'; '\n' |], StringSplitOptions.RemoveEmptyEntries)

@@ -1,7 +1,11 @@
 namespace Ranvier
 
-/// <summary>Debounce and throttle factories with explicit graph ownership.</summary>
-/// <remarks>Durations are nonnegative; zero publishes through normal graph scheduling. Captures run in a pure scope.</remarks>
+/// <summary>Debounce and throttle factories with explicit <c>Graph</c> ownership.</summary>
+/// <remarks>
+/// Time: <c>O(1)</c> per capture/admission; space: <c>O(1)</c> with at most one active timer (<c>0</c> timers for
+/// <c>throttleFirst*</c>). Durations are non-negative and captures run in a pure scope; F# callers typically prefer
+/// <c>Ranvier.CE</c> timing headers (<c>debounce</c>, <c>throttle*</c>) or <c>debounced*</c>/<c>throttled*</c> pipes.
+/// </remarks>
 [<AutoOpen>]
 module TimedCombinators =
     let private timed mode options delay read (graph: Graph) =
@@ -4812,12 +4816,13 @@ type internal GroupFirstIdxComparer<'G, 'K, 'V when 'G: equality and 'K: equalit
             a.FirstIdx.CompareTo b.FirstIdx
 
 /// <summary>
-/// A projection keyed by group key, ordered by the upstream position of each group's first member, whose row is the inner
-/// view of the group's keys in upstream order. Returned by <c>Projection.groupBy</c>.
+/// A projection keyed by group key, ordered by each group's first upstream member, whose rows are inner views of each
+/// group's keys in upstream order. Returned by <c>Projection.groupBy</c>.
 /// </summary>
 /// <remarks>
-/// A pending group key keeps the key's last settled group. A key whose group key failed or has never settled is in
-/// <c>UngroupedKeys</c> and in no group. An inner view is disposed once its group is empty.
+/// Untouched groups stay asleep in <c>O(1)</c>; sparse moves cost <c>O(|srcGroup| + |dstGroup| + G log G)</c> across
+/// <c>G</c> groups. <c>Get</c>, <c>TryGet</c>, <c>TryRead</c>, and <c>GroupOf</c> are <c>O(1)</c>; <c>Dispose</c> and
+/// space are <c>O(N + G)</c>. Emptied inner views are disposed; unsettled or failed keys appear in <c>UngroupedKeys</c>.
 /// </remarks>
 type Grouping<'G, 'K, 'V when 'G: equality and 'K: equality> internal (graph: Graph, upstream: Projection<'K, 'V>, groupKeys: Projection<'K, 'G> ref) as this
     =
@@ -5798,12 +5803,10 @@ type Grouping<'G, 'K, 'V when 'G: equality and 'K: equality> internal (graph: Gr
     /// </remarks>
     member this.UngroupedKeys: 'K[] = this.ReadAfterPass heldOut.Cell
 
-    /// <summary>The group of <c>key</c>, as a tracked read of the key's group key.</summary>
+    /// <summary>The group of <c>key</c>, as an <c>O(1)</c> tracked read of the key's group-key row.</summary>
     /// <remarks>
-    /// While the key's group key is pending, returns the key's last settled group, or raises <c>NotReadyException</c> if it
-    /// has never settled. A raising group key re-raises its exception, including for a key that settled before. Raises
-    /// <c>KeyNotFoundException</c> for a key absent from the upstream <c>Keys</c>, including a pending key held out by the
-    /// upstream view, as the upstream <c>Get</c> does.
+    /// Pending group keys return the last settled group or raise <c>NotReadyException</c> before first settle; failed group
+    /// keys re-raise their exception, and absent upstream keys raise <c>KeyNotFoundException</c>.
     /// </remarks>
     member this.GroupOf(key: 'K) : 'G =
         groupKeys.Value.GetSettled key
@@ -6019,8 +6022,8 @@ type internal FoldRow<'K, 'V> =
 /// </summary>
 /// <remarks>
 /// A pending row keeps its last settled value in the state, and a row contributes from its first settled value. The state
-/// returns to <c>zero</c> when the last row value leaves it. While a row is failed, the memo raises the row's exception. A throwing <c>add</c> or <c>subtract</c> makes the next
-/// read recompute from the cached row values.
+/// returns to <c>zero</c> when the last row value leaves it. While a row is failed, the memo raises the row's exception; a
+/// throwing <c>add</c> or <c>subtract</c> makes the next read recompute from the cached row values.
 /// </remarks>
 [<Sealed>]
 type internal ProjectionFold<'K, 'V, 'S when 'K: equality>
@@ -7607,17 +7610,17 @@ type LookupTryAt<'K, 'V when 'K: equality> =
             this.lookup.TryReadExisting this.key
 #endif
 
-/// <summary>Views over a <c>Projection</c> that re-run the user function only for keys whose upstream row changed.</summary>
+/// <summary>Views and incremental aggregates over a <c>Projection</c> that re-run user functions only for changed rows.</summary>
 /// <remarks>
-/// A view is a <c>Projection</c> owned by the scope that creates it. A membership or order change costs O(N) per view, and O(window) for <c>take</c>, <c>skip</c> and <c>sub</c>.
-/// A pending key a view holds out of <c>Keys</c> is in the <c>PendingKeys</c> of every view built on that view. A key excluded on failure
-/// is absent from those views, and only <c>Get</c> and <c>TryGet</c> of the excluding view raise its error.
+/// Each view is a <c>Projection</c> owned by the creating scope (<c>O(N)</c> space, or <c>O(window)</c> for <c>take</c>,
+/// <c>skip</c>, and <c>sub</c>). Pending keys held out of <c>Keys</c> propagate into downstream <c>PendingKeys</c>; failed
+/// excluded keys raise only on <c>Get</c> and <c>TryGet</c> of the excluding view.
 /// </remarks>
 [<RequireQualifiedAccess>]
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module Projection =
-    /// <summary>Raises the exception a projection pass raises for the first key of <c>items</c> that repeats an earlier key.</summary>
-    /// <remarks>Keys are compared as a projection compares them: <c>'K: equality</c>, hashed.</remarks>
+    /// <summary>Raises the duplicate-key exception a projection pass raises on the first repeated key in <c>items</c>.</summary>
+    /// <remarks>Keys compare structurally as projection keys do. Time: <c>O(N)</c>; space: <c>O(N)</c> hash set.</remarks>
     let ensureUniqueKeys (keyOf: 'T -> 'K) (items: 'T seq) : unit =
         let seen = Platform.KeySet<'K>()
 
@@ -7750,15 +7753,9 @@ module Projection =
 
     /// <summary>The keys of <c>upstream</c> whose value satisfies <c>predicate</c>, in upstream order, with their values.</summary>
     /// <remarks>
-    /// <c>predicate</c> re-runs only for keys whose upstream row changed, and unchanged passes cut off per row
-    /// (<see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#row_slot_check_cutoff_skips_pass">row_slot_check_cutoff_skips_pass</see>).
-    /// Sparse membership flips compute output positions in O(log N) via a binary-indexed tree
-    /// (<see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#filter_incremental_step_refines_scan">filter_incremental_step_refines_scan</see>,
-    /// <see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Collections.html#fenwick_sum_spec">fenwick_sum_spec</see>)
-    /// and splice <c>Keys</c>, falling back to a full pass on dense bursts or upstream reorders. A pending predicate keeps
-    /// the key's last membership; a key whose predicate has never settled is absent from <c>Keys</c> and present in
-    /// <c>PendingKeys</c>, while <c>AnyPending</c> counts only rows of keys in <c>Keys</c>. A throwing predicate excludes the
-    /// key, and <c>Get</c> and <c>TryGet</c> of the key raise its exception.
+    /// <c>predicate</c> re-runs only for changed rows. Time: <c>O(log N)</c> per sparse flip via a Fenwick tree (<c>O(Δ log N)</c>
+    /// small delta, <c>O(N)</c> dense burst); space: <c>O(N)</c>. Pending predicates keep last membership (never-settled keys
+    /// join <c>PendingKeys</c>); throwing predicates exclude the key and raise on <c>Get</c> and <c>TryGet</c>.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">
@@ -7778,20 +7775,12 @@ module Projection =
         view :> Projection<'K, 'V>
 
     /// <summary>
-    /// The keys of <c>upstream</c> whose value <c>chooser</c> maps to <c>Some</c>, in upstream order, each with the value
-    /// inside the <c>Some</c>.
+    /// The keys of <c>upstream</c> whose value <c>chooser</c> maps to <c>Some</c>, in upstream order, with the unwrapped values.
     /// </summary>
     /// <remarks>
-    /// <c>chooser</c> re-runs once per key when its upstream row changes, unchanged passes cut off per row
-    /// (<see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#row_slot_check_cutoff_skips_pass">row_slot_check_cutoff_skips_pass</see>),
-    /// a change between two <c>Some</c> values wakes only readers of the key's row, and sparse membership flips update the
-    /// output incrementally via binary-indexed rank mapping and <c>Keys</c> splicing
-    /// (<see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#filter_incremental_step_refines_scan">filter_incremental_step_refines_scan</see>,
-    /// <see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Collections.html#fenwick_sum_spec">fenwick_sum_spec</see>).
-    /// A pending <c>chooser</c> keeps the key's last membership; a key whose <c>chooser</c> has
-    /// never settled is absent from <c>Keys</c> and present in <c>PendingKeys</c>, while <c>AnyPending</c> counts only rows
-    /// of keys in <c>Keys</c>. A throwing <c>chooser</c> excludes the key, and <c>Get</c> and <c>TryGet</c> of the key raise
-    /// its exception.
+    /// Changes between two <c>Some</c> values wake only row readers (<c>O(1)</c>); sparse flips cost <c>O(log N)</c> via a
+    /// Fenwick tree (<c>O(Δ log N)</c> small delta, <c>O(N)</c> burst) with <c>O(N)</c> space. Pending choosers keep last
+    /// membership (never-settled in <c>PendingKeys</c>); throwing choosers exclude the key and raise on <c>Get</c>/<c>TryGet</c>.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">
@@ -7812,9 +7801,9 @@ module Projection =
 
     /// <summary>The keys of <c>upstream</c>, in upstream order, each with <c>mapping</c> of its value.</summary>
     /// <remarks>
-    /// <c>mapping</c> re-runs for a key when its upstream row changes. A throwing <c>mapping</c> keeps the key, and <c>Get</c>
-    /// and <c>TryGet</c> of the key raise its exception. <c>PendingKeys</c> includes the pending keys <c>upstream</c> holds
-    /// outside its <c>Keys</c>.
+    /// Lazy per row: <c>O(1)</c> per demanded changed row, <c>O(Δ)</c> key-delta pass (<c>O(N)</c> reset), and <c>O(N)</c>
+    /// space. A throwing <c>mapping</c> keeps the key and raises on <c>Get</c> and <c>TryGet</c>; <c>PendingKeys</c> inherits
+    /// upstream held-out pending keys.
     /// </remarks>
     let map (mapping: 'V -> 'U) (upstream: Projection<'K, 'V>) : Projection<'K, 'U> =
         upstream.RequireRowMemos "Projection.map"
@@ -7828,18 +7817,18 @@ module Projection =
         view :> Projection<'K, 'U>
 
     /// <summary>
-    /// The keys of <c>upstream</c>, in upstream order, each row the reader <c>mapping</c> returns for the key and a
-    /// tracked read of its upstream value.
+    /// The keys of <c>upstream</c>, in upstream order, each row evaluated by the reader <c>mapping</c> returns for the key and
+    /// upstream value accessor.
     /// </summary>
     /// <remarks>
-    /// <c>mapping</c> runs once per key, untracked, in a scope that owns the nodes it creates and is disposed with the key.
-    /// The reader re-runs when a value it read changes. <c>PendingKeys</c> includes the pending keys <c>upstream</c> holds
-    /// outside its <c>Keys</c>.
+    /// <c>mapping</c> runs once per key untracked in a per-key owning scope; compose readers with <c>Ranvier.CE.row</c> without
+    /// extra <c>Memo</c> nodes. Time: <c>O(1)</c> per demanded row, <c>O(Δ)</c> key delta (<c>O(N)</c> reset); space:
+    /// <c>O(N)</c>. <c>PendingKeys</c> inherits upstream held-out pending keys.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">
     /// let rows = createProjection (fun t -> t.Id) id (fun () -> todos.Value)
-    /// let labels = rows |> Projection.mapWith (fun id todo -> fun () -> $"{id}: {(todo ()).Title}")
+    /// let labels = rows |> Projection.mapWith (fun id todo -> row { let! t = todo in return $"{id}: {t.Title}" })
     /// </code>
     /// </example>
     let mapWith (mapping: 'K -> (unit -> 'V) -> (unit -> 'U)) (upstream: Projection<'K, 'V>) : Projection<'K, 'U> =
@@ -7868,17 +7857,12 @@ module Projection =
         view :> Projection<'K, 'V>
 
     /// <summary>
-    /// The keys of <c>upstream</c> with their values, ascending by <c>projection</c> of the value; equal sort keys keep upstream
-    /// order.
+    /// The keys of <c>upstream</c> with their values, ascending by <c>projection</c>; equal sort keys keep upstream order.
     /// </summary>
     /// <remarks>
-    /// A <c>float</c> or <c>float32</c> NaN sort key orders last; <c>None</c> orders first. Untouched rows cut off via per-row
-    /// checks (<see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#row_slot_check_cutoff_skips_pass">row_slot_check_cutoff_skips_pass</see>);
-    /// sparse sort-key or membership changes check local neighbours in O(1) and binary-search/shift only touched positions
-    /// (<see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#sortview_insert_remove_refines_sort">sortview_insert_remove_refines_sort</see>),
-    /// falling back to O(N log N) sorting on dense bursts or upstream reorders. A pending sort key keeps the key's last
-    /// settled sort key; a key whose sort key has never settled is only in <c>PendingKeys</c>. A throwing sort key excludes the
-    /// key, and <c>Get</c> and <c>TryGet</c> of the key raise its exception.
+    /// <c>NaN</c> orders last and <c>None</c> first. Time: <c>O(1)</c> neighbour check when order holds, <c>O(log N)</c> binary
+    /// search plus slice shift per moved row, and <c>O(N log N)</c> on dense bursts; space: <c>O(N)</c>. Pending sort keys keep
+    /// last position (never-settled in <c>PendingKeys</c>); throwing sort keys exclude the key and raise on <c>Get</c>/<c>TryGet</c>.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">
@@ -7890,13 +7874,11 @@ module Projection =
         sortIn "Projection.sortBy" false projection upstream
 
     /// <summary>
-    /// The keys of <c>upstream</c> with their values, descending by <c>projection</c> of the value; equal sort keys keep
-    /// upstream order.
+    /// The keys of <c>upstream</c> with their values, descending by <c>projection</c>; equal sort keys keep upstream order.
     /// </summary>
     /// <remarks>
-    /// A <c>float</c> or <c>float32</c> NaN sort key orders last; <c>None</c> orders after <c>Some</c>. Incremental
-    /// checks, sparse reinsertion (<see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#sortview_insert_remove_refines_sort">sortview_insert_remove_refines_sort</see>),
-    /// pending, and failed sort keys follow <c>sortBy</c>.
+    /// <c>NaN</c> orders last and <c>None</c> orders after <c>Some</c>. Time (<c>O(1)</c> neighbour check, <c>O(log N)</c>
+    /// binary search plus slice shift, <c>O(N log N)</c> burst), <c>O(N)</c> space, pending, and failure follow <c>sortBy</c>.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">
@@ -7918,11 +7900,9 @@ module Projection =
 
     /// <summary>The first <c>count ()</c> keys of <c>upstream</c>, in upstream order, with their values.</summary>
     /// <remarks>
-    /// <c>count</c> is a tracked read: the window follows a signal it reads, as well as membership and order changes
-    /// upstream. A count past the last key selects every key, and a negative count gives an empty window,
-    /// as <c>List.truncate</c> does. A key that stays in the window keeps its row. A pass costs O(window), and a throwing
-    /// <c>count</c> fails the pass. <c>PendingKeys</c> includes the pending keys <c>upstream</c> holds outside its
-    /// <c>Keys</c>.
+    /// <c>count</c> is tracked; negative counts yield an empty window and counts past the end select all keys. Surviving window
+    /// keys keep their rows; time and space are <c>O(window)</c>. A throwing <c>count</c> fails the pass, and
+    /// <c>PendingKeys</c> inherits upstream held-out pending keys.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">
@@ -7936,10 +7916,8 @@ module Projection =
 
     /// <summary>The keys of <c>upstream</c> after the first <c>count ()</c>, in upstream order, with their values.</summary>
     /// <remarks>
-    /// <c>count</c> is a tracked read, as in <c>take</c>. A count past the last key gives an empty window, and a
-    /// negative count selects every key. A key that stays in the window keeps its row. A pass costs O(window), and a throwing
-    /// <c>count</c> fails the pass. <c>PendingKeys</c> includes the pending keys <c>upstream</c> holds outside its
-    /// <c>Keys</c>.
+    /// <c>count</c> is tracked; negative counts select all keys and counts past the end yield an empty window. Surviving window
+    /// keys keep their rows; time and space are <c>O(window)</c>, where <c>window</c> is the retained suffix length.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">
@@ -7955,11 +7933,8 @@ module Projection =
     /// their values.
     /// </summary>
     /// <remarks>
-    /// <c>offset</c> and <c>count</c> are tracked reads, as in <c>take</c>. <c>offset</c> clamps as the count of
-    /// <c>skip</c> does, and <c>count</c> as the count of <c>take</c>. A key that stays in the window keeps its row, so
-    /// shifting the window by d positions creates and disposes at most d rows. A pass costs O(window), and a throwing
-    /// <c>offset</c> or <c>count</c> fails the pass. <c>PendingKeys</c> includes the pending keys <c>upstream</c> holds
-    /// outside its <c>Keys</c>.
+    /// <c>offset</c> and <c>count</c> are tracked and clamp as in <c>skip</c> and <c>take</c>. Shifting by <c>d</c> positions
+    /// creates and disposes at most <c>d</c> rows; time and space are <c>O(window)</c>. A throwing bound fails the pass.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">
@@ -7972,18 +7947,13 @@ module Projection =
         slice offset count upstream
 
     /// <summary>
-    /// The groups of <c>upstream</c> by <c>projection</c> of each value, ordered by the upstream position of each group's
-    /// first member, each an inner view of the group's keys in upstream order.
+    /// Groups <c>upstream</c> by <c>projection</c>, ordered by each group's first upstream member, with an inner
+    /// <c>Projection</c> per active group.
     /// </summary>
     /// <remarks>
-    /// Sparse group-key or membership changes update only the affected source and destination groups so untouched inner views
-    /// keep their <c>Keys</c> and stay asleep, while active groups stay ordered by first upstream member
-    /// (<see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#grouping_move_refines_scan">grouping_move_refines_scan</see>,
-    /// <see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#row_slot_check_cutoff_skips_pass">row_slot_check_cutoff_skips_pass</see>).
-    /// A pending group key keeps the key's last settled group. A key whose group key throws or has never settled is in
-    /// <c>UngroupedKeys</c> and in no group. A moved key leaves its old group and joins its new one in the same pass. An
-    /// emptied group's inner view is disposed: its <c>Keys</c> is empty and <c>Get</c> raises
-    /// <c>ObjectDisposedException</c>.
+    /// Untouched groups stay asleep in <c>O(1)</c>; sparse moves cost <c>O(|srcGroup| + |dstGroup| + G log G)</c> across
+    /// <c>G</c> groups (<c>O(N + G)</c> space and <c>Dispose</c>). Pending group keys keep their last group; never-settled or
+    /// failed keys enter <c>UngroupedKeys</c>, and emptied group views are disposed.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">
@@ -8025,15 +7995,13 @@ module Projection =
         memo
 
     /// <summary>
-    /// A memo of the settled values of <c>upstream</c> folded into <c>zero</c> with <c>add</c>, kept current by applying each
-    /// row change: <c>add</c> for an added key, <c>subtract</c> of its last value for a removed key, and both for a changed value.
+    /// A memo of the settled values of <c>upstream</c> folded into <c>zero</c> with <c>add</c> and inverted by <c>subtract</c>
+    /// on row edits and removals.
     /// </summary>
     /// <remarks>
-    /// <c>subtract</c> must invert <c>add</c>. A row edit costs O(1) calls and reads the edited row alone; a key change costs
-    /// O(Δ) up to <c>max(64, N)</c> changes, falling back to an O(N) key diff on a larger burst. The fold covers settled values:
-    /// a pending row keeps its last one, as in <c>Snapshot</c>, and <c>AnyPending</c> reports it. A failed row makes a read raise
-    /// its exception. A value read by <c>add</c> or <c>subtract</c> re-folds the cached values on change. Disposing the memo, or
-    /// the calling scope, disposes the fold.
+    /// <c>subtract</c> must invert <c>add</c>. Time: <c>O(1)</c> per row edit and <c>O(Δ)</c> per key delta (<c>O(N)</c> burst);
+    /// space: <c>O(N)</c>. Pending rows retain their last settled value, failed rows raise on read, and changes to sources read
+    /// inside <c>add</c> or <c>subtract</c> re-fold cached values in <c>O(N)</c>.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">
@@ -8059,8 +8027,8 @@ module Projection =
 
     /// <summary>A memo of the settled values of <c>upstream</c> folded with <c>folder</c> from <c>state</c>, in <c>Keys</c> order.</summary>
     /// <remarks>
-    /// Any key or value change re-folds every row's cached value: O(N) calls of <c>folder</c>, reading only the changed rows.
-    /// Use <c>foldGroup</c> when the fold has an inverse. Pending, failed and disposal behave as in <c>foldGroup</c>.
+    /// Time: <c>O(N)</c> <c>folder</c> calls per key or value change (re-evaluating only changed rows); space: <c>O(N)</c>.
+    /// Prefer <c>foldGroup</c> when an inverse exists; pending, failed, and disposal rules follow <c>foldGroup</c>.
     /// </remarks>
     let fold (folder: 'S -> 'V -> 'S) (state: 'S) (upstream: Projection<'K, 'V>) : Memo<'S> =
         upstream.RequireRowMemos "Projection.fold"
@@ -8124,11 +8092,10 @@ module Projection =
 
         d
 
-    /// <summary>A memo of the sum of <c>projection</c> over the values of <c>upstream</c>, kept current per row change.</summary>
+    /// <summary>A memo of the sum of <c>projection</c> over the settled values of <c>upstream</c>.</summary>
     /// <remarks>
-    /// <c>projection</c> re-runs for a key when its upstream row changes, in a view the memo owns.
-    /// A pending or throwing <c>projection</c> behaves as a pending or failed row of <c>foldGroup</c>. While the sum is
-    /// infinite or NaN, each row change re-adds every cached value: O(N).
+    /// Time: <c>O(1)</c> per row edit and <c>O(Δ)</c> per key delta (<c>O(N)</c> fallback only when the running sum hits
+    /// <c>NaN</c> or <c>Infinity</c>); space: <c>O(N)</c>. Pending and failed rows follow <c>foldGroup</c>.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">
@@ -8141,76 +8108,84 @@ module Projection =
         upstream
         |> foldGroupBy projection (fun s n -> s + n) subtractFinite LanguagePrimitives.GenericZero id
 
-    /// <summary>A memo of how many values of <c>upstream</c> satisfy <c>predicate</c>, kept current per row change.</summary>
+    /// <summary>A memo of how many settled values of <c>upstream</c> satisfy <c>predicate</c>.</summary>
     /// <remarks>
-    /// <c>predicate</c> re-runs for a key when its upstream row changes. A pending or throwing <c>predicate</c> behaves as a
-    /// pending or failed row of <c>foldGroup</c>.
+    /// Time: <c>O(1)</c> per row edit and <c>O(Δ)</c> per key delta; space: <c>O(N)</c>. Pending and failed rows follow
+    /// <c>foldGroup</c>.
     /// </remarks>
     let countBy (predicate: 'V -> bool) (upstream: Projection<'K, 'V>) : Memo<int> =
         upstream
         |> foldGroupBy predicate (fun n hit -> if hit then n + 1 else n) (fun n hit -> if hit then n - 1 else n) 0 id
 
-    /// <summary>A memo of whether some value of <c>upstream</c> satisfies <c>predicate</c>: a <c>countBy</c> above zero.</summary>
-    /// <remarks>Costs and pending and failed rows follow <c>countBy</c>. An empty projection reads <c>false</c>.</remarks>
+    /// <summary>A memo of whether any settled value of <c>upstream</c> satisfies <c>predicate</c> (<c>false</c> when empty).</summary>
+    /// <remarks>
+    /// Maintained via <c>countBy</c> in <c>O(1)</c> per row edit and <c>O(Δ)</c> per key delta with <c>O(N)</c> space. Pending
+    /// and failed rows follow <c>foldGroup</c>.
+    /// </remarks>
     let exists (predicate: 'V -> bool) (upstream: Projection<'K, 'V>) : Memo<bool> =
         upstream
         |> foldGroupBy predicate (fun n hit -> if hit then n + 1 else n) (fun n hit -> if hit then n - 1 else n) 0 (fun n -> n > 0)
 
-    /// <summary>A memo of whether every value of <c>upstream</c> satisfies <c>predicate</c>: a <c>countBy</c> of misses at zero.</summary>
-    /// <remarks>Costs and pending and failed rows follow <c>countBy</c>. An empty projection reads <c>true</c>.</remarks>
+    /// <summary>A memo of whether every settled value of <c>upstream</c> satisfies <c>predicate</c> (<c>true</c> when empty).</summary>
+    /// <remarks>
+    /// Maintained via <c>countBy</c> of misses in <c>O(1)</c> per row edit and <c>O(Δ)</c> per key delta with <c>O(N)</c>
+    /// space. Pending and failed rows follow <c>foldGroup</c>.
+    /// </remarks>
     let forall (predicate: 'V -> bool) (upstream: Projection<'K, 'V>) : Memo<bool> =
         upstream
         |> foldGroupBy predicate (fun n hit -> if hit then n else n + 1) (fun n hit -> if hit then n else n - 1) 0 (fun n -> n = 0)
 
     /// <summary>A memo of the number of keys of <c>upstream</c>.</summary>
     /// <remarks>
-    /// Depends exclusively on <c>Keys</c>. Pending rows count, as in <c>Count</c>. A pending or failed pass makes the memo
+    /// Time and space: <c>O(1)</c>, tracking <c>Keys</c> alone. Pending rows count; a pending or failed pass makes the memo
     /// pending or failed.
     /// </remarks>
     let length (upstream: Projection<'K, 'V>) : Memo<int> =
         Memo<int>.Create(upstream.Graph, (fun _ -> upstream.Keys.Length), ScopeMode.Pure)
 
     /// <summary>A memo of whether <c>Keys</c> of <c>upstream</c> is empty.</summary>
-    /// <remarks>Depends on <c>Keys</c> as <c>length</c> does, and wakes its readers only when emptiness changes.</remarks>
+    /// <remarks>
+    /// Time and space: <c>O(1)</c>, tracking <c>Keys</c> alone and waking readers only when emptiness changes.
+    /// </remarks>
     let isEmpty (upstream: Projection<'K, 'V>) : Memo<bool> =
         Memo<bool>.Create(upstream.Graph, (fun _ -> upstream.Keys.Length = 0), ScopeMode.Pure)
 
     /// <summary>A memo of the first key of <c>upstream</c> with its value, or <c>None</c> while <c>Keys</c> is empty.</summary>
     /// <remarks>
-    /// Depends exclusively on <c>Keys</c> and the first key's row. A pending first row makes the memo pending, and a failed
-    /// one makes it raise the row's exception.
+    /// Time and space: <c>O(1)</c> index lookup plus one tracked row read (<c>Keys</c> and the first key's row). Pending or
+    /// failed first rows propagate to the memo.
     /// </remarks>
     let tryHead (upstream: Projection<'K, 'V>) : Memo<('K * 'V) option> =
         positional upstream (fun _ -> 0) boxPair
 
     /// <summary>A memo of the last key of <c>upstream</c> with its value, or <c>None</c> while <c>Keys</c> is empty.</summary>
-    /// <remarks>Reads as <c>tryHead</c> does, at the last position.</remarks>
+    /// <remarks>Time and space: <c>O(1)</c> index lookup plus one tracked row read, as in <c>tryHead</c>.</remarks>
     let tryLast (upstream: Projection<'K, 'V>) : Memo<('K * 'V) option> =
         positional upstream (fun count -> count - 1) boxPair
 
     /// <summary>
-    /// A memo of the key at position <c>index ()</c> of <c>upstream</c> with its value, or <c>None</c> for a position
-    /// outside <c>Keys</c>, negative included.
+    /// A memo of the key at position <c>index ()</c> of <c>upstream</c> with its value, or <c>None</c> for a position outside
+    /// <c>Keys</c>, negative included.
     /// </summary>
     /// <remarks>
-    /// <c>index</c> is a tracked read, as the count of <c>take</c> is. Reads as <c>tryHead</c> does, at that position. A
-    /// throwing <c>index</c> fails the memo.
+    /// Time and space: <c>O(1)</c> index lookup plus one tracked row read (<c>index</c> is tracked; a throwing <c>index</c>
+    /// fails the memo).
     /// </remarks>
     let tryItem (index: unit -> int) (upstream: Projection<'K, 'V>) : Memo<('K * 'V) option> =
         positional upstream (fun _ -> index ()) boxPair
 
     /// <summary><c>tryHead</c>, raising <c>KeyNotFoundException</c> while <c>Keys</c> is empty.</summary>
-    /// <remarks>The memo fails while empty and recovers once a key arrives; prefer <c>tryHead</c> for a binding.</remarks>
+    /// <remarks>Time and space: <c>O(1)</c> index lookup plus one row read. Fails while empty and recovers on arrival.</remarks>
     let head (upstream: Projection<'K, 'V>) : Memo<'K * 'V> =
         positional upstream (fun _ -> 0) (pairOrRaise "Projection.head: the projection has no keys.")
 
     /// <summary><c>tryLast</c>, raising <c>KeyNotFoundException</c> while <c>Keys</c> is empty.</summary>
-    /// <remarks>Fails and recovers as <c>head</c> does.</remarks>
+    /// <remarks>Time and space: <c>O(1)</c> index lookup plus one row read. Fails and recovers as <c>head</c> does.</remarks>
     let last (upstream: Projection<'K, 'V>) : Memo<'K * 'V> =
         positional upstream (fun count -> count - 1) (pairOrRaise "Projection.last: the projection has no keys.")
 
     /// <summary><c>tryItem</c>, raising <c>KeyNotFoundException</c> for a position outside <c>Keys</c>.</summary>
-    /// <remarks>Fails and recovers as <c>head</c> does.</remarks>
+    /// <remarks>Time and space: <c>O(1)</c> index lookup plus one row read. Fails and recovers as <c>head</c> does.</remarks>
     let item (index: unit -> int) (upstream: Projection<'K, 'V>) : Memo<'K * 'V> =
         positional upstream (fun _ -> index ()) (pairOrRaise "Projection.item: the projection has no key at the index.")
 
@@ -8274,10 +8249,9 @@ module Projection =
 
     /// <summary>A memo of the first value of <c>upstream</c>, in upstream order, that satisfies <c>predicate</c>.</summary>
     /// <remarks>
-    /// The memo owns a <c>filter</c> view: <c>predicate</c> re-runs only for changed upstream rows, and sparse membership
-    /// flips update incrementally via the filter's binary-indexed tree and <c>Keys</c> splice
-    /// (<see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#filter_incremental_step_refines_scan">filter_incremental_step_refines_scan</see>).
-    /// A match whose predicate is pending makes the memo pending.
+    /// Owns a <c>filter</c> view (<c>O(N)</c> space): non-flipping edits cut off in <c>O(1)</c> (edits after the current first
+    /// match leave the result unchanged), and sparse membership flips update in <c>O(log N)</c> Fenwick rank plus <c>Keys</c>
+    /// splice (<c>O(N)</c> burst). A pending first match makes the memo pending.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">
@@ -8290,7 +8264,7 @@ module Projection =
         firstOf upstream.Graph (fun () -> filter predicate upstream) false boxSnd
 
     /// <summary>A memo of the first key of <c>upstream</c>, in upstream order, whose value satisfies <c>predicate</c>.</summary>
-    /// <remarks>Follows <c>tryFind</c>.</remarks>
+    /// <remarks>Costs (<c>O(1)</c> non-flipping edit, <c>O(log N)</c> flip, <c>O(N)</c> space) and pending follow <c>tryFind</c>.</remarks>
     let tryFindKey (predicate: 'V -> bool) (upstream: Projection<'K, 'V>) : Memo<'K option> =
         upstream.RequireRowMemos "Projection.tryFindKey"
         firstOf upstream.Graph (fun () -> filter predicate upstream) true boxFst
@@ -8298,27 +8272,30 @@ module Projection =
     /// <summary>
     /// A memo of the first <c>Some</c> returned by <c>chooser</c> over the values of <c>upstream</c>, in upstream order.
     /// </summary>
-    /// <remarks>The memo owns a <c>choose</c> view; costs, pending and failure follow <c>tryFind</c>.</remarks>
+    /// <remarks>
+    /// Owns a <c>choose</c> view (<c>O(N)</c> space); costs (<c>O(1)</c> non-flipping edit, <c>O(log N)</c> flip), pending,
+    /// and failure follow <c>tryFind</c>.
+    /// </remarks>
     let tryPick (chooser: 'V -> 'U option) (upstream: Projection<'K, 'V>) : Memo<'U option> =
         upstream.RequireRowMemos "Projection.tryPick"
         firstOf upstream.Graph (fun () -> choose chooser upstream) false boxSnd
 
     /// <summary><c>tryFind</c>, raising <c>KeyNotFoundException</c> while no value satisfies <c>predicate</c>.</summary>
-    /// <remarks>Fails and recovers as <c>head</c> does.</remarks>
+    /// <remarks>Costs (<c>O(N)</c> space) follow <c>tryFind</c>; fails while unmatched and recovers as <c>head</c> does.</remarks>
     let find (predicate: 'V -> bool) (upstream: Projection<'K, 'V>) : Memo<'V> =
         upstream.RequireRowMemos "Projection.find"
 
         firstOf upstream.Graph (fun () -> filter predicate upstream) false (sndOrRaise "Projection.find: no value satisfies the predicate.")
 
     /// <summary><c>tryFindKey</c>, raising <c>KeyNotFoundException</c> while no value satisfies <c>predicate</c>.</summary>
-    /// <remarks>Fails and recovers as <c>head</c> does.</remarks>
+    /// <remarks>Costs (<c>O(N)</c> space) follow <c>tryFind</c>; fails while unmatched and recovers as <c>head</c> does.</remarks>
     let findKey (predicate: 'V -> bool) (upstream: Projection<'K, 'V>) : Memo<'K> =
         upstream.RequireRowMemos "Projection.findKey"
 
         firstOf upstream.Graph (fun () -> filter predicate upstream) true (fstOrRaise "Projection.findKey: no value satisfies the predicate.")
 
     /// <summary><c>tryPick</c>, raising <c>KeyNotFoundException</c> while <c>chooser</c> returns <c>None</c> for every value.</summary>
-    /// <remarks>Fails and recovers as <c>head</c> does.</remarks>
+    /// <remarks>Costs (<c>O(N)</c> space) follow <c>tryPick</c>; fails while unmatched and recovers as <c>head</c> does.</remarks>
     let pick (chooser: 'V -> 'U option) (upstream: Projection<'K, 'V>) : Memo<'U> =
         upstream.RequireRowMemos "Projection.pick"
 
@@ -8351,8 +8328,8 @@ module Projection =
     /// settled.
     /// </summary>
     /// <remarks>
-    /// Costs and pending rows follow <c>sumBy</c>. Readers wake only when the mean changes. Supports <c>float</c>,
-    /// <c>float32</c>, <c>decimal</c> and any type with <c>+</c>, <c>-</c>, <c>Zero</c>, <c>DivideByInt</c> and equality.
+    /// Time: <c>O(1)</c> per row edit and <c>O(Δ)</c> per key delta (<c>O(N)</c> fallback only on <c>NaN</c> or
+    /// <c>Infinity</c>); space: <c>O(N)</c>. Readers wake only when the mean changes.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">
@@ -8375,7 +8352,10 @@ module Projection =
             upstream
 
     /// <summary><c>tryAverageBy</c>, raising <c>KeyNotFoundException</c> while no value has settled.</summary>
-    /// <remarks>Fails and recovers as <c>head</c> does.</remarks>
+    /// <remarks>
+    /// Time: <c>O(1)</c> per row edit and <c>O(Δ)</c> per key delta (<c>O(N)</c> fallback only on <c>NaN</c> or
+    /// <c>Infinity</c>); space: <c>O(N)</c>. Fails while empty and recovers as <c>head</c> does.
+    /// </remarks>
     [<NoDynamicInvocation>]
     let inline averageBy (projection: 'V -> ^N) (upstream: Projection<'K, 'V>) : Memo< ^N > =
         let raiseEmpty =
@@ -8422,14 +8402,9 @@ module Projection =
     /// while no value has settled.
     /// </summary>
     /// <remarks>
-    /// A NaN rank orders after every other rank. Among equal ranks the current result stays, including when its holder's
-    /// row is edited to an equal rank; when the holder is removed, the result is the first holder in <c>Keys</c> order. A
-    /// row edit, removal or tail append updates a binary tournament winner tree in O(log N) comparisons
-    /// (<see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#tournament_winner_optimal_and_first">tournament_winner_optimal_and_first</see>,
-    /// <see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#tournament_point_update_refines_eval">tournament_point_update_refines_eval</see>,
-    /// <see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#sticky_holder_refines_extreme_scan">sticky_holder_refines_extreme_scan</see>),
-    /// or O(1) when its rank is unchanged; non-tail key insertions and upstream reorders rebuild in O(N) from cached ranks.
-    /// Pending and failed ranks follow <c>foldGroup</c>.
+    /// <c>NaN</c> orders last, and equal ranks retain the current holder. Time: <c>O(1)</c> when a row's rank is unchanged,
+    /// <c>O(log N)</c> tournament update on rank edit, removal, or tail append, and <c>O(N)</c> rebuild on non-tail insert or
+    /// reorder; space: <c>O(N)</c>. Pending and failed ranks follow <c>foldGroup</c>.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">
@@ -8444,17 +8419,17 @@ module Projection =
     /// A memo of a value of <c>upstream</c> with the greatest <c>projection</c> under the <c>sortBy</c> order, or
     /// <c>None</c> while no value has settled.
     /// </summary>
-    /// <remarks>A NaN rank is the greatest. Ties, costs, pending and failure follow <c>tryMinBy</c>.</remarks>
+    /// <remarks><c>NaN</c> orders greatest; ties, <c>O(log N)</c> time, <c>O(N)</c> space, pending, and failure follow <c>tryMinBy</c>.</remarks>
     let tryMaxBy (projection: 'V -> 'S) (upstream: Projection<'K, 'V>) : Memo<'V option> =
         extremeBy "Projection.tryMaxBy" true projection id upstream
 
     /// <summary><c>tryMinBy</c>, raising <c>KeyNotFoundException</c> while no value has settled.</summary>
-    /// <remarks>Fails and recovers as <c>head</c> does.</remarks>
+    /// <remarks>Costs (<c>O(log N)</c> update, <c>O(N)</c> space) follow <c>tryMinBy</c>; fails and recovers as <c>head</c> does.</remarks>
     let minBy (projection: 'V -> 'S) (upstream: Projection<'K, 'V>) : Memo<'V> =
         extremeBy "Projection.minBy" false projection (orRaise "Projection.minBy: the projection has no settled values.") upstream
 
     /// <summary><c>tryMaxBy</c>, raising <c>KeyNotFoundException</c> while no value has settled.</summary>
-    /// <remarks>Fails and recovers as <c>head</c> does.</remarks>
+    /// <remarks>Costs (<c>O(log N)</c> update, <c>O(N)</c> space) follow <c>tryMaxBy</c>; fails and recovers as <c>head</c> does.</remarks>
     let maxBy (projection: 'V -> 'S) (upstream: Projection<'K, 'V>) : Memo<'V> =
         extremeBy "Projection.maxBy" true projection (orRaise "Projection.maxBy: the projection has no settled values.") upstream
 
@@ -8463,12 +8438,9 @@ module Projection =
     /// values.
     /// </summary>
     /// <remarks>
-    /// The halves share one predicate view, disposed with the calling scope; each half is disposable on its own, and sparse
-    /// membership flips update each half's output incrementally via binary-indexed rank mapping and <c>Keys</c> splicing
-    /// (<see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#filter_incremental_step_refines_scan">filter_incremental_step_refines_scan</see>,
-    /// <see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#row_slot_check_cutoff_skips_pass">row_slot_check_cutoff_skips_pass</see>).
-    /// A throwing predicate removes the key from both halves, and <c>Get</c> and <c>TryGet</c> of either raise its exception.
-    /// A pending predicate keeps the key on its last side; a never-settled key is in the <c>PendingKeys</c> of both.
+    /// Shares one predicate view (<c>O(N)</c> space); sparse flips update each half in <c>O(log N)</c> via a Fenwick tree
+    /// (<c>O(Δ log N)</c> small delta, <c>O(N)</c> burst). Pending predicates keep each key's last side (never-settled in both
+    /// <c>PendingKeys</c>); throwing predicates exclude from both and raise on <c>Get</c> and <c>TryGet</c>.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">
@@ -8496,15 +8468,9 @@ module Projection =
     /// value.
     /// </summary>
     /// <remarks>
-    /// Untouched rows cut off per row
-    /// (<see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#row_slot_check_cutoff_skips_pass">row_slot_check_cutoff_skips_pass</see>);
-    /// sparse key or projected-value changes update only the old and new value buckets, keeping non-winner moves out of
-    /// <c>Keys</c> and promoting the next upstream key when a holder leaves via its bucket and binary-indexed rank splice
-    /// (<see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#distinct_bucket_update_refines_scan">distinct_bucket_update_refines_scan</see>,
-    /// <see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Collections.html#fenwick_sum_spec">fenwick_sum_spec</see>),
-    /// falling back to a full pass on dense bursts or upstream reorders. A pending value keeps the key's last settled
-    /// value, and a never-settled key is in <c>PendingKeys</c>. A throwing <c>projection</c> excludes the key, and
-    /// <c>Get</c> and <c>TryGet</c> of the key raise its exception.
+    /// Time: <c>O(1)</c> on non-leader edits and unchanged rows, <c>O(log N)</c> Fenwick update plus <c>Keys</c> splice when a
+    /// bucket leader changes, and <c>O(N)</c> on dense bursts; space: <c>O(N)</c>. Pending values keep last settled buckets
+    /// (never-settled in <c>PendingKeys</c>); throwing projections exclude the key and raise on <c>Get</c> and <c>TryGet</c>.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">
@@ -8572,6 +8538,10 @@ module Projection =
         ProjectionKeys<'K, 'V>(projection)
 
 /// <summary>Pointwise reads and bindable read descriptors over a <c>Lookup</c>.</summary>
+/// <remarks>
+/// Pointwise reads cost <c>O(1)</c> amortized hash lookup plus cell read; unobserved cells auto-evict in <c>O(1)</c> with
+/// <c>O(observed keys)</c> total space.
+/// </remarks>
 [<RequireQualifiedAccess>]
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module Lookup =
@@ -8618,6 +8588,10 @@ module Lookup =
         LookupTryAt<'K, 'V>(key, lookup)
 
 /// <summary>Pointwise reads and bindable read descriptors over a <c>KeyedCollection</c>.</summary>
+/// <remarks>
+/// Pointwise row reads cost <c>O(1)</c> amortized hash lookup plus signal/row read; collection mutations (<c>AddOrUpdate</c>,
+/// <c>Remove</c>) are <c>O(1)</c> amortized over <c>O(N)</c> retained entries.
+/// </remarks>
 [<RequireQualifiedAccess>]
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module KeyedCollection =
@@ -8674,13 +8648,12 @@ module KeyedCollection =
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module Grouping =
     /// <summary>
-    /// A projection keyed and ordered as <c>grouping</c>, whose row for a group is the value of the memo created by
-    /// <c>perGroup</c> over the group's inner view.
+    /// A projection keyed and ordered as <c>grouping</c>, whose row for each group reads the <c>Memo</c> built by
+    /// <c>perGroup</c> over that group's inner view.
     /// </summary>
     /// <remarks>
-    /// <c>perGroup</c> runs once per group row, in a scope that owns the nodes it creates and is disposed with the row: an
-    /// emptied group disposes its memo, and a returning group gets a new one. A pending or failed memo makes its row
-    /// pending or failed. Each memo covers only the keys of its group.
+    /// Space: <c>O(G)</c> lazy per-group memos scoped to each active group row (<c>O(1)</c> per demanded group read, disposed
+    /// when the group empties and recreated if it returns). Pending or failed group memos surface on their group row.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">

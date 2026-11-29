@@ -55,10 +55,9 @@ type TraceExportFull =
 
 /// <summary>When an exporter checkpoints the graph's log at the events it has exported.</summary>
 /// <remarks>
-/// The exporter checkpoints between flushes, on the graph's thread, once the events past the checkpoint reach the
-/// policy's <c>Capacity</c>, and at the stream's end. The log will retain fewer than <c>Capacity</c> exported events
-/// past the checkpoint. A checkpoint at a <c>NodeNew</c> or an <c>OwnerNew</c> whose <c>Label</c> follows it is taken
-/// one seq earlier.
+/// Checkpoints between flushes on the graph's thread once exported events past the checkpoint reach <c>Capacity</c>, and at stream
+/// end, retaining fewer than <c>Capacity</c> exported events. A checkpoint at a <c>NodeNew</c> or <c>OwnerNew</c> followed by its
+/// <c>Label</c> steps back one seq.
 /// </remarks>
 [<RequireQualifiedAccess>]
 type TraceExportCheckpoint =
@@ -78,7 +77,9 @@ type SinkPolicy =
         /// The events the queue holds, queued or being written, until the stream's end. A batch is split to fit.
         /// </summary>
         Capacity: int
+        /// <summary>Backpressure behaviour (<c>Wait</c> or <c>Drop</c>) when queued events reach <c>Capacity</c>.</summary>
         Full: TraceExportFull
+        /// <summary>When exported events are folded into the graph log's checkpoint and pruned.</summary>
         Checkpoint: TraceExportCheckpoint
         /// <summary>The codecs that encode the payloads of the exported lines.</summary>
         Codecs: TraceCodecs
@@ -284,6 +285,7 @@ type JsonlTraceSink(path: string) =
             System.IO.FileOptions.Asynchronous
         )
 
+    /// <summary>Filesystem path of the JSONL trace file and name of its checkpoints.</summary>
     member _.Path = path
 
     interface ITraceSink with
@@ -381,10 +383,9 @@ module internal TraceGate =
 /// last export are encoded as schema 3 dump lines and queued for the sink.
 /// </summary>
 /// <remarks>
-/// The stream starts with a <c>Header</c> of the checkpoint at <c>Trace.export</c> time. <c>Dispose</c> ends the
-/// stream at the last event recorded before it. Events folded into a checkpoint taken elsewhere before their export
-/// are recorded in a <c>Gap</c>. A sink's failure or a strict codec's <c>TraceCodecException</c> ends the export and
-/// faults <c>Completion</c>; the graph keeps running.
+/// Starts with a <c>Header</c> of the checkpoint at <c>Trace.export</c> time; <c>Dispose</c> ends the stream at the last recorded
+/// event, and events truncated into an external checkpoint before export become a <c>Gap</c>. Sink failures or strict-codec
+/// <c>TraceCodecException</c>s end the export and fault <c>Completion</c> while the graph keeps running.
 /// </remarks>
 [<Sealed>]
 type TraceExport internal (graph: Graph, sink: ITraceSink, policy: SinkPolicy) =

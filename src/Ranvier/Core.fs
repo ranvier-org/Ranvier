@@ -113,7 +113,7 @@ and internal IComputation =
     abstract MarkDirty: unit -> unit
 
     /// <summary>
-    /// A <b>source</b> of this node may have changed. Does nothing if this node is
+    /// A source of this node may have changed. Does nothing if this node is
     /// already <c>Check</c> or <c>Dirty</c>: <c>Dirty</c> is strictly stronger information and
     /// must never be lost to a later <c>Check</c>.
     /// </summary>
@@ -342,7 +342,9 @@ module internal NodeFlags =
     [<Literal>]
     let IdleEffectMask = 0x740F
 
-    /// <summary>Idle effect direct-fusion mask: KindMask ||| FreshMask ||| StatusUnreadyMask ||| Disposed ||| InCleanup ||| Publishes ||| Queued.</summary>
+    /// <summary>
+    /// Idle effect direct-fusion mask: KindMask ||| FreshMask ||| StatusUnreadyMask ||| Disposed ||| InCleanup ||| Publishes ||| Queued.
+    /// </summary>
     [<Literal>]
     let IdleEffectReadyMask = 0x743F
 
@@ -443,7 +445,10 @@ module internal EdgeHandle =
     let inline isSignal (handle: int) =
         handle >= SignalBit
 
-    /// <summary>True when <c>handle</c> names an edge owned by a <c>MemoNode</c> (false for <c>Unlinked</c>, <c>Unknown</c>, foreign sources and signals).</summary>
+    /// <summary>
+    /// True when <c>handle</c> names an edge owned by a <c>MemoNode</c> (false for <c>Unlinked</c>, <c>Unknown</c>,
+    /// foreign sources and signals).
+    /// </summary>
     let inline isMemo (handle: int) =
         handle >= MemoBit && handle < SignalBit
 
@@ -452,7 +457,7 @@ module internal EdgeHandle =
         slot >= NodeSlotBit
 
 /// <summary>
-/// Single-bitmask predicates over <see cref="Status"/> so hot reads inspect the status byte without calling <c>Enum.HasFlag</c>.
+/// Single-bitmask predicates over <c>Status</c> so hot reads inspect the status byte without calling <c>Enum.HasFlag</c>.
 /// </summary>
 module internal StatusBits =
     let inline isUnready (status: Status) =
@@ -1904,7 +1909,7 @@ type internal SourceList() =
 #endif
 
 #if !FABLE_COMPILER
-/// <summary>One registered cleanup action paired with its acquisition order inside an <see cref="Owner"/>.</summary>
+/// <summary>One registered cleanup action paired with its acquisition order inside an <c>Owner</c>.</summary>
 [<Struct; NoEquality; NoComparison>]
 type internal CleanupEntry =
     val Action: unit -> unit
@@ -2024,23 +2029,12 @@ and [<Sealed>] internal ForeignOwnerLink =
 #endif
 
 /// <summary>
-/// A disposal scope.
+/// Hierarchical disposal scope that tears down owned reactive nodes and registered cleanups in reverse acquisition order.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Reactive graphs leak by default: an effect is kept alive by the sources it
-/// reads, so nothing collects it and nothing stops it running. Disposing every
-/// effect by hand is the kind of bookkeeping that is wrong in one place and
-/// silently keeps a subtree running. An owner makes lifetime structural — a
-/// scope is torn down as a unit, in reverse acquisition order.
-/// </para>
-/// <para>
-/// Owners nest, and every computation with a body is itself an owner: nodes
-/// created and cleanups registered inside an effect, memo, async memo or
-/// boundary body belong to that run and are discharged before the next one.
-/// <c>OnCleanup</c> scopes subscriptions, timers and handles to the run that
-/// created them.
-/// </para>
+/// Scopes nest, and every owning computation (effect, owning memo, async memo, or boundary) discharges its own scope
+/// before re-running and on disposal. Built-in nodes embed their owner link inline (<c>0 B</c> link overhead); the
+/// first cleanup is stored inline and additional cleanups allocate one <c>ResizeArray</c>.
 /// </remarks>
 and Owner internal (sink: Owner) =
     let mutable head: OwnerLink = Platform.nil ()
@@ -2103,8 +2097,10 @@ and Owner internal (sink: Owner) =
     do Counters.OwnerCreated ()
 #endif
 
+    /// <summary>Creates a standalone root disposal scope that records its own cleanup exceptions in <c>O(1)</c> time.</summary>
     new() = new Owner (Platform.nil ())
 
+    /// <summary>True once <c>Dispose</c> has been called on this scope (<c>O(1)</c>).</summary>
     member _.IsDisposed = disposed
 
     member internal this.AttachToParent(parent: Owner) =
@@ -2126,10 +2122,12 @@ and Owner internal (sink: Owner) =
             else
                 errors :> seq<exn>)
 
+    /// <summary>Number of exceptions recorded in <c>Errors</c> (<c>O(1)</c>).</summary>
     member _.ErrorCount = if Platform.isNull errors then 0 else errors.Count
 
     /// <summary>
-    /// The errors of <c>Errors</c> recorded at or after position <c>index</c>, in recording order.
+    /// Returns exceptions in <c>Errors</c> recorded at or after <c>index</c> in recording order, in
+    /// <c>O(ErrorCount - index)</c> time and space (<c>O(1)</c> empty array when <c>index &gt;= ErrorCount</c>).
     /// </summary>
     /// <exception cref="T:System.ArgumentOutOfRangeException"><c>index</c> is negative.</exception>
     member _.ErrorsFrom(index: int) : exn[] =
@@ -2142,10 +2140,12 @@ and Owner internal (sink: Owner) =
             errors.GetRange(index, errors.Count - index).ToArray()
 
     /// <summary>
-    /// Takes ownership of <c>child</c> without a handle: it is disposed with the
-    /// scope, and cannot be released before then. On a disposed scope <c>child</c> is disposed immediately, in the context
-    /// <c>OnCleanup</c> describes.
+    /// Adopts <c>child</c> so it is disposed with this scope (or immediately if already disposed).
     /// </summary>
+    /// <remarks>
+    /// Runs in <c>O(1)</c> time and allocates one link node for arbitrary <c>IDisposable</c> values (built-in reactive
+    /// nodes embed their <c>OwnerLink</c> with <c>0 B</c> link allocation). Cannot be detached before scope teardown.
+    /// </remarks>
     member this.Attach(child: IDisposable) =
         Tracer.OwnerAdopt (this, child, false)
 
@@ -2266,14 +2266,12 @@ and Owner internal (sink: Owner) =
             sink.RecordError ex
 
     /// <summary>
-    /// Registers <c>f</c> to run when the scope is torn down.
+    /// Registers <c>f</c> to run when the scope is torn down, in <c>O(1)</c> amortized time.
     /// </summary>
     /// <remarks>
-    /// On a disposed scope <c>f</c> runs immediately. A scope created by
-    /// <c>createRoot</c> runs it untracked, with effects deferred until it returns
-    /// and the scope as the owner of every node it creates. Any other scope,
-    /// including <c>Graph.Root</c> and a scope constructed with <c>new Owner ()</c>,
-    /// runs it inline in the caller's tracking context.
+    /// The first cleanup on a scope is stored inline (<c>0 B</c>); later cleanups append to a shared <c>ResizeArray</c>.
+    /// On a disposed scope <c>f</c> runs immediately: untracked with effects deferred on a <c>CreateRoot</c> scope, or
+    /// inline in the caller's context on <c>Graph.Root</c> and <c>new Owner()</c>.
     /// </remarks>
     member this.OnCleanup(f: Action) =
 #if FABLE_COMPILER
@@ -2426,11 +2424,12 @@ and Owner internal (sink: Owner) =
 #endif
 
     /// <summary>
-    /// Tears the scope down and retires it. Idempotent.
+    /// Tears the scope down in reverse acquisition order and retires it. Idempotent.
     /// </summary>
     /// <remarks>
-    /// A root scope's teardown runs untracked, with effects deferred until it
-    /// returns, and owns every node its cleanups create.
+    /// Unlinks from any parent scope in <c>O(1)</c> and disposes the owned subtree and cleanups in
+    /// <c>O(owned subtree + cleanups)</c>. A <c>CreateRoot</c> scope runs teardown untracked with effects deferred until
+    /// teardown completes.
     /// </remarks>
     /// <exception cref="T:System.InvalidOperationException">
     /// A root scope of a <c>Serialised</c> graph is disposed outside the construction context, or while another
@@ -3012,7 +3011,7 @@ type internal OwnerThreadCounter =
         Interlocked.Increment &next
 
 /// <summary>
-/// Per-thread 64-bit token for <see cref="Graph"/> owner-thread checks on .NET. Held in a <c>.cctor</c>-free
+/// Per-thread 64-bit token for <c>Graph</c> owner-thread checks on .NET. Held in a <c>.cctor</c>-free
 /// non-GC <c>[&lt;ThreadStatic&gt;]</c> block so <c>Current</c> compiles to an inline TLS load without a helper call.
 /// Uninitialized threads read <c>0L</c>; every owner thread is assigned a strictly positive token (<c>&gt;= 1L</c>).
 /// </summary>
@@ -3971,7 +3970,9 @@ type Graph(options: GraphOptions) =
     /// <summary>1 from the post of a drain until a drain starts taking from the inbox; stays 0 under <c>Serialised</c>.</summary>
     let mutable drainPosted = 0
 
-    /// <summary>Lazy weak map from <c>Signal&lt;'T&gt;</c> to its canonical <c>SignalPort&lt;'T&gt;</c> so <c>Signal&lt;'T&gt;</c> stays 64 B.</summary>
+    /// <summary>
+    /// Lazy weak map from <c>Signal&lt;'T&gt;</c> to its canonical <c>SignalPort&lt;'T&gt;</c> so <c>Signal&lt;'T&gt;</c> stays 64 B.
+    /// </summary>
     let mutable signalPorts: System.Runtime.CompilerServices.ConditionalWeakTable<obj, obj> =
         null
 #else
@@ -3997,6 +3998,7 @@ type Graph(options: GraphOptions) =
             Platform.nil ()
 #endif
 
+    /// <summary>Creates a reactive graph configured with <c>GraphOptions.Default</c>.</summary>
     new() = new Graph (GraphOptions.Default)
 
 #if FABLE_COMPILER
@@ -4004,6 +4006,7 @@ type Graph(options: GraphOptions) =
     static member val private ExemplarStructural: obj = box (StructuralPolicy ())
 #endif
 
+    /// <summary>The configuration options this graph was constructed with (<c>O(1)</c>).</summary>
     member _.Options = options
 
 #if FABLE_COMPILER
@@ -4024,6 +4027,9 @@ type Graph(options: GraphOptions) =
     /// </summary>
     member _.Dispatcher = dispatcher
 
+    /// <summary>
+    /// The root <c>Owner</c> scope for nodes created outside an explicit <c>CreateRoot</c> or computation scope (<c>O(1)</c>).
+    /// </summary>
     member _.Root = root
 
     /// <summary>
@@ -4463,8 +4469,8 @@ type Graph(options: GraphOptions) =
             ownerPending <- previousPending
 
     /// <summary>
-    /// Tears down every scope the graph owns, and faults the task of every <c>DispatchAsync</c> item still in the
-    /// inbox with <c>ObjectDisposedException</c>.
+    /// Tears down <c>Root</c> and faults every queued <c>DispatchAsync</c> task with <c>ObjectDisposedException</c>, in
+    /// <c>O(root subtree + pending dispatches)</c> time.
     /// </summary>
     member this.Dispose() =
         this.Entered (
@@ -4532,16 +4538,13 @@ type Graph(options: GraphOptions) =
 #endif
 
     /// <summary>
-    /// Marshals <c>work</c> into the graph's consistency domain, running it inline
-    /// when already there.
+    /// Runs <c>work</c> inline on the graph thread (<c>O(1)</c> overhead), or enqueues it to the graph inbox and
+    /// schedules a drain from other threads.
     /// </summary>
     /// <remarks>
-    /// The inline fast path is the whole design. A cross-thread hop measured
-    /// 2.35–3.32 µs, against 3.2 µs for a throw through ten frames — marshalling
-    /// costs what suspension costs, and the queue primitive used barely matters
-    /// because the consumer wake-up dominates it by ~100x. So the dispatcher's
-    /// job is to be skipped, not to be fast. See
-    /// docs/.ai/RESEARCH-loony-synchronization.md §4.3.
+    /// Off-thread calls cost <c>O(1)</c> enqueue time and <c>O(queued calls)</c> FIFO space without coalescing; use it when every
+    /// discrete command must run in order, and <c>Signal.Post</c> / <c>SignalPort.Post</c> (<c>O(1)</c> time, <c>0 B</c> steady-state
+    /// space) for latest-value coalescing. Exceptions thrown during an inbox drain are recorded on <c>Root.Errors</c>.
     /// </remarks>
     member this.Dispatch(work: Action) =
 #if FABLE_COMPILER
@@ -4679,34 +4682,20 @@ type Graph(options: GraphOptions) =
 #endif
 
     /// <summary>
-    /// Runs <c>work</c> in the graph's consistency domain, as <c>Dispatch</c> does, and returns a task that completes
-    /// with its result once it has run.
+    /// Runs <c>work</c> in the graph's consistency domain and returns a task that completes with its result (<c>O(1)</c>
+    /// inline on the graph thread; <c>O(1)</c> enqueue and <c>O(queued)</c> FIFO space off-thread).
     /// </summary>
     /// <remarks>
-    /// On the graph thread the work runs before the call returns and the task is already complete. From another
-    /// thread the work joins the inbox behind earlier <c>Dispatch</c> and <c>DispatchAsync</c> items and runs on the
-    /// drain the dispatcher schedules; under <c>ManualDispatcher</c> that is the owner's next <c>Pump</c>. Continuations
-    /// of a queued item's task run on the thread pool, outside the drain. A continuation attached to an inline call's
-    /// task, by <c>await</c> or <c>ExecuteSynchronously</c>, runs at once on the graph thread, inside the graph.
-    /// Blocking on the task from the owning thread deadlocks when that thread is the only one that drains.
-    ///
-    /// Completion marks the end of the work, not of what it triggers. Effects woken by its writes run as they do for
-    /// <c>Dispatch</c> work: at the write, or at the end of a batch the work opens, before the task completes. An
-    /// inline call inside an enclosing batch completes its task first, and that batch's flush runs the effects. Async
-    /// memos the work starts settle later.
-    ///
-    /// When the work throws, the task faults with that exception, and the caller is its only recipient:
-    /// <c>Root.Errors</c> stays unchanged and later inbox items still run.
-    ///
-    /// On a disposed graph the task faults with <c>ObjectDisposedException</c> and the work does not run. Disposal
-    /// faults the task of every item still in the inbox in the same way, without waiting for a drain.
+    /// Exceptions thrown by <c>work</c> fault the returned task without recording to <c>Root.Errors</c>, and graph
+    /// disposal faults queued tasks with <c>ObjectDisposedException</c>. Queued task continuations resume on the thread
+    /// pool; blocking on the returned task from the sole draining thread deadlocks.
     /// </remarks>
     member this.DispatchAsync(work: Func<'T>) : Task<'T> =
         this.DispatchAsync (work, CancellationToken.None)
 
     /// <summary>
-    /// Runs <c>work</c> in the graph's consistency domain as the single-argument overload does, and cancels the task
-    /// instead when <c>cancellationToken</c> is cancelled before the work starts.
+    /// Runs <c>work</c> as <c>DispatchAsync(Func&lt;'T&gt;)</c> does, or cancels the task when <c>cancellationToken</c>
+    /// is cancelled before <c>work</c> starts (<c>O(1)</c> inline or enqueue).
     /// </summary>
     /// <remarks>
     /// A token already cancelled at the call returns a cancelled task and queues nothing. A token cancelled while the
@@ -4806,13 +4795,9 @@ type Graph(options: GraphOptions) =
 #endif
 
     /// <summary>
-    /// Runs everything the inbox has collected, then flushes. Must be called on
-    /// the graph's own thread — that is the entire point of the inbox.
+    /// Drains all queued inbox items on the graph thread and flushes woken effects, returning the number of inbox items
+    /// executed (<c>O(inbox + flush)</c>).
     /// </summary>
-    /// <remarks>
-    /// Returns the number of items run, so a caller draining in a loop can tell
-    /// progress from a spin.
-    /// </remarks>
     member this.Pump() =
         this.Entered ("Pump", (fun () -> this.Drain ()))
 
@@ -5102,9 +5087,8 @@ type Graph(options: GraphOptions) =
                 passCount <- 0
 
     /// <summary>
-    /// Runs every queued effect. Re-entrant calls are absorbed: an effect that
-    /// writes a signal adds to the queue this loop is already draining, rather
-    /// than starting a nested flush.
+    /// Drains queued projection passes, lookup refreshes, and scheduled effects in <c>O(queued passes + woken effects)</c>;
+    /// re-entrant calls append to the active drain.
     /// </summary>
     /// <remarks>
     /// The graph is ambient while the loop runs. Every queued projection pass and lookup refresh runs before the next
@@ -5789,12 +5773,11 @@ type Graph(options: GraphOptions) =
 #endif
 
     /// <summary>
-    /// Evaluates <c>body</c> without recording anything it reads.
+    /// Evaluates <c>body</c> with dependency tracking suppressed (<c>O(1)</c> context frame overhead).
     /// </summary>
     /// <remarks>
-    /// The public face of the tracking context: a read inside <c>body</c> still
-    /// returns the current value, it just does not create an edge, so the
-    /// enclosing computation is not woken when that source changes.
+    /// Reads inside <c>body</c> return current values without linking edges to the enclosing computation, while nodes
+    /// created inside <c>body</c> still attach to the enclosing owner scope.
     /// </remarks>
     member this.Untrack(body: Func<'T>) =
         this.RunUntracked body.Invoke
@@ -5834,9 +5817,12 @@ type Graph(options: GraphOptions) =
         node.Status
 
     /// <summary>
-    /// Defers the flush until <c>body</c> returns, so a group of writes produces one
-    /// effect run rather than one per write.
+    /// Defers effect flushing until the outermost <c>Batch</c> returns, coalescing writes into one flush.
     /// </summary>
+    /// <remarks>
+    /// Nested entry and exit are <c>O(1)</c>; normal exit of the outermost batch flushes in
+    /// <c>O(queued passes + woken effects)</c>, while an exception leaves queued effects pending for the next flush.
+    /// </remarks>
     member this.Batch(body: Func<'T>) =
         this.RunBatch body.Invoke
 
@@ -8766,7 +8752,10 @@ and [<Sealed; NoEquality; NoComparison>] internal MemoNode =
     val mutable internal Adopted: IDisposable
     val internal Mode: ScopeMode
 #if !RANVIER_TRACE
-    /// <summary>Runs the memo; when <c>child</c> is non-null and sole observer with 0 stale transitions, returns <c>moved</c> directly (Theorem B11).</summary>
+    /// <summary>
+    /// Runs the memo; when <c>child</c> is non-null and sole observer with 0 stale transitions, returns <c>moved</c>
+    /// directly (Theorem B11).
+    /// </summary>
     val internal RunCallback: Func<MemoNode, Node, bool>
 
     internal new(graph: Graph, mode: ScopeMode, safeEq: bool, runCallback: Func<MemoNode, Node, bool>) =
@@ -10949,8 +10938,11 @@ type ISignalTarget<'T> =
     abstract ResolvePort: unit -> SignalPort<'T>
 
 /// <summary>
-/// A settable source.
+/// Mutable reactive source cell whose writes notify dependent computations when the value changes under the signal's equality comparer.
 /// </summary>
+/// <remarks>
+/// Stores zero or one observer inline on .NET (<c>0 B</c> observer-list allocation) and grows to <c>O(observers)</c> space for fan-out.
+/// </remarks>
 and Signal<'T> private (graph: Graph, initial: 'T, equal: IEqualityComparer<'T>) =
     let id = graph.NextId ()
 #if !FABLE_COMPILER && !RANVIER_TRACE
@@ -11033,9 +11025,13 @@ and Signal<'T> private (graph: Graph, initial: 'T, equal: IEqualityComparer<'T>)
         member _.IsActive = false
 
     /// <summary>
-    /// Transparent, tracked read. A plain signal is never pending, so this
-    /// never throws.
+    /// Gets the current value with dependency tracking, or sets a new value on the owning graph thread.
     /// </summary>
+    /// <remarks>
+    /// Reads track the edge in <c>O(1)</c> amortized time (<c>0 B</c> for 0–1 observers on .NET) and never suspend.
+    /// Writes cut off in <c>O(1)</c> when equal; unequal writes mark in <c>O(direct observers + check spine)</c>
+    /// (<c>O(observers)</c> space) and flush woken effects unless deferred by an active batch or body.
+    /// </remarks>
 #if FABLE_COMPILER
     member this.Value
         with get () =
@@ -11504,7 +11500,8 @@ and Signal<'T> private (graph: Graph, initial: 'T, equal: IEqualityComparer<'T>)
 #endif
 
     /// <summary>
-    /// Non-throwing, tracked read.
+    /// Non-throwing tracked read returning <c>Ready</c> in <c>O(1)</c> amortized edge-tracking time (<c>0 B</c> for
+    /// 0–1 observers on .NET).
     /// </summary>
 #if FABLE_COMPILER
     member this.TryValue: Reading<'T> =
@@ -11520,7 +11517,7 @@ and Signal<'T> private (graph: Graph, initial: 'T, equal: IEqualityComparer<'T>)
 #endif
 
     /// <summary>
-    /// Untracked read.
+    /// Untracked read of the current value in <c>O(1)</c> time and <c>0 B</c>.
     /// </summary>
     member _.Peek = value
 
@@ -11529,21 +11526,24 @@ and Signal<'T> private (graph: Graph, initial: 'T, equal: IEqualityComparer<'T>)
 
     /// <summary>
     /// Wraps this signal in a <see cref="T:Ranvier.ReadOnlySignal`1"/> capability handle that hides write and post
-    /// operations across an interface or module boundary.
+    /// operations across an interface or module boundary (<c>O(1)</c>).
     /// </summary>
     /// <remarks>
-    /// <c>ReadOnlySignal&lt;'T&gt;</c> provides no performance optimisation over passing <c>Signal&lt;'T&gt;</c>
-    /// directly—in fact, it adds wrapper indirection and unwrapping overhead. Use it strictly to enforce read-only
-    /// contracts as a cheaper (<c>0 B</c> node) alternative to wrapping a signal in an identity <c>Memo&lt;'T&gt;</c>
-    /// (<c>Signal.map id</c>).
+    /// <c>ReadOnlySignal&lt;'T&gt;</c> provides no performance optimisation over <c>Signal&lt;'T&gt;</c> (it adds a thin
+    /// wrapper/unwrapping indirection cost) and is used strictly to establish a read-only interface as a cheaper
+    /// (<c>0 B</c> node) wrapper than an identity <c>Memo&lt;'T&gt;</c> (<c>Signal.map id</c>).
     /// </remarks>
     member this.AsReadOnly() : ReadOnlySignal<'T> =
         ReadOnlySignal<'T>(this)
 
     /// <summary>
-    /// Returns the canonical coalescing <see cref="T:Ranvier.SignalPort`1"/> for this signal. Repeated calls return the
-    /// same port instance, sharing its single-slot inbox coalescing state with <see cref="M:Ranvier.Signal`1.Post(`0)"/>.
+    /// Returns the canonical coalescing <see cref="T:Ranvier.SignalPort`1"/> for this signal (<c>O(1)</c> weak-table
+    /// lookup; <c>+0 B</c> on signals that never create a port).
     /// </summary>
+    /// <remarks>
+    /// Repeated calls return the same port instance, sharing single-slot inbox coalescing state with
+    /// <see cref="M:Ranvier.Signal`1.Post(`0)"/>.
+    /// </remarks>
     member this.CreatePort() : SignalPort<'T> =
 #if FABLE_COMPILER
         unbox<SignalPort<'T>>(graph.GetOrCreateSignalPortObj (box this, fun () -> box (new SignalPort<'T> (this))))
@@ -11552,11 +11552,13 @@ and Signal<'T> private (graph: Graph, initial: 'T, equal: IEqualityComparer<'T>)
 #endif
 
     /// <summary>
-    /// Posts <c>v</c> to this signal from any thread. On the owning graph thread (when the graph is live) the write runs
-    /// inline and supersedes any un-drained off-thread post; off the owning thread consecutive posts before the next
-    /// inbox drain coalesce in place (<c>0 B</c> allocated in steady state, at most one inbox item queued). A post to a
-    /// disposed graph is a silent no-op.
+    /// Posts <c>v</c> to this signal from any thread (<c>O(1)</c> inline write on the owner thread; <c>O(1)</c> time
+    /// and <c>O(1)</c> / <c>0 B</c> steady-state space off-thread via single-slot coalescing).
     /// </summary>
+    /// <remarks>
+    /// On the owner thread, writes inline and supersedes any un-drained off-thread post; off-thread bursts overwrite one
+    /// pending slot and queue at most one inbox item. Silent no-op when the owning graph is disposed.
+    /// </remarks>
     member this.Post(v: 'T) : unit =
 #if FABLE_COMPILER
         if not graph.IsRootDisposed then
@@ -11794,9 +11796,13 @@ and [<Sealed>] SignalPort<'T> internal (signal: Signal<'T>) =
 #endif
 
     /// <summary>
-    /// Posts <c>value</c> to the target signal from any thread, coalescing off-thread bursts until the target graph
-    /// drains its inbox. Silent no-op when the target graph is disposed.
+    /// Posts <c>value</c> to the target signal from any thread (<c>O(1)</c> inline on the owner thread; <c>O(1)</c>
+    /// time and <c>O(1)</c> / <c>0 B</c> steady-state space off-thread via single-slot coalescing).
     /// </summary>
+    /// <remarks>
+    /// Silent no-op when the target graph is disposed. Contrast with <c>Graph.Dispatch</c>, which queues every call in
+    /// <c>O(queued)</c> FIFO space without coalescing.
+    /// </remarks>
     member this.Post(value: 'T) : unit =
 #if FABLE_COMPILER
         if not graph.IsRootDisposed then
@@ -11812,12 +11818,11 @@ and [<Sealed>] SignalPort<'T> internal (signal: Signal<'T>) =
         member this.ResolvePort() = this
 
 /// <summary>
-/// A source whose value arrives later.
+/// Externally settled reactive source that starts <c>Pending</c> and transitions as <c>Settle</c> or <c>Fail</c> is called.
 /// </summary>
 /// <remarks>
-/// This is the primitive <c>Memo.createAsync</c> is built on, and the smallest thing
-/// that can actually be pending. Reading it before it settles suspends the
-/// reader.
+/// Reading while pending links the dependency edge and suspends the reader. For task-backed derivations managed by a
+/// <c>FlightPolicy</c>, use <c>AsyncMemo&lt;'T&gt;</c> (<c>Ranvier.CE.asyncMemo</c> or <c>createAsync</c>).
 /// </remarks>
 type AsyncSource<'T>(graph: Graph) =
     let id = graph.NextId ()
@@ -11826,7 +11831,10 @@ type AsyncSource<'T>(graph: Graph) =
     let mutable observers = ObserverList.Create ()
 #else
 #if FABLE_COMPILER && !RANVIER_TRACE
-    /// <summary>Slot 0 held inline so single-reader async sources allocate zero <c>ObserverList</c> objects; <c>observers</c> stays null until a second reader arrives.</summary>
+    /// <summary>
+    /// Slot 0 held inline so single-reader async sources allocate zero <c>ObserverList</c> objects; <c>observers</c>
+    /// stays null until a second reader arrives.
+    /// </summary>
     let mutable firstRef: obj = Platform.nil ()
     let mutable firstSlot = EdgeHandle.Unlinked
     let mutable observers: ObserverList = Platform.nil ()
@@ -11942,6 +11950,7 @@ type AsyncSource<'T>(graph: Graph) =
 
         member _.IsActive = false
 
+    /// <summary>Current <c>Status</c> flags of this source (<c>Pending</c>, <c>Error</c>, or <c>None</c> when settled; <c>O(1)</c>).</summary>
     member _.Status = status
 
 #if FABLE_COMPILER && !RANVIER_TRACE
@@ -12084,11 +12093,11 @@ type AsyncSource<'T>(graph: Graph) =
             this.NotifyAndFlush ()
 
     /// <summary>
-    /// Publishes a value and wakes every dependent.
+    /// Publishes <c>v</c> as a ready value and marks every dependent dirty (<c>O(observers)</c> mark on the owner
+    /// thread; <c>O(1)</c> inbox enqueue off-thread).
     /// </summary>
     /// <remarks>
-    /// Marshalled through <c>Dispatch</c>, because this is the one entry point that
-    /// is genuinely called from off-thread: it is what a completing <c>Task</c> runs.
+    /// Always notifies dependents without an equality cutoff; off-thread calls marshal to the graph's inbox.
     /// </remarks>
     member this.Settle(v: 'T) =
 #if FABLE_COMPILER
@@ -12101,7 +12110,8 @@ type AsyncSource<'T>(graph: Graph) =
 #endif
 
     /// <summary>
-    /// Publishes a failure as a settled outcome: dependents suspended on the source read <c>reason</c> as its error.
+    /// Publishes <c>reason</c> as a settled failure and wakes dependents (<c>O(observers)</c> mark on the owner thread;
+    /// <c>O(1)</c> inbox enqueue off-thread).
     /// </summary>
     /// <exception cref="T:System.ArgumentNullException"><c>reason</c> is null.</exception>
     member this.Fail(reason: exn) =
@@ -12127,7 +12137,8 @@ type AsyncSource<'T>(graph: Graph) =
         graph.RecordInput (JournalEntryKind.Fail, id, reason)
 
     /// <summary>
-    /// Transparent, tracked read. Links the edge, then suspends if pending.
+    /// Tracked read in <c>O(1)</c> amortized time: links the dependency edge, then raises <c>NotReadyException</c> when
+    /// pending or rethrows the recorded failure when faulted.
     /// </summary>
 #if FABLE_COMPILER
     member this.Value: 'T =
@@ -12162,8 +12173,8 @@ type AsyncSource<'T>(graph: Graph) =
 #endif
 
     /// <summary>
-    /// Non-throwing, tracked read. Links the edge exactly as <c>Value</c> does, so a
-    /// <c>Pending</c> result still wakes the reader when the source settles.
+    /// Non-throwing tracked read in <c>O(1)</c> amortized time; links the edge even when returning <c>Pending</c> or
+    /// <c>Failed</c> so settling wakes the reader.
     /// </summary>
     member this.TryValue: Reading<'T> =
         graph.Track (this :> ISource)
@@ -12708,29 +12719,12 @@ type internal FusedRunner<'U>() =
 #endif
 
 /// <summary>
-/// A derived, cached computation.
+/// Pull-evaluated, equality-cutoff derived computation over reactive sources.
 /// </summary>
 /// <remarks>
-/// <para>
-/// On invalidation the body is re-run from the top, never resumed. Resuming
-/// — keeping the reads that happened before the suspension point and running
-/// only the remainder — pairs a prefix read at T0 with a suffix read at T1 and
-/// yields values corresponding to no state the graph was ever in. See
-/// <c>DiamondTests</c>, which pins that failure.
-/// </para>
-/// <para>
-/// A memo is pure or owning. A pure memo's body raises
-/// <c>InvalidOperationException</c> when it creates an owned node: a memo, effect,
-/// async value, boundary, root, projection, lookup or cleanup. An owning
-/// memo's body owns what it creates: the nodes and cleanups are disposed
-/// before each re-run and with the memo.
-/// </para>
-/// <para>
-/// The body's argument is the value last published, <c>ValueNone</c> before the
-/// first. After a run that suspends or fails, the next run receives the same
-/// argument. While the memo holds a value, a body that returns the value inside its
-/// argument keeps its dependents clean.
-/// </para>
+/// Re-runs from the top when stale, passing the last published value and cutting off downstream marks when the result
+/// compares equal. Pure memos reject owned child nodes; owning memos discharge their scope before each re-run and on
+/// disposal. Space is <c>O(sources + observers)</c> (<c>0–2</c> sources and <c>0–1</c> observer inline on .NET).
 /// </remarks>
 type Memo<'T> private (initialComputeObj: obj, initialComputeKind: byte, seed: 'T, equal: IEqualityComparer<'T>, node: MemoNode) =
     do Tracer.Bind (node.Observers, node.Graph, node.NodeId)
@@ -13982,7 +13976,10 @@ type Memo<'T> private (initialComputeObj: obj, initialComputeKind: byte, seed: '
         else
             Ready currentValue
 
-    /// <summary>Detaches from every source. Idempotent, and usually called for you by the enclosing owner.</summary>
+    /// <summary>
+    /// Detaches from upstream sources and retires any owned scope (<c>O(sources + owned subtree)</c>; <c>O(sources)</c>
+    /// for pure memos). Idempotent.
+    /// </summary>
     member this.Dispose() =
 #if !RANVIER_TRACE
         if not node.IsDisposed && computeKind >= 6uy then
@@ -14152,6 +14149,7 @@ type Memo<'T> private (initialComputeObj: obj, initialComputeKind: byte, seed: '
         member _.MarkCheck() =
             NodeOps.MemoMarkCheck node
 
+    /// <summary>Last evaluated <c>Status</c> flags without pulling stale upstream sources (<c>O(1)</c> once materialized).</summary>
 #if FABLE_COMPILER
     member this.Status =
 #if !RANVIER_TRACE
@@ -14175,6 +14173,7 @@ type Memo<'T> private (initialComputeObj: obj, initialComputeKind: byte, seed: '
 #endif
         node.PendingSourceField
 
+    /// <summary>Single-element sequence holding the upstream node that suspended the last run, or empty (<c>O(1)</c>).</summary>
     member this.PendingSources =
 #if !RANVIER_TRACE
         this.EnsureMaterializedIfClaimed ()
@@ -14184,6 +14183,7 @@ type Memo<'T> private (initialComputeObj: obj, initialComputeKind: byte, seed: '
         else
             [| node.PendingSourceField |] :> seq<INode>
 
+    /// <summary>Number of times this memo's body has executed (<c>O(1)</c>).</summary>
 #if FABLE_COMPILER
     member this.Runs =
 #if !RANVIER_TRACE
@@ -14201,7 +14201,10 @@ type Memo<'T> private (initialComputeObj: obj, initialComputeKind: byte, seed: '
         node.RunsField
 #endif
 
-    /// <summary>Transparent, tracked read. Suspends the caller if this memo is itself suspended.</summary>
+    /// <summary>
+    /// Tracked read: <c>O(1)</c> when clean and ready, or <c>O(stale upstream subgraph)</c> to refresh; raises
+    /// <c>NotReadyException</c> when pending or rethrows the failure when faulted.
+    /// </summary>
 #if FABLE_COMPILER
     member this.Value: 'T =
 #if !RANVIER_TRACE
@@ -14387,7 +14390,9 @@ type Memo<'T> private (initialComputeObj: obj, initialComputeKind: byte, seed: '
 
             value
 
-    /// <summary>Non-throwing, tracked read.</summary>
+    /// <summary>
+    /// Non-throwing tracked read: <c>O(1)</c> when clean and ready, or <c>O(stale upstream subgraph)</c> to refresh.
+    /// </summary>
 #if FABLE_COMPILER
     member this.TryValue: Reading<'T> =
 #if !RANVIER_TRACE
@@ -14594,6 +14599,7 @@ type Memo<'T> private (initialComputeObj: obj, initialComputeKind: byte, seed: '
             else
                 st
 
+    /// <summary>Originating <c>INode</c> of the current error when <c>Status</c> includes <c>Error</c>, otherwise null (<c>O(1)</c>).</summary>
 #if FABLE_COMPILER
     member this.ErrorOrigin: INode =
 #if !RANVIER_TRACE
@@ -14617,6 +14623,7 @@ type Memo<'T> private (initialComputeObj: obj, initialComputeKind: byte, seed: '
 #endif
         node.FailureField
 
+    /// <summary>Untracked read of the last stored value without refreshing stale upstream sources (<c>O(1)</c>).</summary>
 #if FABLE_COMPILER
     member this.Peek =
 #if !RANVIER_TRACE
@@ -14801,8 +14808,12 @@ module private EffectJs =
 #endif
 
 /// <summary>
-/// A side effect that re-runs when its dependencies change.
+/// Scheduled side effect that re-runs during a flush whenever its tracked dependencies change.
 /// </summary>
+/// <remarks>
+/// Scheduling is <c>O(1)</c>; each re-run discharges the previous run's owned scope and cleanups before executing the
+/// body in <c>O(prior scope teardown + sources read)</c>.
+/// </remarks>
 #if FABLE_COMPILER
 type Effect(graph: Graph, bodyFn: unit -> unit) =
     let node = new EffectNode (graph, bodyFn)
@@ -14845,6 +14856,10 @@ type Effect private (node: EffectNode) =
     member internal _.Publishes
         with set (value: bool) = node.Publishes <- value
 
+    /// <summary>
+    /// Unlinks upstream sources, tears down the active run's scope and cleanups, and retires the effect in
+    /// <c>O(sources + owned subtree + cleanups)</c>. Idempotent.
+    /// </summary>
     member _.Dispose() =
         node.Dispose ()
 
@@ -14891,18 +14906,23 @@ type Effect private (node: EffectNode) =
         member _.CanOwn = true
         member _.Scope = node.GetScopeNode ()
 
+    /// <summary>Outcome <c>Status</c> flags of the last run (<c>Pending</c>, <c>Error</c>, or <c>None</c>; <c>O(1)</c>).</summary>
     member _.Status = node.Status
 
+    /// <summary>Exception captured by the last faulted run, or null when not in <c>Status.Error</c> (<c>O(1)</c>).</summary>
     member _.Error = Failure.ErrorOf node.FailureField
+    /// <summary>Originating <c>INode</c> of <c>Error</c> when faulted, otherwise null (<c>O(1)</c>).</summary>
     member _.ErrorOrigin: INode = Failure.OriginOf node.FailureField
     member internal _.PendingSource = node.PendingSourceField
 
+    /// <summary>Single-element sequence holding the upstream node that suspended the last run, or empty (<c>O(1)</c>).</summary>
     member _.PendingSources =
         if Platform.isNull (box node.PendingSourceField) then
             Seq.empty
         else
             [| node.PendingSourceField |] :> seq<INode>
 
+    /// <summary>Number of times this effect's body has executed (<c>O(1)</c>).</summary>
     member _.Runs = node.RunsField
 
 #if !FABLE_COMPILER
@@ -15636,15 +15656,13 @@ module internal AsyncMemoBits =
     let LaunchFromReady = 4096
 
 /// <summary>
-/// A derived computation whose value arrives later: the body runs synchronously and returns a <c>Task</c>.
+/// Derived asynchronous computation whose synchronous prefix tracks dependencies and launches a <c>Task&lt;'T&gt;</c>
+/// governed by a <c>FlightPolicy</c>.
 /// </summary>
 /// <remarks>
-/// Reads are tracked up to the body's first await that suspends; a read after it is untracked. On .NET a continuation run
-/// inline inside another computation's body is detached from that body. Under Fable every await suspends and an outcome
-/// lands on a later microtask. Pure or owning, as a <c>Memo</c> is: an owning scope is discharged before each flight starts.
-/// The body receives the value last published as a <c>Previous</c>. Flights follow the <c>FlightPolicy</c> given at
-/// creation, or the graph's <c>GraphOptions.FlightPolicy</c> when none was given. Settling to a value equal to the
-/// currently visible ready value under the node's comparer updates the stored value without waking observers.
+/// Reads are tracked up to the first suspending await; pure or owning scopes behave like <c>Memo&lt;'T&gt;</c>,
+/// discharging owned state before each flight. Equal <c>Ready -&gt; Ready</c> settles cut off in <c>O(1)</c> without
+/// waking observers; flight state is <c>O(1)</c> (<c>O(queued flights)</c> under <c>FlightPolicy.Queue</c>).
 /// </remarks>
 type AsyncMemo<'T>
     private
@@ -17513,6 +17531,10 @@ type AsyncMemo<'T>
                 graph.NoteStaleTransition ()
                 this.NotifyObserversCheck ()
 
+    /// <summary>
+    /// Detaches upstream sources, cancels any active flight, retires any owned scope, and faults pending readers with
+    /// <c>ObjectDisposedException</c> in <c>O(sources + owned subtree + waiters)</c>. Idempotent.
+    /// </summary>
     member this.Dispose() =
         graph.Entered (
             "Disposing a node",
@@ -17615,18 +17637,25 @@ type AsyncMemo<'T>
                         Platform.deferredTask waiter)
 #endif
 
+    /// <summary>Current <c>Status</c> flags without refreshing stale upstream sources (<c>O(1)</c>).</summary>
     member _.Status = status
 
     member internal _.PendingSource = pendingSource
 
+    /// <summary>Single-element sequence holding the upstream node that suspended the synchronous prefix, or empty (<c>O(1)</c>).</summary>
     member _.PendingSources =
         if Platform.isNull (box pendingSource) then
             Seq.empty
         else
             [| pendingSource |] :> seq<INode>
 
+    /// <summary>Number of flights launched by this async memo (<c>O(1)</c>).</summary>
     member _.Runs = runs
 
+    /// <summary>
+    /// Tracked read: <c>O(1)</c> when clean and ready, or <c>O(Phase-1 sources)</c> to check and launch when stale;
+    /// raises <c>NotReadyException</c> while pending or rethrows the failure when faulted.
+    /// </summary>
 #if FABLE_COMPILER
     member this.Value: 'T =
         if StatusBits.isCleanAndReady freshness status then
@@ -17661,6 +17690,9 @@ type AsyncMemo<'T>
 
             value
 
+    /// <summary>
+    /// Non-throwing tracked read: <c>O(1)</c> when clean and ready, or <c>O(Phase-1 sources)</c> to check and launch when stale.
+    /// </summary>
 #if FABLE_COMPILER
     member this.TryValue: Reading<'T> =
         if StatusBits.isCleanAndReady freshness status then
@@ -17695,8 +17727,10 @@ type AsyncMemo<'T>
             else
                 Ready value
 
+    /// <summary>Originating <c>INode</c> of the current error when <c>Status</c> includes <c>Error</c>, otherwise null (<c>O(1)</c>).</summary>
     member _.ErrorOrigin: INode = Failure.OriginOf failure
 
+    /// <summary>Untracked read of the last stored value in <c>O(1)</c> without refreshing or launching a flight.</summary>
     member _.Peek = value
 
     member internal _.Graph = graph
@@ -17735,33 +17769,13 @@ type AsyncMemo<'T> with
 #endif
 
 /// <summary>
-/// Where a channel stops.
+/// Owning derived computation that intercepts upstream <c>Pending</c> suspension and/or exceptions from its body and
+/// substitutes fallback or recovery values.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Pending and error both propagate: a suspended source suspends everything
-/// that reads it, all the way out. Something has to end that, or the only
-/// possible response to one in-flight request is for the whole graph to wait.
-/// A boundary is a computation that catches a channel coming out of its body
-/// and substitutes a value, so its own dependents see an ordinary value and
-/// never learn that anything was in flight.
-/// </para>
-/// <para>
-/// This is control flow over the reactive graph, not rendering. A boundary
-/// yields a value of the same type its body yields; whether that value is a
-/// view, a message or a number is the caller's business. Solid's <c>Suspense</c> is
-/// this plus a DOM fallback, and the DOM half belongs in Partas.Solid.
-/// </para>
-/// <para>
-/// Absorbing a channel does not mean ignoring the source. The read that
-/// suspended still linked its edge before throwing, so the settle marks the
-/// boundary dirty, its dependents are notified, and the next read runs the body
-/// again — from the top, never resumed.
-/// </para>
-/// <para>
-/// Constructed through the static members: the three of them name the three
-/// things a boundary can catch.
-/// </para>
+/// Suspended or faulted reads inside the body still link their edges, so upstream settlement invalidates the boundary
+/// and re-runs the body from the top in <c>O(prior scope teardown + body)</c>. Construct via <c>Suspense</c>,
+/// <c>Errors</c>, <c>Catching</c>, or the <c>Ranvier.CE.boundary</c> computation expression.
 /// </remarks>
 type Boundary<'T>
     private
@@ -18278,6 +18292,9 @@ type Boundary<'T>
         else
             this.RefreshActive ()
 
+    /// <summary>
+    /// Detaches upstream sources and retires any owned scope in <c>O(sources + owned subtree)</c>. Idempotent.
+    /// </summary>
     member this.Dispose() =
         graph.Entered (
             "Disposing a node",
@@ -18296,21 +18313,45 @@ type Boundary<'T>
                         graph.Retire scope
         )
 
+    /// <summary>
+    /// Creates a suspense boundary that substitutes <c>fallback</c> (given the last ready value, or <c>ValueNone</c>)
+    /// whenever <c>body</c> suspends on a pending source.
+    /// </summary>
     static member Suspense(graph: Graph, body: Func<'T>, fallback: Func<'T voption, 'T>) =
         Boundary<'T>.Create(graph, body.Invoke, ValueSome fallback.Invoke, ValueNone)
 
+    /// <summary>
+    /// Creates an error boundary that substitutes <c>recover</c> (given the exception and last ready value, or
+    /// <c>ValueNone</c>) whenever <c>body</c> throws.
+    /// </summary>
     static member Errors(graph: Graph, body: Func<'T>, recover: Func<exn, 'T voption, 'T>) =
         Boundary<'T>.Create(graph, body.Invoke, ValueNone, ValueSome (fun ex previous -> recover.Invoke (ex, previous)))
 
+    /// <summary>
+    /// Creates a combined boundary that handles pending suspension with <c>fallback</c> and exceptions with
+    /// <c>recover</c>, passing <c>ValueNone</c> before the first ready value.
+    /// </summary>
     static member Catching(graph: Graph, body: Func<'T>, fallback: Func<'T voption, 'T>, recover: Func<exn, 'T voption, 'T>) =
         Boundary<'T>.Create(graph, body.Invoke, ValueSome fallback.Invoke, ValueSome (fun ex previous -> recover.Invoke (ex, previous)))
 
+    /// <summary>
+    /// Creates a suspense boundary that substitutes <c>fallback</c> when <c>body</c> suspends, passing <c>seed</c>
+    /// before the boundary has produced a ready value.
+    /// </summary>
     static member Suspense(graph: Graph, body: Func<'T>, seed: 'T, fallback: Func<'T, 'T>) =
         Boundary<'T>.Create(graph, body.Invoke, ValueSome (fun previous -> fallback.Invoke (ValueOption.defaultValue seed previous)), ValueNone)
 
+    /// <summary>
+    /// Creates an error boundary that substitutes <c>recover</c> when <c>body</c> throws, passing <c>seed</c> before
+    /// the boundary has produced a ready value.
+    /// </summary>
     static member Errors(graph: Graph, body: Func<'T>, seed: 'T, recover: Func<exn, 'T, 'T>) =
         Boundary<'T>.Create(graph, body.Invoke, ValueNone, ValueSome (fun ex previous -> recover.Invoke (ex, ValueOption.defaultValue seed previous)))
 
+    /// <summary>
+    /// Creates a combined boundary that handles pending suspension with <c>fallback</c> and exceptions with
+    /// <c>recover</c>, passing <c>seed</c> before the first ready value.
+    /// </summary>
     static member Catching(graph: Graph, body: Func<'T>, seed: 'T, fallback: Func<'T, 'T>, recover: Func<exn, 'T, 'T>) =
         Boundary<'T>
             .Create(
@@ -18434,8 +18475,13 @@ type Boundary<'T>
                 graph.NoteStaleTransition ()
                 this.NotifyObserversCheck ()
 
+    /// <summary>Last evaluated <c>Status</c> flags without refreshing stale upstream sources (<c>O(1)</c>).</summary>
     member _.Status = status
 
+    /// <summary>
+    /// Tracked read returning true while <c>body</c> is suspended and <c>fallback</c> is supplying the current value
+    /// (<c>O(1)</c> when clean; refreshes if stale).
+    /// </summary>
     member this.IsWaiting =
         if this.RefreshForRead () then
             this.SettlePullAndReadWaiting ()
@@ -18443,6 +18489,10 @@ type Boundary<'T>
             graph.Track (this :> ISource)
             waiting
 
+    /// <summary>
+    /// Tracked read returning the exception currently recovered by <c>recover</c>, or null when not recovering
+    /// (<c>O(1)</c> when clean; refreshes if stale).
+    /// </summary>
     member this.Caught =
         if this.RefreshForRead () then
             Failure.ErrorOf (this.SettlePullAndReadCaught ())
@@ -18450,6 +18500,10 @@ type Boundary<'T>
             graph.Track (this :> ISource)
             Failure.ErrorOf caught
 
+    /// <summary>
+    /// Tracked read returning the originating <c>INode</c> of <c>Caught</c>, or null when not recovering
+    /// (<c>O(1)</c> when clean; refreshes if stale).
+    /// </summary>
     member this.CaughtFrom: INode =
         if this.RefreshForRead () then
             Failure.OriginOf (this.SettlePullAndReadCaught ())
@@ -18457,6 +18511,7 @@ type Boundary<'T>
             graph.Track (this :> ISource)
             Failure.OriginOf caught
 
+    /// <summary>Up to two distinct upstream nodes that suspended the last run, or empty (<c>O(1)</c>).</summary>
     member _.PendingSources =
         if Platform.isNull (box pendingFirst) then
             Seq.empty
@@ -18465,8 +18520,13 @@ type Boundary<'T>
         else
             [| pendingFirst; pendingSecond |] :> seq<INode>
 
+    /// <summary>Number of times this boundary's body has executed (<c>O(1)</c>).</summary>
     member _.Runs = runs
 
+    /// <summary>
+    /// Tracked read: <c>O(1)</c> when clean and ready, or <c>O(prior scope teardown + body)</c> when re-running; raises
+    /// <c>NotReadyException</c> or rethrows unhandled failures.
+    /// </summary>
 #if FABLE_COMPILER
     member this.Value: 'T =
         if StatusBits.isCleanAndReady freshness status then
@@ -18501,6 +18561,9 @@ type Boundary<'T>
 
             value
 
+    /// <summary>
+    /// Non-throwing tracked read: <c>O(1)</c> when clean and ready, or <c>O(prior scope teardown + body)</c> when re-running.
+    /// </summary>
 #if FABLE_COMPILER
     member this.TryValue: Reading<'T> =
         if StatusBits.isCleanAndReady freshness status then
@@ -18535,8 +18598,10 @@ type Boundary<'T>
             else
                 Ready value
 
+    /// <summary>Originating <c>INode</c> of an unhandled error when <c>Status</c> includes <c>Error</c>, otherwise null (<c>O(1)</c>).</summary>
     member _.ErrorOrigin: INode = Failure.OriginOf failure
 
+    /// <summary>Untracked read of the last stored value without refreshing stale upstream sources (<c>O(1)</c>).</summary>
     member _.Peek = value
 
     member internal _.Graph = graph

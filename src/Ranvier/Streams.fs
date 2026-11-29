@@ -35,7 +35,12 @@ type StreamSink<'T> internal (inlet: StreamInlet<'T>) =
         )
 #endif
 
-    /// <summary>Folds <c>item</c> into the stream's state. Callable from any thread. Calls from other threads may overlap each other; a call on the graph thread must not overlap any other call.</summary>
+    /// <summary>Folds <c>item</c> into the stream's state and schedules publication for the current or next pass.</summary>
+    /// <remarks>
+    /// Callable from any thread; off-thread calls may overlap each other while a graph-thread call must not overlap any call.
+    /// Runs one <c>O(1)</c> lock-free fold step on the owner thread, or one synchronized <c>O(1)</c> fold step plus at most one
+    /// <c>O(1)</c> wake enqueue per drain off-thread, in <c>O(1)</c> sink space (bounded only by any upstream producer buffer).
+    /// </remarks>
     member _.Next(item: 'T) =
         inlet.Deliver item
 
@@ -400,9 +405,9 @@ type internal StreamEnd =
 /// The latest state of a stream: a fold of its items into a seed, published at most once per graph pass.
 /// </summary>
 /// <remarks>
-/// Starts on its first read. A change to a value read by <c>start</c> cancels the stream and starts a new one from the
-/// seed; the node is pending until the new stream's first item or completion. Disposal cancels the stream, and a
-/// pending node becomes failed with <c>ObjectDisposedException</c>.
+/// Starts on first read in <c>O(1)</c> accumulator space; also expressible via <c>Ranvier.CE.stream</c>. Upstream dependency
+/// changes cancel the active run and restart from <c>seed</c> (pending until the first item or completion). <c>Dispose</c>
+/// cancels the stream, detaching in <c>O(sources)</c> and failing any pending state with <c>ObjectDisposedException</c>.
 /// </remarks>
 [<Sealed>]
 type StreamMemo<'S> internal (graph: Graph, seed: 'S, emptyFails: bool, starter: IStreamStarter<'S>, keyStarter: IStreamKeyStarter<'S>) =
@@ -1467,7 +1472,7 @@ type StreamMemo<'S> internal (graph: Graph, seed: 'S, emptyFails: bool, starter:
     member _.Status = status
     /// <summary>The number of stream starts, including starts that suspended or failed.</summary>
     member _.Runs = runs
-    /// <summary>The last published state, read without tracking; never starts the stream or raises.</summary>
+    /// <summary>The last published state, read in <c>O(1)</c> without tracking, starting the stream, or raising.</summary>
     member _.Peek = value
     /// <summary>The node the current failure originated in while <c>Status</c> has <c>Error</c>, otherwise null.</summary>
     member _.ErrorOrigin: INode = Failure.OriginOf failure
@@ -1475,7 +1480,7 @@ type StreamMemo<'S> internal (graph: Graph, seed: 'S, emptyFails: bool, starter:
     member inline internal _.Failure = failure
     member inline internal _.IsSplit = isSplit
 
-    /// <summary>Tracks and reads the published state; raises while it is pending or failed.</summary>
+    /// <summary>Tracks and reads the published state (<c>O(1)</c> when clean and ready); raises while pending or failed.</summary>
 #if FABLE_COMPILER
     member this.Value: 'S =
         if StatusBits.isCleanAndReady freshness status then
@@ -1507,7 +1512,7 @@ type StreamMemo<'S> internal (graph: Graph, seed: 'S, emptyFails: bool, starter:
 
         value
 
-    /// <summary>Tracks and returns the published ready, pending or failed state.</summary>
+    /// <summary>Tracks and returns the published <c>Ready</c>, <c>Pending</c>, or <c>Failed</c> state (<c>O(1)</c> when clean).</summary>
 #if FABLE_COMPILER
     member this.TryValue: Reading<'S> =
         if StatusBits.isCleanAndReady freshness status then
@@ -1539,7 +1544,7 @@ type StreamMemo<'S> internal (graph: Graph, seed: 'S, emptyFails: bool, starter:
         else
             Ready value
 
-    /// <summary>Cancels the stream and detaches from its sources; repeated disposal is harmless.</summary>
+    /// <summary>Cancels the active stream subscription and detaches upstream sources in <c>O(sources)</c>. Idempotent.</summary>
     member this.Dispose() =
         graph.Entered (
             "Disposing a node",

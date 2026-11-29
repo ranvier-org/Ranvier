@@ -14,8 +14,7 @@
 > French anatomist Louis-Antoine Ranvier. A signal jumps from node to node and is regenerated at each
 > one, instead of flowing along every point of the fibre.
 
-> **Preview.** Ranvier is pre-release (`0.2.6` core packages, `0.1.1` DOM packages). Its APIs may change
-> before 1.0. Install from NuGet as [`Ranvier`](https://www.nuget.org/packages/Ranvier), or
+> Install from NuGet as [`Ranvier`](https://www.nuget.org/packages/Ranvier), or
 > [`Ranvier.CSharp`](https://www.nuget.org/packages/Ranvier.CSharp) from C#.
 > [`Ranvier.Elmish`](https://www.nuget.org/packages/Ranvier.Elmish) adds an Elmish-style MVU bridge,
 > [`Ranvier.Query`](https://www.nuget.org/packages/Ranvier.Query) adds shared remote queries and mutation reconciliation,
@@ -30,18 +29,29 @@ Ranvier connects signals, memos and effects in a reactive graph. Signals hold wr
 memos derive values and recompute on demand after their inputs change; effects run side effects
 after changes. Async sources carry an explicit Pending state, and boundaries handle pending or failed reads.
 
-From F#, through `Ranvier`:
+From F#, through `Ranvier` and `Ranvier.CE`:
 
 ```fsharp
 open Ranvier
+open Ranvier.CE
 
 use graph = new Graph ()
 
-graph.Run (fun () ->
-    let count = createSignal 1
-    let doubled = createMemo (fun _ -> count.Value * 2)
-    createEffect (fun () -> printfn "doubled = %d" doubled.Value)
-    count.Value <- 5)
+graph {
+    let count = signal { return 1 }
+
+    let doubled = memo {
+        let! c = count
+        return c * 2
+    }
+
+    effect {
+        let! d = doubled
+        printfn "doubled = %d" d
+    }
+
+    count.Value <- 5
+}
 ```
 
 From C#, through `Ranvier.CSharp`:
