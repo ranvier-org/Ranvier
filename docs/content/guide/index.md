@@ -3,30 +3,30 @@ title: Overview
 order: 1
 ---
 
-Build reactive state for .NET and Fable: update a value, and the computations that depend on it update too.
+Build fine-grained reactive state for .NET and Fable: store mutable state in **signals**, derive cached values with **memos** and **memo tables**, and run side effects with **effects** and **bindings**.
 
-* **Signals** hold values you can read and write.
-* **Memos** derive values from tracked reads.
-* **Effects** run when a value they read changes.
-* **Bindings** copy one fixed signal or memo into an external target.
-
-:::tip Async state travels through the graph
-A node waiting on an async dependency is **pending**. Its readers can report loading, keep a
-previous result, or use a boundary's fallback. This pending channel follows Solid 2 and is
-independent of whether a value is out of date.
+:::tip Async state travels on its own channel
+A node waiting on an async dependency is **pending** (`Reading<'T>.Pending`). Readers can suspend, retain their previous result, or catch loading and errors at a `boundary` — independent of whether a cached value is stale.
 :::
-
-For F# code that names its reactive inputs explicitly, start with
-[Reactive computation expressions](computation-expressions.md). For host integration, see
-[DOM contracts and host services](dom.md) and [JSON wire codecs](wire.md).
 
 ## Choose a starting point
 
-- **Setup & basics:** [Installation](installation.md) and [Getting started](getting-started.md) cover NuGet packages, target frameworks, and your first graph. [Examples](examples.md) and the [desktop comparison](../blog/desktop-adaptive.md) show full apps.
-- **Core graph & lifetimes:** [Graphs](graph.fsx), [Signals](signals.fsx), [Memos](memos.md), [Effects](effects.md), [Bindings](bindings.md), [Equality](equality.md), [Roots](roots.md), [Cleanup](cleanup.md), [Untrack](untrack.md), and [Batch](batch.md).
-- **Async work & scheduling:** [Async and pending](async-and-pending.md) covers requests, streams, boundaries, loading/errors, and dispatch; [Debounce and throttle](timing.md) control admission.
-- **Collections & forms:** [Collections](collections.fsx) and [Projections](projections.fsx) cover keyed sources, incremental views, lookups, selectors, and [Aggregates](aggregates.fsx); [Editable values](editable.md), [Drafts](drafts.md), and [Forms](forms.md) manage local edits.
-- **Diagnostics & hosts:** [Tracing](tracing.md), [Input journal and replay](journal.md), [Queries and mutations](queries.md), [MCP inspection](mcp.md), [C#](csharp.md), [Blazor Server](blazor-server.md), and [Migrating from Elmish](elmish.md).
-- **UI & persistence:** [Views](https://ranvier-org.github.io/Ranvier.View/view/), [Typed CSS](https://ranvier-org.github.io/Ranvier.Css/), and [Persisted inputs](https://ranvier-org.github.io/Ranvier.Persistence/guide/persistence/) live in sibling repositories.
+- **Setup & first graph:** [Getting started](getting-started.md) covers NuGet packages, `.Traced` variants, Native AOT, your first `Ranvier.CE` graph, and runnable examples. For a desktop workflow comparison, see [Ranvier or Adaptive for a desktop app?](../blog/desktop-adaptive.md).
+- **C# & Blazor:** [C#](csharp.md) covers `Ranvier.CSharp` delegates, LINQ combinators, XAML `ReactiveBindings`, and `ReactiveCommand`; [Blazor Server](blazor-server.md) covers `ThreadAffinity.Serialised` circuits. For JavaScript differences, see [Fable](../fable/index.md).
+- **Core concepts:** [Lifetimes](lifetimes.md) (`Graph`, `Owner`, `root`, `cleanup`), [Signals](signals.md) (`Signal`, `ReadOnlySignal`, `SignalPort`), [Memos and computation expressions](memos-and-ce.md), [Memo tables](memo-tables.md), [Effects and bindings](effects-and-bindings.md), [Editable values and forms](editable-and-forms.md), and [Equality and timing](equality-and-timing.md).
+- **Async, streams & threading:** [Async and boundaries](async-and-boundaries.md), [Streams and threading](streams-and-threading.md), and [Testing](testing.md).
+- **Collections:** [Collections](collections.fsx), [Collection views and aggregates](collection-views-and-aggregates.fsx), and [Lookups and selectors](lookups-and-selectors.fsx).
+- **Extensions:** [Queries and mutations](queries.md) (`Ranvier.Query`) and [Integrations](integrations.md) (`Ranvier.Elmish`, `Ranvier.Dom`, `Ranvier.Wire`, `Ranvier.Mcp`).
+- **Diagnostics:** [Tracing and journal](tracing-and-journal.md), [Signal maps](signal-maps.md), and [Troubleshooting](troubleshooting.md).
 
-This guide describes the current source (pre-1.0); see [Roadmap](../concepts/roadmap.md) for active and planned work.
+## Decision matrices
+
+Not sure which primitive fits your state shape? Jump straight to one of the three comparison tables:
+
+1. [Single-value & async primitives](editable-and-forms.md#choosing-a-single-value-or-async-primitive) — `Signal`, `ReadOnlySignal`, `Memo`, `Editable` vs `Draft`, `AsyncSource`, `AsyncMemo`, `StreamMemo`, `Timed`, and `Boundary`.
+2. [Keyed & collection primitives](collections.fsx#choosing-a-keyed-or-collection-primitive) — `KeyedCollection`, `Projection` + `row`, `Lookup` / `Selector`, `MemoTable`, and `Ranvier.Query`.
+3. [Cross-thread & cross-graph primitives](streams-and-threading.md#choosing-a-cross-thread-or-cross-graph-primitive) — `SignalPort`, `bridge`, `bindSignalTo` / `bindMemoTo`, `Graph.Dispatch` / `dispatch`, and `AsyncSource.Settle`.
+
+## Ecosystem
+
+Architecture, scheduling invariants, and formal proofs are documented under [Concepts](../concepts/index.md) and [Ecosystem](../concepts/ecosystem.md). Sibling repositories host [Views](https://ranvier-org.github.io/Ranvier.View/), [Typed CSS](https://ranvier-org.github.io/Ranvier.Css/), [Persistence](https://ranvier-org.github.io/Ranvier.Persistence/), and [Multi-core DAGs](https://github.com/ranvier-org/Ranvier.Dag).

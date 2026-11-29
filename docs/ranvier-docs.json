@@ -32,17 +32,12 @@
   },
   "ogCards": [
     {
-      "segment": "nacara",
-      "image": "og/nacara.png",
-      "alt": "Runnable Ranvier documentation: components, signal maps and editable examples"
-    },
-    {
-      "segment": "async-and-pending",
+      "segment": "async-and-boundaries",
       "image": "og/async.png",
       "alt": "Async and pending: boundary states along a nerve fibre"
     },
     {
-      "segment": "tracing",
+      "segment": "tracing-and-journal",
       "image": "og/tracing.png",
       "alt": "Tracing: a cause chain traced back along a nerve fibre"
     },
@@ -52,7 +47,7 @@
       "alt": "Signal maps: a traced graph drawn live, a write travelling its edges"
     },
     {
-      "segment": "timing",
+      "segment": "equality-and-timing",
       "image": "og/timing.png",
       "alt": "Debounce and throttle: capture changes now, admit them after quiet or at a fixed deadline"
     },
@@ -85,40 +80,28 @@
           "section": "Introduction",
           "items": [
             "guide/index.md",
-            "guide/installation.md",
             "guide/getting-started.md",
             "guide/csharp.md",
-            "guide/blazor-server.md",
-            "guide/examples.md"
+            "guide/blazor-server.md"
           ]
         },
         {
           "section": "Core concepts",
           "items": [
-            "guide/graph.fsx",
-            "guide/signals.fsx",
-            "guide/memos.md",
-            "guide/timing.md",
-            "guide/effects.md",
-            "guide/bindings.md",
-            "guide/roots.md",
-            "guide/cleanup.md",
-            "guide/untrack.md",
-            "guide/batch.md",
-            "guide/editable.md",
-            "guide/drafts.md",
-            "guide/equality.md"
+            "guide/lifetimes.md",
+            "guide/signals.md",
+            "guide/memos-and-ce.md",
+            "guide/memo-tables.md",
+            "guide/effects-and-bindings.md",
+            "guide/editable-and-forms.md",
+            "guide/equality-and-timing.md"
           ]
         },
         {
-          "section": "Async and pending",
+          "section": "Async, streams and threading",
           "items": [
-            "guide/async-and-pending.md",
-            "guide/async-sources.md",
-            "guide/async-memos.md",
-            "guide/streams.md",
-            "guide/boundaries.md",
-            "guide/threading.md",
+            "guide/async-and-boundaries.md",
+            "guide/streams-and-threading.md",
             "guide/testing.md"
           ]
         },
@@ -126,51 +109,22 @@
           "section": "Collections",
           "items": [
             "guide/collections.fsx",
-            "guide/projections.fsx",
-            "guide/lookups.fsx",
-            "guide/selectors.fsx",
-            "guide/collection-updates.fsx",
-            "guide/collection-views.fsx",
-            "guide/aggregates.fsx"
-          ]
-        },
-        {
-          "section": "Recipes",
-          "items": [
-            "guide/forms.md"
+            "guide/collection-views-and-aggregates.fsx",
+            "guide/lookups-and-selectors.fsx"
           ]
         },
         {
           "section": "Extensions",
           "items": [
-            {
-              "section": "Ranvier.Query",
-              "items": [
-                "guide/queries.md",
-                "guide/query-navigation.md"
-              ]
-            },
-            {
-              "section": "Ranvier.Elmish",
-              "items": [
-                "guide/elmish.md"
-              ]
-            },
-            {
-              "section": "Ranvier.Mcp",
-              "items": [
-                "guide/mcp.md"
-              ]
-            }
+            "guide/queries.md",
+            "guide/integrations.md"
           ]
         },
         {
-          "section": "Diagnostics & tooling",
+          "section": "Diagnostics & reference",
           "items": [
-            "guide/tracing.md",
-            "guide/journal.md",
+            "guide/tracing-and-journal.md",
             "guide/signal-maps.md",
-            "guide/nacara.md",
             "guide/troubleshooting.md"
           ]
         }
@@ -186,11 +140,9 @@
       "title": "Concepts",
       "items": [
         "concepts/index.md",
-        "concepts/suspension.md",
-        "concepts/async-graph.md",
+        "concepts/architecture.md",
         "concepts/contracts.md",
-        "concepts/ecosystem.md",
-        "concepts/roadmap.md"
+        "concepts/ecosystem.md"
       ]
     },
     {

@@ -22,13 +22,13 @@ both inline and promise delivery. It exercises these APIs and records the target
 - `AsyncSource`, and `AsyncMemo` through `createAsync`, `createAsyncWith`, `createAsyncWithPolicy` and `createOwningAsyncWithPolicy`, under all six flight policies, set for the graph or for one async memo;
 - debounce and throttle through timed values;
 - the Elmish bridge (`Mvu`) and the query layer;
-- stream memos through `createStream` and `createStreamFold`, with `StreamSource.create`, `ofObservable` and `ofAsyncIterable`. `ofAsyncEnumerable` and `ofChannel` are .NET only; `ofAsyncIterable` is Fable only. See [Streams](../guide/streams.md).
+- stream memos through `stream` (`createStream` and `createStreamFold`), with `StreamSource.create`, `ofObservable` and `ofAsyncIterable`. `ofAsyncEnumerable` and `ofChannel` are .NET only; `ofAsyncIterable` is Fable only. See [Streams](../guide/streams-and-threading.md#streams).
 
 Ranvier's engine compiles with `dotnet fickl` in this repository, and the shared test suite runs against it under Node.js (`dotnet fsi build.fsx -- test-fable`), once untraced and once with the trace log compiled in. Tests that exercise a .NET-only facility, such as threads, garbage collection or `ObservableCollection`, are compiled out.
 
 ## Package sources and CI
 
-Package builds of `Ranvier`, `Ranvier.Elmish`, `Ranvier.CSharp`, `Ranvier.Query`, `Ranvier.Wire` (`0.2.4`), `Fable.Ranvier.Dom` (`0.1.1`), and the view packages, including their `.Traced` variants, ship Fable sources and a standalone `fable/<package>.fsproj`. The core packages do not declare a `Fable.Core` package dependency — Fable projects reference their own `Fable.Core` alongside `Ranvier` and compile with `dotnet fickl`. CI compiles and runs locally packed package consumers across both targets. See [Installation](../guide/installation.md#from-nuget) and [Views](../guide/installation.md#views).
+Package builds of `Ranvier`, `Ranvier.Elmish`, `Ranvier.CSharp`, `Ranvier.Query`, `Ranvier.Wire` (`0.2.4`), `Fable.Ranvier.Dom` (`0.1.1`), and the view packages, including their `.Traced` variants, ship Fable sources and a standalone `fable/<package>.fsproj`. The core packages do not declare a `Fable.Core` package dependency — Fable projects reference their own `Fable.Core` alongside `Ranvier` and compile with `dotnet fickl`. CI compiles and runs locally packed package consumers across both targets. See [Getting started](../guide/getting-started.md#from-nuget) and [Views](../guide/getting-started.md#views).
 
 ## Known differences from .NET
 
@@ -38,7 +38,7 @@ These are the differences that exist today. Some may narrow; others follow from 
 `IsOnGraphThread` is always true, and `PendingWork` and `Pump ()` return zero. Thread-affinity checks,
 cross-thread inbox machinery and internal locks are omitted. Promise completions still arrive on
 later microtasks, as described below; pumping cannot make a promise settle synchronously. The .NET
-threading and dispatcher contracts are unchanged; see [Threading and dispatch](../guide/threading.md).
+threading and dispatcher contracts are unchanged; see [Streams and threading](../guide/streams-and-threading.md).
 
 The generated JavaScript also erases the engine's internal source and observer slot wrappers to
 their references. This changes the representation without changing the reactive API or adding a
@@ -50,7 +50,7 @@ new capability.
 
 **Every `await` suspends.** A Fable `task` continues on a later microtask, outside every computation, so a read after an `await` is untracked even when the awaited promise had already resolved. On .NET a read after awaiting a completed task is tracked.
 A signal write or an `AsyncSource` settle after an `await` in an async memo's body is recorded in the graph's
-[input journal](../guide/journal.md) as an external input. On .NET the continuation is part of the body, and the write
+[input journal](../guide/tracing-and-journal.md#deterministic-journal-and-replay) as an external input. On .NET the continuation is part of the body, and the write
 records no entry. Passed through `Journal.produce`, with the work captured before the `await`, it records a `Produced`
 entry, and both replay modes apply it once. For the same reason an effect's continuation is not attributed to the
 effect run, as it is on .NET: pass its writes, settles and messages through `Journal.produce`.
@@ -83,21 +83,26 @@ effect run, as it is on .NET: pass its writes, settles and messages through `Jou
 
 ## Not available under Fable
 
-- The public constructors of `Memo<'T>` and `AsyncMemo<'T>`. Under Fable, create a memo with `createMemo` or `createMemoWith`, and an async value with `createAsync` or `createAsyncWith`.
+- The public constructors of `Memo<'T>` and `AsyncMemo<'T>`. Under Fable, create memos and async memos with `Ranvier.CE` (`memo`, `asyncMemo`) or the `Api` factories (`createMemo`, `createMemoWith`, `createAsync`, `createAsyncWith`).
 
 ```fsharp
 open Ranvier
+open Ranvier.CE
 
 use graph = new Graph ()
 
-graph.Run (fun () ->
-    let count = createSignal 1
-    let doubled = createMemo (fun _ -> count.Value * 2)
-    createEffect (fun () -> printfn "%d" doubled.Value)
-    count.Value <- 5)
+graph {
+    let count = signal { return 1 }
+    let doubled = memo { let! n = count in return n * 2 }
+    effect {
+        let! d = doubled
+        printfn "%d" d
+    }
+    count.Value <- 5
+}
 ```
 
-On both targets the effect prints `2`, then `10`. These creation functions work on both targets;
+On both targets the effect prints `2`, then `10`. Computation expressions and factory functions work on both targets;
 the public memo constructors do not.
 
 - `Projection.AsObservableCollection`, since `ObservableCollection` is a .NET collection type.
@@ -113,4 +118,4 @@ includes a browser editor for standard components. Compiler-plugin extensions su
 require a local build.
 
 For another UI toolkit, build an adapter on the public primitives, including
-[fixed-dependency bindings](../guide/bindings.md).
+[fixed-dependency bindings](../guide/effects-and-bindings.md#one-source-bindings).

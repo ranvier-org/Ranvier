@@ -1,0 +1,123 @@
+---
+title: Lifetimes
+description: Graph activation, hierarchical owner scopes, LIFO cleanups, and deterministic disposal.
+---
+
+Every reactive node belongs to a `Graph` (`new Graph ()` or `new Graph options`). Disposing a graph (`use graph = new Graph ()`) tears down its `Root` owner, detaches all dependency edges, and cancels running flights and streams in $O(\text{nodes})$ time.
+
+| Option (`GraphOptions.Default`) | Role |
+| --- | --- |
+| `Equality` | Cutoff policy (`JsIdentityPolicy` default, or `StructuralPolicy`; see [Equality and timing](equality-and-timing.md)). |
+| `ThreadAffinity` | `Guarded` (owning thread), `Serialised` ([Blazor Server](blazor-server.md)), or `Unchecked`. |
+| `FlightPolicy` | Default overlap policy for `asyncMemo` (`CancelPrevious` default; see [Async and boundaries](async-and-boundaries.md)). |
+| `Dispatcher` | Cross-thread inbox wakeup (`SynchronizationContext` when present, else `ManualDispatcher`). |
+
+## Activating a graph
+
+Cold source builders (`signal { ... }`, `root { ... }`, `createSignal`, `createAsyncSource`) resolve `Graph.Current`. Enter a graph scope in $O(1)$ (`0 B` struct scope) with the implicit `graph { ... }` computation expression (`open Ranvier.CE`), `use _ = graph.Activate ()`, or `graph.Run (fun () -> ...)` (available in C# via [`Ranvier.CSharp`](csharp.md)):
+
+```fsharp
+open Ranvier
+open Ranvier.CE
+
+use graph = new Graph ()
+
+let count =
+    graph {
+        return signal { return 0 }
+    }
+```
+
+**Source-bound computations infer their graph automatically — no `Activate ()` required.** Any Phase-1 `let!` or `and!` bind over an existing reactive source (`memo`, `effect`, `asyncMemo`, `stream`, `editable`, `draft`, `boundary`, `bridge`, or combinators such as `Signal.map`) resolves `source.Graph` directly:
+
+```fsharp
+// Outside `graph { ... }`: inferred from `count.Graph`
+let doubled =
+    memo {
+        let! n = count
+        return n * 2
+    }
+
+// `memoTable` with no static reactive bind can target an explicit graph header:
+let parsed =
+    memoTable {
+        graph graph
+        maxEntries 64
+        let! text = memoTable.key
+        return text.Trim()
+    }
+```
+
+Activations stack and restore on `Dispose`. Under `ThreadAffinity.Guarded`, `Graph.Current` is thread-local to the activating thread; under `Serialised` and `Unchecked`, it flows with `ExecutionContext`. Separate threads or workers can each own an independent `Graph` and marshal updates across graphs via `bridge` or `dispatch targetGraph { ... }` (see [Streams and threading](streams-and-threading.md#multi-graph-and-parallel-topologies)).
+
+## Roots and owners
+
+Every derived or side-effecting node (`Memo`, `MemoTable`, `Effect`, `Boundary`, `AsyncMemo`, `StreamMemo`, `Timed`, `Projection`, `Lookup`) attaches at construction to `Graph.CurrentOwner`. `Signal<'T>` and `AsyncSource<'T>` are unowned values collected by the GC once unreferenced.
+
+Create a disposable child scope in $O(1)$ with `root { ... }` (`createRoot`):
+
+- A `unit` body returns the new `Owner` directly (`use scope = root { ... }`).
+- Binding `let! o = root.owner` and ending with `return` returns a custom `'T` alongside the owner.
+- An existing `scope: Owner` is itself a computation expression builder (`scope { ... }`, wrapping `runWithOwner scope`) that attaches new nodes or cleanups to a previously captured owner (obtained via `getOwner ()`, or `tryGetOwner ()` which returns `ValueNone` inside pure memos without faulting). Use `scope.Attach disposable` to tie non-reactive `IDisposable` handles to the same lifetime.
+
+Disposing an `Owner` tears down its subtree in $O(\text{subtree})$ time, unlinking every upstream observer edge ([`disposed_no_edges_new_graph`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#disposed_no_edges_new_graph)) so subsequent signal writes never wake disposed effects ([`disposed_effect_never_runs`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#disposed_effect_never_runs)). Disposal is idempotent ([`retire_unlinked_child_idempotent`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#retire_unlinked_child_idempotent)):
+
+```fsharp map replay code=collapsed
+let count = signal { return 0 }
+let mutable runs = 0
+let scope =
+    root {
+        effect {
+            let! n = count
+            runs <- runs + 1
+            printfn "count = %d" n
+        }
+    }
+
+controls [
+    button "Write 1" (fun () -> count.Value <- 1)
+    |> describe "The root's effect responds while its owner is alive."
+    |> expect "Effect runs before disposal" (fun () -> runs = 2)
+    button "Dispose root" (fun () -> scope.Dispose ())
+    |> describe "Disposal detaches the effect from count."
+    |> expect "Disposal does not re-run the effect" (fun () -> runs = 2)
+    button "Write 2" (fun () -> count.Value <- 2)
+    |> describe "count updates, while the disposed effect stays silent."
+    |> expect "Disposed effect never runs again" (fun () -> runs = 2 && count.Peek = 2)
+]
+```
+
+A disposed `Memo<'T>` detaches its upstream sources and stops recomputing, while answering reads with its last cached value ([`disposed_memo_answers`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#disposed_memo_answers), [`disposed_memo_no_refresh`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Check.html#disposed_memo_no_refresh)). When cached values themselves must be freed on eviction or disposal, use a [`MemoTable<'K, 'V>`](memo-tables.md).
+
+## Cleanup
+
+Register teardown logic on the innermost active scope with `cleanup { ... }` (`onCleanup f`) in $O(1)$. Inside an `effect`, `boundary`, or `memo { owning; ... }`, each registered cleanup runs untracked **before the next re-run** and **on scope disposal**, executing at most once ([`cleanup_once_new_graph`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#cleanup_once_new_graph), [`heap_ownership_guarantees`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Ownership.html#heap_ownership_guarantees)):
+
+```fsharp map replay code=collapsed
+let user = signal { return "Ada" }
+let mutable released = []
+let scope =
+    root {
+        effect {
+            let! name = user
+            printfn "subscribe %s" name
+            cleanup {
+                released <- released @ [ name ]
+                printfn "unsubscribe %s" name
+            }
+        }
+    }
+
+controls [
+    button "Switch to Grace" (fun () -> user.Value <- "Grace")
+    |> describe "Ada's cleanup runs before subscribing to Grace."
+    |> expect "Previous subscription released" (fun () -> released = [ "Ada" ])
+    button "Dispose" (fun () -> scope.Dispose ())
+    |> describe "Disposal releases Grace and detaches the effect."
+    |> expect "Final subscription released" (fun () -> released = [ "Ada"; "Grace" ])
+]
+```
+
+- **LIFO interleaving:** cleanups and child scopes share a single reverse-acquisition stack ([`dispose_reverse_order`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#dispose_reverse_order), [`teardown_runs_in_reverse`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#teardown_runs_in_reverse), [`owners_in_order`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#owners_in_order)): a cleanup registered *after* a child node runs *before* that child is disposed.
+- **Pure scope guard:** calling `cleanup` inside a pure `memo` raises `InvalidOperationException` ([`memo_scope_violation_returns`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#memo_scope_violation_returns)); add the `owning` header (`memo { owning; ... }`) when a derived computation owns resources.
+- **Fault isolation & cleanup writes:** a throwing cleanup records its exception in `scope.Errors` (or `graph.Root.Errors` for computation scopes; inspect new entries via `scope.ErrorCount` and `scope.ErrorsFrom idx`) while remaining cleanups still run ([`cleanup_failure_contained`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#cleanup_failure_contained), [`teardown_continues`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#teardown_continues)). Signal writes inside a cleanup are visible to the incoming re-run without scheduling a duplicate run ([`in_cleanup_ignores_marks`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Marking.html#in_cleanup_ignores_marks), [`flush_survives_cleanup`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Scheduler.html#flush_survives_cleanup)). See [Benchmarks → Lifetimes](../benchmarks/lifetimes.md) for creation and teardown instruction counts.

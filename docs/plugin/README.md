@@ -1,8 +1,6 @@
 # Ranvier examples for Nacara
 
-`Nacara.Plugin.Ranvier` compiles Ranvier.View components and interactive signal maps in Markdown.
-Examples render to HTML during the site build and hydrate in the browser. The scanner and renderer
-have no Partas.Solid dependency.
+`Nacara.Plugin.Ranvier` scans Markdown and literate `.fsx` pages, compiles `Ranvier.View` components and interactive signal maps, renders static HTML during the site build, and bundles client hydration code. The scanner and renderer have no `Partas.Solid` dependency.
 
 Install Fickl in the site's tool manifest, then reference this project from the Nacara site:
 
@@ -11,7 +9,7 @@ dotnet new tool-manifest
 dotnet tool install fickl
 ```
 
-Register after HTML minification so it cannot remove the inserted hydration markers:
+Register after HTML minification so hydration markers are preserved:
 
 ```fsharp
 open Nacara.Plugins
@@ -23,11 +21,15 @@ site
       Packages = [] }
 ```
 
-`Project` is relative to the Nacara project root. It must reference `Ranvier.View.Dom` and include
-the types the examples use. `Repository` locates shared build configuration. `Packages` lists
-runtime npm dependencies to bundle, such as `"animejs", "4.5.0"`.
+`Project` is relative to the Nacara project root, must reference `Ranvier.View.Dom`, and includes the types used by examples. `Repository` locates shared build configuration; `Packages` lists runtime npm dependencies to bundle (such as `"animejs", "4.5.0"`).
 
-## Component fences
+## Choose a fence
+
+- **`fsharp ranvier`** renders a `Component<unit>` on the server and adopts/hydrates its HTML in the browser.
+- **`fsharp map`** rewrites a scenario and `controls` list into an interactive [signal map](../content/guide/signal-maps.md) (`Ranvier.Docs.Maps` via `docs/maps/Ranvier.Docs.Maps.fsproj`).
+- **`fsharp live`**, supplied by Nacara's `LiveExample` plugin, opens an in-browser editor that compiles F# via Fable standalone when **Run** is pressed and mounts into a fresh output frame.
+
+### Component fences (`fsharp ranvier`)
 
 An expression fence evaluates to `Component<unit>`:
 
@@ -37,35 +39,56 @@ MyExamples.counter
 ```
 ````
 
-Use `setup` for declarations shared by later fences, or `render=counter` to render a component
-declared in the fence. `show=both` is the default; `show=output`, `show=inline` and `show=code`
-control the displayed code and preview. `id=counter` gives a stable host id within the page.
-Code-only cells are typechecked with the page when it also contains a rendered example.
+Use `setup` for declarations shared by later fences on the page, or `render=counter` to render a component declared inside the current fence. `show=both` is the default; `show=output`, `show=inline`, and `show=code` control displayed code and preview; `id=counter` sets a stable host id. Code-only cells type-check alongside the page when it contains a rendered example. Both backtick and tilde fences work, and duplicate ids, invalid flags, or unclosed fences emit source-line diagnostics.
 
-Both backtick and tilde fences work. Ordinary code fences stay ordinary code, including an outer
-four-backtick fence containing a three-backtick example. Duplicate ids, invalid options and missing
-closing fences produce source-line diagnostics.
+### Literate scripts (`.fsx`) and IntelliSense
 
-## Signal maps
+For literate pages under `docs/content/guide`, load `docs/literate.fsx` inside a hidden block so editors provide full F# completion, tooltips, and diagnostics:
 
-`fsharp map` fences use the documentation map runtime. The referenced project must provide
-`Ranvier.Docs.Maps`; this repository uses `docs/maps/Ranvier.Docs.Maps.fsproj`.
-See [Signal maps](../content/guide/signal-maps.md) for controls, replay, trace names and layout.
+```fsharp
+(*** hide ***)
+#load "../../literate.fsx"
 
-## Browser editing
+open Ranvier
+open Ranvier.CE
+open Ranvier.Docs.Maps
 
-The site combines this plugin with Nacara's `LiveExample` plugin, using `docs/maps/Ranvier.Docs.Maps.fsproj` as an
-editor preset. A `fsharp live` fence compiles F# in the browser; see the
-[live counter](https://ranvier-org.github.io/Ranvier.View/view/getting-started/#try-a-component-in-the-live-editor).
+let graph = new Graph ()
+let active = graph.Activate ()
+```
 
-The live editor excludes packages requiring compiler plugins, including `Ranvier.View.Arms`.
-Standard Ranvier.View components and DOM bindings work without those packages.
+Build the map dependencies once before opening `.fsx` pages in Rider or Ionide (and reload the editor session after engine/map changes):
 
-When a preset references Xantham's DOM bindings, provide their checker metadata after registering
-`LiveExample`. Use the site's restored assets file so custom NuGet package folders work too:
+```shell
+dotnet build docs/maps/Ranvier.Docs.Maps.fsproj -c Debug -p:RanvierTrace=true
+```
 
-Declare both packages in the site project before restoring it; menu checks initialise the site
-before the preset project is built. A package present only in a developer's cache is insufficient.
+Place map blocks directly after a `(*** map ... ***)` literate annotation (supporting all `fsharp map` options). Keep each map block self-contained — browser compilation runs every map against its own fresh `Graph`, independent of `(*** hide ***)` setup:
+
+```fsharp
+(*** map replay speed=0.5 code=collapsed ***)
+let count = signal { return 1 }
+let doubled = memo { let! c = count in return c * 2 }
+effect { let! d = doubled in ignore d }
+
+controls [
+    sliderSignal "Count" (1, 10) count [ 5 ]
+    |> describe "The input refreshes doubled from 2 to 10."
+    |> expect "doubled settles at 10" (fun () -> doubled.Peek = 10)
+]
+
+(*** hide ***)
+active.Dispose ()
+graph.Dispose ()
+```
+
+The docs build type-checks every `.fsx` script and executes all `expect` assertions under Fable and Node.js. See [`collection-views-and-aggregates.fsx`](../content/guide/collection-views-and-aggregates.fsx) for a complete literate guide.
+
+## Browser editing (`fsharp live`)
+
+The site pairs `Nacara.Plugin.Ranvier` with Nacara's `LiveExample` plugin using `docs/maps/Ranvier.Docs.Maps.fsproj` as the default preset. Standard `Ranvier.View` components need no Fable compiler plugin; packages requiring compiler plugins (such as `Ranvier.View.Arms` and `Arms.With` / `Arms.Match`) are excluded from the in-browser editor and require a local build.
+
+When a preset references Xantham's DOM bindings, declare both packages in the site project and register `LiveExampleMetadata` from `obj/project.assets.json`:
 
 ```xml
 <PackageReference Include="Xantham.Fable.Core.TS" Version="0.2.1" />
@@ -82,23 +105,15 @@ site
       LiveExampleMetadata.nuget assets "Xantham.Fable.Core" "0.2.0" "net8.0" "Xantham.Fable.Core" ]
 ```
 
-The hook prepares the restored packages as `.dll.txt` compiler references and adds their names to
-the standalone checker. During the site build, it expands compressed F# signature and optimization
-resources losslessly in those packages and in `Fable.Precompiled.dll.txt` when present; expanding
-these resources in the browser otherwise delays the first check by roughly two minutes. Fable
-standalone compiles edited F# to JavaScript, using the preset's
-precompiled modules and inline expressions. The hook fails if metadata is missing or the upstream
-worker's reference-list format changes. Ordinary component and map fences need no hook.
+During the site build, `LiveExampleMetadata` prepares `.dll.txt` references and losslessly decompresses F# signature/optimization resources in those packages and `Fable.Precompiled.dll.txt` so the first browser compile avoids a ~2-minute decompression stall.
 
 ## Checks
 
 ```shell
 dotnet run --project docs/maps/tests/Ranvier.Docs.Maps.Tests.fsproj
 dotnet build docs/plugin/Nacara.Plugin.Ranvier.fsproj
-dotnet fsi docs/plugin/tests/MetadataTests.fsx
-dotnet fsi build.fsx -- docs
+dotnet fsi --exec docs/plugin/tests/MetadataTests.fsx
+dotnet fsi --exec build.fsx -- docs
 ```
 
-The first command checks scanning, generation and map behavior. The site build compiles scenarios,
-renders examples, bundles client entries and validates internal links. Browser tests under
-`docs/maps/tests/browser` check hydration and editable component interaction.
+Playwright suites under `docs/maps/tests/browser` verify map hydration, replay scrubbing, source-line highlighting, and live-editor compilation.
