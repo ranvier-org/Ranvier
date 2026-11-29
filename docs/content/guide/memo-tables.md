@@ -55,7 +55,6 @@ Choose either a count budget (`maxEntries`, where every resident value has weigh
 let frameCache (scale: Signal<float>) (render: int -> float -> byte array) =
     memoTable {
         maxWeight (16L * 1024L * 1024L) (fun (bytes: byte array) -> int64 bytes.LongLength)
-        stamp (fun bytes -> bytes.Length)
         maxDormant 256
         let! frameId = memoTable.key
         and! zoom = scale
@@ -63,10 +62,12 @@ let frameCache (scale: Signal<float>) (render: int -> float -> byte array) =
     }
 ```
 
+Two frames can occupy the same number of bytes and contain different pixels. Use byte length for the weight. Supply a stamp only when equal stamps guarantee interchangeable frames for every reader of the key.
+
 - **Clean refill preserves graph state.** Reading a clean slot whose payload was evicted re-runs the pure body to reconstruct `'V` without perturbing observer announcements or reactive run counts ([`refill_clean_preserves_graph_and_unannounced`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.MemoTable.html#refill_clean_preserves_graph_and_unannounced)).
 - **Pinned during nested reads.** A key being read is pinned on the evaluation stack until its `Get` / `TryGet` returns, so nested reads of other keys inside the same turn cannot evict or retire an active caller's slot ([`get_pin_survives_nested_eviction`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.MemoTableWitnesses.html#get_pin_survives_nested_eviction)).
 - **Oversized values bypass storage cleanly.** When `weigh value > MaxWeight` (or `MaxEntries = 0`), the table returns the computed `'V` directly to the caller without double-evaluating the body and never retains it in the resident cache; negative weights clamp to `0L` ([`weigh_throw_and_clamp_contained`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.MemoTableWitnesses.html#weigh_throw_and_clamp_contained)).
-- **Dormant slot retirement.** Unobserved (`ObserverCount = 0`), unpinned evicted slots enter an $O(1)$ dormant ring bounded by `maxDormantNodes` (`maxDormant` in `memoTable`). Retiring excess dormant slots detaches their upstream edges so key churn over unbounded key spaces stays bounded in memory ([`memotable_retire_key_preserves_coherent`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.MemoTable.html#memotable_retire_key_preserves_coherent)).
+- **Dormant slot retirement.** Unobserved (`ObserverCount = 0`), unpinned slots can be retired even while their payloads are resident. The dormant ring is bounded by `maxDormantNodes` (`maxDormant` in `memoTable`). Retiring excess dormant slots detaches their upstream edges so key churn over unbounded key spaces stays bounded in memory ([`memotable_retire_key_preserves_coherent`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.MemoTable.html#memotable_retire_key_preserves_coherent)).
 
 Call `table.Evict key` (`MemoTable.evict key table`) to drop a specific unpinned idle payload on demand, or `table.Trim ()` (`MemoTable.trim table`) to enforce budgets immediately.
 
