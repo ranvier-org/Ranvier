@@ -50,7 +50,7 @@ Reading `.Value` or `.TryValue` inside a [memo](memos.md) or [effect](effects.md
 records a dependency. Reading outside a computation simply returns the value.
 `.Peek` never records a dependency.
 
-Use `Signal.update count (fun value -> value + 1)`{fsharp} to transform the current
+Use `count |> Signal.update (fun value -> value + 1)`{fsharp} to transform the current
 value. It reads through `.Peek`, so the update itself adds no dependency.
 The resulting write uses the same equality comparison as `.Value <- value`.
 

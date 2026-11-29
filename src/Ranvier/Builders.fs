@@ -130,6 +130,13 @@ type ExplicitPolicy =
     val Policy: FlightPolicy
     new(policy: FlightPolicy) = { Policy = policy }
 
+/// <summary>Composite phantom/value carrier pairing <c>FlightPolicy</c> and output <c>comparer</c> inside <c>AsyncHeader</c>.</summary>
+[<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
+type AsyncOpts<'Pol, 'Cmp> =
+    val Pol: 'Pol
+    val Cmp: 'Cmp
+    new(pol: 'Pol, cmp: 'Cmp) = { Pol = pol; Cmp = cmp }
+
 /// <summary>Context token bound inside <c>asyncMemo</c> to obtain <c>Previous&lt;'U&gt;</c>.</summary>
 [<Struct; NoEquality; NoComparison; EditorBrowsable(EditorBrowsableState.Never)>]
 type AsyncPreviousToken = struct end
@@ -1717,7 +1724,8 @@ type CeRuntime =
             keyCmp: IEqualityComparer<'K> voption,
             build: 'K -> Previous<'U> -> CancellationToken -> Task<'U>,
             owning: bool,
-            policy: FlightPolicy voption
+            policy: FlightPolicy voption,
+            cmp: IEqualityComparer<'U> voption
         ) : AsyncMemo<'U> =
         let mode = if owning then ScopeMode.Owning else ScopeMode.PureAsync
 
@@ -1729,15 +1737,28 @@ type CeRuntime =
                     | ValueSome p -> p
                     | ValueNone -> g.Options.FlightPolicy
 
-                match keyCmp with
-                | ValueSome kc -> AsyncMemo<'U>.CreateOn(g, readKey, build, mode, pol, keyComparer = kc)
-                | ValueNone -> AsyncMemo<'U>.CreateOn(g, readKey, build, mode, pol)
+                let kcOpt =
+                    match keyCmp with
+                    | ValueSome kc -> Some kc
+                    | ValueNone -> None
+
+                let vcOpt =
+                    match cmp with
+                    | ValueSome vc -> Some vc
+                    | ValueNone -> None
+
+                AsyncMemo<'U>.CreateOn(g, readKey, build, mode, pol, ?keyComparer = kcOpt, ?comparer = vcOpt)
         )
 
     static member CreateAsyncFromReactive<'K, 'U>
-        (source: IReactive<'K>, build: 'K -> Previous<'U> -> CancellationToken -> Task<'U>, owning: bool, policy: FlightPolicy voption)
-        : AsyncMemo<'U> =
-        CeRuntime.CreateAsyncFromKeyRead (source.Graph, source.ReadTracked, CeRuntime.TryCustomKeyComparer source, build, owning, policy)
+        (
+            source: IReactive<'K>,
+            build: 'K -> Previous<'U> -> CancellationToken -> Task<'U>,
+            owning: bool,
+            policy: FlightPolicy voption,
+            cmp: IEqualityComparer<'U> voption
+        ) : AsyncMemo<'U> =
+        CeRuntime.CreateAsyncFromKeyRead (source.Graph, source.ReadTracked, CeRuntime.TryCustomKeyComparer source, build, owning, policy, cmp)
 
     static member CreateTimedSource<'K>(source: IReactive<'K>, timing: TimedConfig) : Timed<'K> =
         let g = source.Graph
@@ -1792,19 +1813,36 @@ type CeRuntime =
             build: 'K -> Previous<'U> -> CancellationToken -> Task<'U>,
             owning: bool,
             policy: FlightPolicy voption,
+            cmp: IEqualityComparer<'U> voption,
             timing: TimedConfig
         ) : AsyncMemo<'U> =
         let timed = CeRuntime.CreateTimedSource (source, timing)
 
         try
             let am =
-                CeRuntime.CreateAsyncFromKeyRead (source.Graph, (fun () -> timed.Value), CeRuntime.TryCustomKeyComparer source, build, owning, policy)
+                CeRuntime.CreateAsyncFromKeyRead (
+                    source.Graph,
+                    (fun () -> timed.Value),
+                    CeRuntime.TryCustomKeyComparer source,
+                    build,
+                    owning,
+                    policy,
+                    cmp
+                )
 
             am.Adopt (timed :> IDisposable)
             am
         with _ ->
             timed.Dispose ()
             reraise ()
+
+    static member TryAsSignal<'T>(source: IReactive<'T>) : Signal<'T> voption =
+        match source with
+        | :? Signal<'T> as s -> ValueSome s
+        | :? ReadOnlySignal<'T> as ro ->
+            let s = ro.Signal
+            if Platform.isNull (box s) then ValueNone else ValueSome s
+        | _ -> ValueNone
 
     static member TryAsMemo<'T>(source: IReactive<'T>) : Memo<'T> voption =
         match source with
@@ -1852,6 +1890,7 @@ type CeRuntime =
         then
             match source with
             | :? Signal<'K> as s -> CombinatorMemos.createSignalMap mapping s
+            | :? ReadOnlySignal<'K> as ro -> CombinatorMemos.createSignalMap mapping ro.Signal
             | :? Memo<'K> as m -> CombinatorMemos.createMemoMap mapping m
             | :? Editable<'K> as e -> CombinatorMemos.createMemoMap mapping e.ValueMemo
             | :? AsyncMemo<'K> as am -> CombinatorMemos.createSourceMap mapping (AsyncMemoAdapter<'K> am)
@@ -1875,12 +1914,15 @@ type CeRuntime =
             && isNull dedupObj
             && keyCmp.IsNone
         then
-            match CeRuntime.TryAsMemo merged.Source1, CeRuntime.TryAsMemo merged.Source2 with
-            | ValueSome m1, ValueSome m2 -> CombinatorMemos.createMemoMap2 (fun a b -> mapping (struct (a, b))) m1 m2
+            match CeRuntime.TryAsSignal merged.Source1, CeRuntime.TryAsSignal merged.Source2 with
+            | ValueSome s1, ValueSome s2 -> CombinatorMemos.createSignalMap2 (fun a b -> mapping (struct (a, b))) s1 s2
             | _ ->
-                let g = reactive.Graph
+                match CeRuntime.TryAsMemo merged.Source1, CeRuntime.TryAsMemo merged.Source2 with
+                | ValueSome m1, ValueSome m2 -> CombinatorMemos.createMemoMap2 (fun a b -> mapping (struct (a, b))) m1 m2
+                | _ ->
+                    let g = reactive.Graph
 
-                g.Entered ("Creating a node", fun () -> Memo<'U>.CreateOn(g, reactive.ReadTracked, mapping, ScopeMode.Pure, ValueNone))
+                    g.Entered ("Creating a node", fun () -> Memo<'U>.CreateOn(g, reactive.ReadTracked, mapping, ScopeMode.Pure, ValueNone))
         else
             let g = reactive.Graph
             CeRuntime.CreateStaticMemo (g, reactive.ReadTracked, mapping, owning, cmp, keyCmp, dedupObj)
@@ -1962,6 +2004,7 @@ type CeRuntime =
         if cmp.IsNone && keyCmp.IsNone then
             match source with
             | :? Signal<'K> as s -> CombinatorMemos.createSignalBind binder s
+            | :? ReadOnlySignal<'K> as ro -> CombinatorMemos.createSignalBind binder ro.Signal
             | :? Memo<'K> as m -> CombinatorMemos.createMemoBind binder m
             | :? Editable<'K> as e -> CombinatorMemos.createMemoBind binder e.ValueMemo
             | _ -> CombinatorMemos.createReactiveBind (g, source.ReadTracked, binder, ValueNone, ValueNone)
@@ -3362,7 +3405,7 @@ type AsyncEval<'U> =
 [<EditorBrowsable(EditorBrowsableState.Never)>]
 type IAsyncStaticFactory<'U> =
     abstract Graph: Graph
-    abstract Create: owning: bool * policy: FlightPolicy voption * timing: TimedConfig voption -> AsyncMemo<'U>
+    abstract Create: owning: bool * policy: FlightPolicy voption * cmp: IEqualityComparer<'U> voption * timing: TimedConfig voption -> AsyncMemo<'U>
     abstract WithContext: extract: (Previous<'U> -> CancellationToken -> IAsyncStaticFactory<'U>) -> IAsyncStaticFactory<'U>
 
 /// <summary>Static factory implementation dispatching single or merged reactive <c>asyncMemo</c> blocks to <c>AsyncMemo.CreateOn</c>.</summary>
@@ -3374,10 +3417,10 @@ type AsyncOnFactory<'K, 'U>(source: IReactive<'K>, buildWithKey: 'K -> Previous<
     interface IAsyncStaticFactory<'U> with
         member _.Graph = source.Graph
 
-        member _.Create(owning, policy, timing) =
+        member _.Create(owning, policy, cmp, timing) =
             match timing with
-            | ValueSome cfg -> CeRuntime.CreateTimedAsync (source, buildWithKey, owning, policy, cfg)
-            | ValueNone -> CeRuntime.CreateAsyncFromReactive (source, buildWithKey, owning, policy)
+            | ValueSome cfg -> CeRuntime.CreateTimedAsync (source, buildWithKey, owning, policy, cmp, cfg)
+            | ValueNone -> CeRuntime.CreateAsyncFromReactive (source, buildWithKey, owning, policy, cmp)
 
         member _.WithContext(extract) =
             AsyncOnFactory<'K, 'U>(
@@ -3450,8 +3493,13 @@ type AsyncRunner =
         | AsyncEvalTask t -> t
 
     static member CreateDynamicAsync<'U>
-        (graph: Graph, eval: Previous<'U> -> CancellationToken -> AsyncEval<'U>, owning: bool, policy: FlightPolicy voption)
-        : AsyncMemo<'U> =
+        (
+            graph: Graph,
+            eval: Previous<'U> -> CancellationToken -> AsyncEval<'U>,
+            owning: bool,
+            policy: FlightPolicy voption,
+            cmp: IEqualityComparer<'U> voption
+        ) : AsyncMemo<'U> =
         let mode = if owning then ScopeMode.Owning else ScopeMode.PureAsync
 
         let compute (prev: Previous<'U>) (ct: CancellationToken) : Task<'U> =
@@ -3485,9 +3533,14 @@ type AsyncRunner =
         graph.Entered (
             "Creating a node",
             fun () ->
+                let cmpOpt =
+                    match cmp with
+                    | ValueSome c -> Some c
+                    | ValueNone -> None
+
                 match policy with
-                | ValueSome p -> AsyncMemo<'U>.Create(graph, compute, mode, p)
-                | ValueNone -> AsyncMemo<'U>.Create(graph, compute, mode)
+                | ValueSome p -> AsyncMemo<'U>.Create(graph, compute, mode, p, ?comparer = cmpOpt)
+                | ValueNone -> AsyncMemo<'U>.Create(graph, compute, mode, ?comparer = cmpOpt)
         )
 
     static member ExtractStaticFactory<'Leaf, 'Phase, 'U>(step: AsyncStep<'Leaf, 'Phase, 'U>) : IAsyncStaticFactory<'U> =
@@ -3496,22 +3549,29 @@ type AsyncRunner =
         | _ -> invalidOp "Unexpected non-static AsyncStep during context extraction."
 
     static member EvalBound<'Leaf, 'U>
-        (d: unit -> AsyncStep<'Leaf, BoundPhase, 'U>, owning: bool, policy: FlightPolicy voption, timing: TimedConfig voption)
-        : AsyncMemo<'U> =
+        (
+            d: unit -> AsyncStep<'Leaf, BoundPhase, 'U>,
+            owning: bool,
+            policy: FlightPolicy voption,
+            cmp: IEqualityComparer<'U> voption,
+            timing: TimedConfig voption
+        ) : AsyncMemo<'U> =
         CeRuntime.SuspendNested (fun () ->
             match CeRuntime.ProbeBound d with
-            | AsyncStatic (factory, _) -> factory.Create (owning, policy, timing)
+            | AsyncStatic (factory, _) -> factory.Create (owning, policy, cmp, timing)
             | AsyncDynamic (g, _) ->
                 CeRuntime.RequireStaticTimed timing
                 let graph = if Platform.isNull (box g) then Graph.Current else g
-                AsyncRunner.CreateDynamicAsync (graph, (fun prev ct -> (d ()).EvalAsync(prev, ct)), owning, policy)
+                AsyncRunner.CreateDynamicAsync (graph, (fun prev ct -> (d ()).EvalAsync(prev, ct)), owning, policy, cmp)
             | AsyncInline _ ->
                 CeRuntime.RequireStaticTimed timing
                 let graph = Graph.Current
-                AsyncRunner.CreateDynamicAsync (graph, (fun prev ct -> (d ()).EvalAsync(prev, ct)), owning, policy))
+                AsyncRunner.CreateDynamicAsync (graph, (fun prev ct -> (d ()).EvalAsync(prev, ct)), owning, policy, cmp))
 
-    static member EvalCold<'Leaf, 'U>(d: unit -> AsyncStep<'Leaf, ColdPhase, 'U>, owning: bool, policy: FlightPolicy voption) : AsyncMemo<'U> =
-        AsyncRunner.CreateDynamicAsync (Graph.Current, (fun prev ct -> (d ()).EvalAsync(prev, ct)), owning, policy)
+    static member EvalCold<'Leaf, 'U>
+        (d: unit -> AsyncStep<'Leaf, ColdPhase, 'U>, owning: bool, policy: FlightPolicy voption, cmp: IEqualityComparer<'U> voption)
+        : AsyncMemo<'U> =
+        AsyncRunner.CreateDynamicAsync (Graph.Current, (fun prev ct -> (d ()).EvalAsync(prev, ct)), owning, policy, cmp)
 
     static member ReturnTask<'Leaf, 'Phase, 'U>(t: Task<'U>) : AsyncStep<'Leaf, 'Phase, 'U> =
         AsyncDynamic (Unchecked.defaultof<Graph>, fun _ _ -> AsyncEvalTask t)
@@ -5358,8 +5418,8 @@ type AsyncMemoBuilder() =
     member inline _.cancellationToken: AsyncCancellationToken = AsyncCancellationToken ()
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.Yield(_: unit) : AsyncHeader<PureMode, DefaultPolicy, NoTiming> =
-        AsyncHeader<PureMode, DefaultPolicy, NoTiming>(DefaultPolicy (), NoTiming ())
+    member inline _.Yield(_: unit) : AsyncHeader<PureMode, AsyncOpts<DefaultPolicy, NoCmp>, NoTiming> =
+        AsyncHeader<PureMode, AsyncOpts<DefaultPolicy, NoCmp>, NoTiming>(AsyncOpts<DefaultPolicy, NoCmp>(DefaultPolicy (), NoCmp ()), NoTiming ())
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
     member inline _.Zero() : AsyncStep<'Leaf, 'Phase, unit> =
@@ -5429,8 +5489,23 @@ type AsyncMemoBuilder() =
 
     /// <summary>Configures the concurrency policy applied when Phase 1 changes while a flight is active.</summary>
     [<CustomOperation("policy")>]
-    member inline _.Policy(header: AsyncHeader<'Mode, DefaultPolicy, 'Timing>, policy: FlightPolicy) : AsyncHeader<'Mode, ExplicitPolicy, 'Timing> =
-        AsyncHeader<'Mode, ExplicitPolicy, 'Timing>(ExplicitPolicy policy, header.Timing)
+    member inline _.Policy
+        (header: AsyncHeader<'Mode, AsyncOpts<DefaultPolicy, 'Cmp>, 'Timing>, policy: FlightPolicy)
+        : AsyncHeader<'Mode, AsyncOpts<ExplicitPolicy, 'Cmp>, 'Timing> =
+        AsyncHeader<'Mode, AsyncOpts<ExplicitPolicy, 'Cmp>, 'Timing>(
+            AsyncOpts<ExplicitPolicy, 'Cmp>(ExplicitPolicy policy, header.Pol.Cmp),
+            header.Timing
+        )
+
+    /// <summary>Overrides the settled-value cutoff equality comparer on the resulting async memo.</summary>
+    [<CustomOperation("comparer")>]
+    member inline _.Comparer
+        (header: AsyncHeader<'Mode, AsyncOpts<'Pol, NoCmp>, 'Timing>, comparer: IEqualityComparer<'U>)
+        : AsyncHeader<'Mode, AsyncOpts<'Pol, WithCmp<'U>>, 'Timing> =
+        if isNull (box comparer) then
+            nullArg (nameof comparer)
+
+        AsyncHeader<'Mode, AsyncOpts<'Pol, WithCmp<'U>>, 'Timing>(AsyncOpts<'Pol, WithCmp<'U>>(header.Pol.Pol, WithCmp<'U> comparer), header.Timing)
 
     /// <summary>Debounces the Phase-1 reactive key by <c>delay</c> before launching flights.</summary>
     [<CustomOperation("debounce")>]
@@ -5523,25 +5598,51 @@ type AsyncMemoBuilder() =
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
     member inline _.Run(d: unit -> AsyncStep<'Leaf, ColdPhase, 'U>) : AsyncMemo<'U> =
-        AsyncRunner.EvalCold (d, false, ValueNone)
+        AsyncRunner.EvalCold (d, false, ValueNone, ValueNone)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.Run(d: unit -> ConfiguredAsync<PureMode, DefaultPolicy, NoTiming, 'Leaf, ColdPhase, 'U>) : AsyncMemo<'U> =
-        AsyncRunner.EvalCold ((fun () -> (d ()).Body()), false, ValueNone)
+    member inline _.Run(d: unit -> ConfiguredAsync<PureMode, AsyncOpts<DefaultPolicy, NoCmp>, NoTiming, 'Leaf, ColdPhase, 'U>) : AsyncMemo<'U> =
+        AsyncRunner.EvalCold ((fun () -> (d ()).Body()), false, ValueNone, ValueNone)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.Run(d: unit -> ConfiguredAsync<OwningMode, DefaultPolicy, NoTiming, 'Leaf, ColdPhase, 'U>) : AsyncMemo<'U> =
-        AsyncRunner.EvalCold ((fun () -> (d ()).Body()), true, ValueNone)
+    member inline _.Run(d: unit -> ConfiguredAsync<OwningMode, AsyncOpts<DefaultPolicy, NoCmp>, NoTiming, 'Leaf, ColdPhase, 'U>) : AsyncMemo<'U> =
+        AsyncRunner.EvalCold ((fun () -> (d ()).Body()), true, ValueNone, ValueNone)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.Run(d: unit -> ConfiguredAsync<PureMode, ExplicitPolicy, NoTiming, 'Leaf, ColdPhase, 'U>) : AsyncMemo<'U> =
+    member inline _.Run(d: unit -> ConfiguredAsync<PureMode, AsyncOpts<ExplicitPolicy, NoCmp>, NoTiming, 'Leaf, ColdPhase, 'U>) : AsyncMemo<'U> =
         let cfg = d ()
-        AsyncRunner.EvalCold (cfg.Body, false, ValueSome cfg.Header.Pol.Policy)
+        AsyncRunner.EvalCold (cfg.Body, false, ValueSome cfg.Header.Pol.Pol.Policy, ValueNone)
 
     [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline _.Run(d: unit -> ConfiguredAsync<OwningMode, ExplicitPolicy, NoTiming, 'Leaf, ColdPhase, 'U>) : AsyncMemo<'U> =
+    member inline _.Run(d: unit -> ConfiguredAsync<OwningMode, AsyncOpts<ExplicitPolicy, NoCmp>, NoTiming, 'Leaf, ColdPhase, 'U>) : AsyncMemo<'U> =
         let cfg = d ()
-        AsyncRunner.EvalCold (cfg.Body, true, ValueSome cfg.Header.Pol.Policy)
+        AsyncRunner.EvalCold (cfg.Body, true, ValueSome cfg.Header.Pol.Pol.Policy, ValueNone)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Run(d: unit -> ConfiguredAsync<PureMode, AsyncOpts<DefaultPolicy, WithCmp<'U>>, NoTiming, 'Leaf, ColdPhase, 'U>) : AsyncMemo<'U> =
+        let cfg = d ()
+        AsyncRunner.EvalCold (cfg.Body, false, ValueNone, ValueSome cfg.Header.Pol.Cmp.Comparer)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Run
+        (d: unit -> ConfiguredAsync<OwningMode, AsyncOpts<DefaultPolicy, WithCmp<'U>>, NoTiming, 'Leaf, ColdPhase, 'U>)
+        : AsyncMemo<'U> =
+        let cfg = d ()
+        AsyncRunner.EvalCold (cfg.Body, true, ValueNone, ValueSome cfg.Header.Pol.Cmp.Comparer)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Run
+        (d: unit -> ConfiguredAsync<PureMode, AsyncOpts<ExplicitPolicy, WithCmp<'U>>, NoTiming, 'Leaf, ColdPhase, 'U>)
+        : AsyncMemo<'U> =
+        let cfg = d ()
+        AsyncRunner.EvalCold (cfg.Body, false, ValueSome cfg.Header.Pol.Pol.Policy, ValueSome cfg.Header.Pol.Cmp.Comparer)
+
+    [<EditorBrowsable(EditorBrowsableState.Never)>]
+    member inline _.Run
+        (d: unit -> ConfiguredAsync<OwningMode, AsyncOpts<ExplicitPolicy, WithCmp<'U>>, NoTiming, 'Leaf, ColdPhase, 'U>)
+        : AsyncMemo<'U> =
+        let cfg = d ()
+        AsyncRunner.EvalCold (cfg.Body, true, ValueSome cfg.Header.Pol.Pol.Policy, ValueSome cfg.Header.Pol.Cmp.Comparer)
 
     [<CompilerMessage("Timing operations ('debounce', 'throttle', 'throttleFirst', 'throttleLast') require a reactive Phase-1 'let!' bind.",
                       10401,
@@ -7545,53 +7646,127 @@ module BuilderExtensions =
 
         [<EditorBrowsable(EditorBrowsableState.Never)>]
         member inline _.Run(d: unit -> AsyncStep<'Leaf, BoundPhase, 'U>) : AsyncMemo<'U> =
-            AsyncRunner.EvalBound (d, false, ValueNone, ValueNone)
+            AsyncRunner.EvalBound (d, false, ValueNone, ValueNone, ValueNone)
 
         [<EditorBrowsable(EditorBrowsableState.Never)>]
-        member inline _.Run(d: unit -> ConfiguredAsync<PureMode, DefaultPolicy, NoTiming, 'Leaf, BoundPhase, 'U>) : AsyncMemo<'U> =
-            AsyncRunner.EvalBound ((fun () -> (d ()).Body()), false, ValueNone, ValueNone)
-
-        [<EditorBrowsable(EditorBrowsableState.Never)>]
-        member inline _.Run(d: unit -> ConfiguredAsync<OwningMode, DefaultPolicy, NoTiming, 'Leaf, BoundPhase, 'U>) : AsyncMemo<'U> =
-            AsyncRunner.EvalBound ((fun () -> (d ()).Body()), true, ValueNone, ValueNone)
-
-        [<EditorBrowsable(EditorBrowsableState.Never)>]
-        member inline _.Run(d: unit -> ConfiguredAsync<PureMode, ExplicitPolicy, NoTiming, 'Leaf, BoundPhase, 'U>) : AsyncMemo<'U> =
-            let cfg = d ()
-            AsyncRunner.EvalBound (cfg.Body, false, ValueSome cfg.Header.Pol.Policy, ValueNone)
-
-        [<EditorBrowsable(EditorBrowsableState.Never)>]
-        member inline _.Run(d: unit -> ConfiguredAsync<OwningMode, ExplicitPolicy, NoTiming, 'Leaf, BoundPhase, 'U>) : AsyncMemo<'U> =
-            let cfg = d ()
-            AsyncRunner.EvalBound (cfg.Body, true, ValueSome cfg.Header.Pol.Policy, ValueNone)
+        member inline _.Run(d: unit -> ConfiguredAsync<PureMode, AsyncOpts<DefaultPolicy, NoCmp>, NoTiming, 'Leaf, BoundPhase, 'U>) : AsyncMemo<'U> =
+            AsyncRunner.EvalBound ((fun () -> (d ()).Body()), false, ValueNone, ValueNone, ValueNone)
 
         [<EditorBrowsable(EditorBrowsableState.Never)>]
         member inline _.Run
-            (d: unit -> ConfiguredAsync<PureMode, DefaultPolicy, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'U>)
+            (d: unit -> ConfiguredAsync<OwningMode, AsyncOpts<DefaultPolicy, NoCmp>, NoTiming, 'Leaf, BoundPhase, 'U>)
             : AsyncMemo<'U> =
+            AsyncRunner.EvalBound ((fun () -> (d ()).Body()), true, ValueNone, ValueNone, ValueNone)
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.Run(d: unit -> ConfiguredAsync<PureMode, AsyncOpts<ExplicitPolicy, NoCmp>, NoTiming, 'Leaf, BoundPhase, 'U>) : AsyncMemo<'U> =
             let cfg = d ()
-            AsyncRunner.EvalBound (cfg.Body, false, ValueNone, ValueSome cfg.Header.Timing.Config)
+            AsyncRunner.EvalBound (cfg.Body, false, ValueSome cfg.Header.Pol.Pol.Policy, ValueNone, ValueNone)
 
         [<EditorBrowsable(EditorBrowsableState.Never)>]
         member inline _.Run
-            (d: unit -> ConfiguredAsync<OwningMode, DefaultPolicy, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'U>)
+            (d: unit -> ConfiguredAsync<OwningMode, AsyncOpts<ExplicitPolicy, NoCmp>, NoTiming, 'Leaf, BoundPhase, 'U>)
             : AsyncMemo<'U> =
             let cfg = d ()
-            AsyncRunner.EvalBound (cfg.Body, true, ValueNone, ValueSome cfg.Header.Timing.Config)
+            AsyncRunner.EvalBound (cfg.Body, true, ValueSome cfg.Header.Pol.Pol.Policy, ValueNone, ValueNone)
 
         [<EditorBrowsable(EditorBrowsableState.Never)>]
         member inline _.Run
-            (d: unit -> ConfiguredAsync<PureMode, ExplicitPolicy, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'U>)
+            (d: unit -> ConfiguredAsync<PureMode, AsyncOpts<DefaultPolicy, WithCmp<'U>>, NoTiming, 'Leaf, BoundPhase, 'U>)
             : AsyncMemo<'U> =
             let cfg = d ()
-            AsyncRunner.EvalBound (cfg.Body, false, ValueSome cfg.Header.Pol.Policy, ValueSome cfg.Header.Timing.Config)
+            AsyncRunner.EvalBound (cfg.Body, false, ValueNone, ValueSome cfg.Header.Pol.Cmp.Comparer, ValueNone)
 
         [<EditorBrowsable(EditorBrowsableState.Never)>]
         member inline _.Run
-            (d: unit -> ConfiguredAsync<OwningMode, ExplicitPolicy, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'U>)
+            (d: unit -> ConfiguredAsync<OwningMode, AsyncOpts<DefaultPolicy, WithCmp<'U>>, NoTiming, 'Leaf, BoundPhase, 'U>)
             : AsyncMemo<'U> =
             let cfg = d ()
-            AsyncRunner.EvalBound (cfg.Body, true, ValueSome cfg.Header.Pol.Policy, ValueSome cfg.Header.Timing.Config)
+            AsyncRunner.EvalBound (cfg.Body, true, ValueNone, ValueSome cfg.Header.Pol.Cmp.Comparer, ValueNone)
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.Run
+            (d: unit -> ConfiguredAsync<PureMode, AsyncOpts<ExplicitPolicy, WithCmp<'U>>, NoTiming, 'Leaf, BoundPhase, 'U>)
+            : AsyncMemo<'U> =
+            let cfg = d ()
+            AsyncRunner.EvalBound (cfg.Body, false, ValueSome cfg.Header.Pol.Pol.Policy, ValueSome cfg.Header.Pol.Cmp.Comparer, ValueNone)
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.Run
+            (d: unit -> ConfiguredAsync<OwningMode, AsyncOpts<ExplicitPolicy, WithCmp<'U>>, NoTiming, 'Leaf, BoundPhase, 'U>)
+            : AsyncMemo<'U> =
+            let cfg = d ()
+            AsyncRunner.EvalBound (cfg.Body, true, ValueSome cfg.Header.Pol.Pol.Policy, ValueSome cfg.Header.Pol.Cmp.Comparer, ValueNone)
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.Run
+            (d: unit -> ConfiguredAsync<PureMode, AsyncOpts<DefaultPolicy, NoCmp>, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'U>)
+            : AsyncMemo<'U> =
+            let cfg = d ()
+            AsyncRunner.EvalBound (cfg.Body, false, ValueNone, ValueNone, ValueSome cfg.Header.Timing.Config)
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.Run
+            (d: unit -> ConfiguredAsync<OwningMode, AsyncOpts<DefaultPolicy, NoCmp>, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'U>)
+            : AsyncMemo<'U> =
+            let cfg = d ()
+            AsyncRunner.EvalBound (cfg.Body, true, ValueNone, ValueNone, ValueSome cfg.Header.Timing.Config)
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.Run
+            (d: unit -> ConfiguredAsync<PureMode, AsyncOpts<ExplicitPolicy, NoCmp>, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'U>)
+            : AsyncMemo<'U> =
+            let cfg = d ()
+            AsyncRunner.EvalBound (cfg.Body, false, ValueSome cfg.Header.Pol.Pol.Policy, ValueNone, ValueSome cfg.Header.Timing.Config)
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.Run
+            (d: unit -> ConfiguredAsync<OwningMode, AsyncOpts<ExplicitPolicy, NoCmp>, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'U>)
+            : AsyncMemo<'U> =
+            let cfg = d ()
+            AsyncRunner.EvalBound (cfg.Body, true, ValueSome cfg.Header.Pol.Pol.Policy, ValueNone, ValueSome cfg.Header.Timing.Config)
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.Run
+            (d: unit -> ConfiguredAsync<PureMode, AsyncOpts<DefaultPolicy, WithCmp<'U>>, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'U>)
+            : AsyncMemo<'U> =
+            let cfg = d ()
+            AsyncRunner.EvalBound (cfg.Body, false, ValueNone, ValueSome cfg.Header.Pol.Cmp.Comparer, ValueSome cfg.Header.Timing.Config)
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.Run
+            (d: unit -> ConfiguredAsync<OwningMode, AsyncOpts<DefaultPolicy, WithCmp<'U>>, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'U>)
+            : AsyncMemo<'U> =
+            let cfg = d ()
+            AsyncRunner.EvalBound (cfg.Body, true, ValueNone, ValueSome cfg.Header.Pol.Cmp.Comparer, ValueSome cfg.Header.Timing.Config)
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.Run
+            (d: unit -> ConfiguredAsync<PureMode, AsyncOpts<ExplicitPolicy, WithCmp<'U>>, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'U>)
+            : AsyncMemo<'U> =
+            let cfg = d ()
+
+            AsyncRunner.EvalBound (
+                cfg.Body,
+                false,
+                ValueSome cfg.Header.Pol.Pol.Policy,
+                ValueSome cfg.Header.Pol.Cmp.Comparer,
+                ValueSome cfg.Header.Timing.Config
+            )
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline _.Run
+            (d: unit -> ConfiguredAsync<OwningMode, AsyncOpts<ExplicitPolicy, WithCmp<'U>>, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'U>)
+            : AsyncMemo<'U> =
+            let cfg = d ()
+
+            AsyncRunner.EvalBound (
+                cfg.Body,
+                true,
+                ValueSome cfg.Header.Pol.Pol.Policy,
+                ValueSome cfg.Header.Pol.Cmp.Comparer,
+                ValueSome cfg.Header.Timing.Config
+            )
 
     type StreamBuilder with
         [<EditorBrowsable(EditorBrowsableState.Never)>]

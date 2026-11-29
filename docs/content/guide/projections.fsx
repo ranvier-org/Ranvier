@@ -169,8 +169,8 @@ let titleCount = memo { let! keys = Projection.keys titles in return keys.Length
 let focusTitle =
     memo {
         match! Projection.tryAt 99 titles with
-        | Some title -> return title
-        | None ->
+        | ValueSome title -> return title
+        | ValueNone ->
             let! firstTitle = Projection.at 1 titles
             return firstTitle
     }

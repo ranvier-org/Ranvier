@@ -647,6 +647,22 @@ module Api =
     let createOwningAsyncWithPolicy (policy: FlightPolicy) (compute: Previous<'T> -> CancellationToken -> Task<'T>) =
         AsyncMemo<'T>.Create(Graph.Current, compute, ScopeMode.Owning, policy)
 
+    /// <summary>
+    /// <c>createAsync</c>, whose settled-value cutoff uses <c>comparer</c> instead of the graph's equality policy.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>comparer</c> is null.</exception>
+    let createAsyncWithComparer (comparer: IEqualityComparer<'T>) (compute: Previous<'T> -> CancellationToken -> Task<'T>) =
+        requireComparer comparer
+        AsyncMemo<'T>.Create(Graph.Current, compute, ScopeMode.PureAsync, comparer = comparer)
+
+    /// <summary>
+    /// <c>createAsyncWith</c>, whose settled-value cutoff uses <c>comparer</c> instead of the graph's equality policy.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>comparer</c> is null.</exception>
+    let createOwningAsyncWithComparer (comparer: IEqualityComparer<'T>) (compute: Previous<'T> -> CancellationToken -> Task<'T>) =
+        requireComparer comparer
+        AsyncMemo<'T>.Create(Graph.Current, compute, ScopeMode.Owning, comparer = comparer)
+
     let private requireAsyncCompute (compute: 'T -> Previous<'U> -> CancellationToken -> Task<'U>) =
         if UntrackedPhase.isNullFn3 compute then
             nullArg "compute"
@@ -706,6 +722,36 @@ module Api =
         requireRead read
         requireAsyncCompute compute
         AsyncMemo.CreateOn (Graph.Current, read, compute, ScopeMode.Owning, policy)
+
+    /// <summary>
+    /// <c>createAsyncOn</c>, whose settled-value cutoff uses <c>comparer</c> instead of the graph's equality policy.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>comparer</c>, <c>read</c>, or <c>compute</c> is null.</exception>
+    let createAsyncOnWithComparer
+        (comparer: IEqualityComparer<'U>)
+        (read: unit -> 'T)
+        (compute: 'T -> Previous<'U> -> CancellationToken -> Task<'U>)
+        : AsyncMemo<'U> =
+        requireComparer comparer
+        requireRead read
+        requireAsyncCompute compute
+        let graph = Graph.Current
+        AsyncMemo.CreateOn (graph, read, compute, ScopeMode.PureAsync, graph.Options.FlightPolicy, comparer = comparer)
+
+    /// <summary>
+    /// <c>createAsyncWithOn</c>, whose settled-value cutoff uses <c>comparer</c> instead of the graph's equality policy.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>comparer</c>, <c>read</c>, or <c>compute</c> is null.</exception>
+    let createOwningAsyncOnWithComparer
+        (comparer: IEqualityComparer<'U>)
+        (read: unit -> 'T)
+        (compute: 'T -> Previous<'U> -> CancellationToken -> Task<'U>)
+        : AsyncMemo<'U> =
+        requireComparer comparer
+        requireRead read
+        requireAsyncCompute compute
+        let graph = Graph.Current
+        AsyncMemo.CreateOn (graph, read, compute, ScopeMode.Owning, graph.Options.FlightPolicy, comparer = comparer)
 
     /// <summary>
     /// A source whose value arrives later, settled by hand rather than computed.
@@ -1303,15 +1349,31 @@ module Signal =
     /// Writes <c>f signal.Peek</c> to <c>signal</c>. Readers wake only when the result differs from the current value
     /// under the signal's cutoff comparer.
     /// </summary>
-    /// <remarks>The read is untracked.</remarks>
+    /// <remarks>The read is untracked; <c>signal</c> is placed last for pipeline composition (<c>store |&gt; Signal.update f</c>).</remarks>
     /// <exception cref="T:System.InvalidOperationException">Called off the graph's thread under a guarded graph.</exception>
     /// <example>
     /// <code lang="fsharp">
-    /// Signal.update store (fun s -> { s with Owner.Home.City = "Oslo" })
+    /// store |&gt; Signal.update (fun s -&gt; { s with Owner.Home.City = "Oslo" })
     /// </code>
     /// </example>
-    let update (signal: Signal<'S>) (f: 'S -> 'S) : unit =
+    let update (f: 'S -> 'S) (signal: Signal<'S>) : unit =
         signal.Value <- f signal.Peek
+
+    /// <summary>
+    /// Wraps <c>signal</c> in a <see cref="T:Ranvier.ReadOnlySignal`1"/> capability handle that hides write and post
+    /// operations across an API boundary.
+    /// </summary>
+    /// <remarks>
+    /// <c>ReadOnlySignal&lt;'T&gt;</c> provides no performance optimisation over <c>Signal&lt;'T&gt;</c>—in fact, it adds
+    /// wrapper indirection and unwrapping overhead. Use it strictly to enforce read-only contracts as a cheaper
+    /// (<c>0 B</c> node) alternative to an identity <c>Memo&lt;'T&gt;</c> (<c>Signal.map id</c>).
+    /// </remarks>
+    /// <exception cref="T:System.ArgumentNullException"><c>signal</c> is null.</exception>
+    let readOnly (signal: Signal<'T>) : ReadOnlySignal<'T> =
+        if Platform.isNull (box signal) then
+            nullArg (nameof signal)
+
+        signal.AsReadOnly ()
 
     /// <summary>
     /// Returns the canonical coalescing <see cref="T:Ranvier.SignalPort`1"/> for <c>signal</c>.
@@ -1379,6 +1441,97 @@ module Signal =
     /// <exception cref="T:System.InvalidOperationException">Called inside a pure body or off the graph's thread.</exception>
     let bind (binder: 'T -> Memo<'U>) (source: Signal<'T>) : Memo<'U> =
         CombinatorMemos.createSignalBind binder source
+
+/// <summary>
+/// Reads and derived combinators over <see cref="T:Ranvier.ReadOnlySignal`1"/>.
+/// </summary>
+/// <remarks>
+/// <c>ReadOnlySignal&lt;'T&gt;</c> provides no performance optimisation over <c>Signal&lt;'T&gt;</c> (it adds wrapper
+/// indirection/unwrapping overhead) and exists solely to enforce stricter read-only interfaces as a cheaper
+/// (<c>0 B</c> node) wrapper than an identity <c>Memo&lt;'T&gt;</c> (<c>Signal.map id</c>).
+/// </remarks>
+[<RequireQualifiedAccess>]
+[<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
+module ReadOnlySignal =
+    let inline private requireUnderlying (source: ReadOnlySignal<'T>) : Signal<'T> =
+        let s = source.Signal
+
+        if Platform.isNull (box s) then
+            nullArg (nameof source)
+
+        s
+
+    /// <summary>Tracked read of <c>source.Value</c>.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>source</c> is null or default-initialized.</exception>
+    let get (source: ReadOnlySignal<'T>) : 'T =
+        (requireUnderlying source).Value
+
+    /// <summary>Untracked read of <c>source.Peek</c>.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>source</c> is null or default-initialized.</exception>
+    let peek (source: ReadOnlySignal<'T>) : 'T =
+        (requireUnderlying source).Peek
+
+    /// <summary>Non-throwing tracked read of <c>source.TryValue</c>.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>source</c> is null or default-initialized.</exception>
+    let tryRead (source: ReadOnlySignal<'T>) : Reading<'T> =
+        (requireUnderlying source).TryValue
+
+    /// <summary>
+    /// A pure <c>Memo&lt;'U&gt;</c> computing <c>mapping source.Value</c> with dependency tracking closed inside
+    /// <c>mapping</c>.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>mapping</c> or <c>source</c> is null.</exception>
+    /// <exception cref="T:System.InvalidOperationException">Called inside a pure body or off the graph's thread.</exception>
+    let map (mapping: 'T -> 'U) (source: ReadOnlySignal<'T>) : Memo<'U> =
+        CombinatorMemos.createSignalMap mapping (requireUnderlying source)
+
+    /// <summary>
+    /// A pure <c>Memo&lt;'C&gt;</c> computing <c>mapping source1.Value source2.Value</c> with dependency tracking closed
+    /// inside <c>mapping</c>.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>mapping</c>, <c>source1</c>, or <c>source2</c> is null.</exception>
+    /// <exception cref="T:System.InvalidOperationException">
+    /// <c>source1</c> and <c>source2</c> belong to different graphs, or called inside a pure body.
+    /// </exception>
+    let map2 (mapping: 'A -> 'B -> 'C) (source1: ReadOnlySignal<'A>) (source2: ReadOnlySignal<'B>) : Memo<'C> =
+        let s1 = requireUnderlying source1
+
+        let s2 =
+            let u = source2.Signal
+
+            if Platform.isNull (box u) then
+                nullArg (nameof source2)
+
+            u
+
+        CombinatorMemos.createSignalMap2 mapping s1 s2
+
+    /// <summary>A pure <c>Memo&lt;'A * 'B&gt;</c> pairing <c>source1.Value</c> and <c>source2.Value</c>.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>source1</c> or <c>source2</c> is null.</exception>
+    /// <exception cref="T:System.InvalidOperationException">
+    /// <c>source1</c> and <c>source2</c> belong to different graphs, or called inside a pure body.
+    /// </exception>
+    let zip (source1: ReadOnlySignal<'A>) (source2: ReadOnlySignal<'B>) : Memo<'A * 'B> =
+        let s1 = requireUnderlying source1
+
+        let s2 =
+            let u = source2.Signal
+
+            if Platform.isNull (box u) then
+                nullArg (nameof source2)
+
+            u
+
+        CombinatorMemos.createSignalZip s1 s2
+
+    /// <summary>
+    /// Switches dynamically onto the inner <c>Memo&lt;'U&gt;</c> returned by <c>binder source.Value</c> whenever
+    /// <c>source</c> changes to an unequal value.
+    /// </summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>binder</c> or <c>source</c> is null.</exception>
+    /// <exception cref="T:System.InvalidOperationException">Called inside a pure body or off the graph's thread.</exception>
+    let bind (binder: 'T -> Memo<'U>) (source: ReadOnlySignal<'T>) : Memo<'U> =
+        CombinatorMemos.createSignalBind binder (requireUnderlying source)
 
 /// <summary>Operations and cross-graph bindings over <see cref="T:Ranvier.SignalPort`1"/>.</summary>
 [<RequireQualifiedAccess>]
@@ -1938,7 +2091,7 @@ module Array =
                 copy
 
 #if FABLE_COMPILER
-/// <summary>Pointwise tracked read descriptor for <c>table.Get key</c> and <c>table.TryGet key</c>.</summary>
+/// <summary>Pointwise tracked read descriptor for <c>table.Get key</c> and <c>table.TryRead key</c>.</summary>
 [<Sealed; NoEquality; NoComparison; System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)>]
 type MemoTableAt<'K, 'V when 'K: equality>(key: 'K, table: MemoTable<'K, 'V>) =
     do
@@ -1953,28 +2106,32 @@ type MemoTableAt<'K, 'V when 'K: equality>(key: 'K, table: MemoTable<'K, 'V>) =
 
     interface ITryReactive<'V> with
         member _.ReadTryTracked() =
-            table.TryGet key
+            table.TryRead key
 
-/// <summary>Pointwise non-throwing tracked read descriptor for <c>table.TryGet key</c>.</summary>
+/// <summary>Pointwise live-slot tracked read descriptor for <c>table.TryGet key</c> and <c>tryRead</c>.</summary>
 [<Sealed; NoEquality; NoComparison; System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)>]
 type MemoTableTryAt<'K, 'V when 'K: equality>(key: 'K, table: MemoTable<'K, 'V>) =
     do
         if isNull (box table) then
             nullArg (nameof table)
 
-    interface IReactive<Reading<'V>> with
+    interface IReactive<'V voption> with
         member _.Graph = table.Graph
 
         member _.ReadTracked() =
             table.TryGet key
+
+    interface ITryReactive<'V voption> with
+        member _.ReadTryTracked() =
+            table.TryReadExisting key
 #else
-/// <summary>Pointwise tracked read descriptor for <c>table.Get key</c> and <c>table.TryGet key</c>.</summary>
+/// <summary>Pointwise tracked read descriptor for <c>table.Get key</c> and <c>table.TryRead key</c>.</summary>
 [<Struct; NoEquality; NoComparison; System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)>]
 type MemoTableAt<'K, 'V when 'K: equality> =
     val private key: 'K
     val private table: MemoTable<'K, 'V>
 
-    /// <summary>Creates a pointwise <c>MemoTable.Get</c> and <c>MemoTable.TryGet</c> descriptor.</summary>
+    /// <summary>Creates a pointwise <c>MemoTable.Get</c> and <c>MemoTable.TryRead</c> descriptor.</summary>
     new(key: 'K, table: MemoTable<'K, 'V>) =
         if isNull (box table) then
             nullArg (nameof table)
@@ -1989,9 +2146,9 @@ type MemoTableAt<'K, 'V when 'K: equality> =
 
     interface ITryReactive<'V> with
         member this.ReadTryTracked() =
-            this.table.TryGet this.key
+            this.table.TryRead this.key
 
-/// <summary>Pointwise non-throwing tracked read descriptor for <c>table.TryGet key</c>.</summary>
+/// <summary>Pointwise live-slot tracked read descriptor for <c>table.TryGet key</c> and <c>tryRead</c>.</summary>
 [<Struct; NoEquality; NoComparison; System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)>]
 type MemoTableTryAt<'K, 'V when 'K: equality> =
     val private key: 'K
@@ -2004,11 +2161,15 @@ type MemoTableTryAt<'K, 'V when 'K: equality> =
 
         { key = key; table = table }
 
-    interface IReactive<Reading<'V>> with
+    interface IReactive<'V voption> with
         member this.Graph = this.table.Graph
 
         member this.ReadTracked() =
             this.table.TryGet this.key
+
+    interface ITryReactive<'V voption> with
+        member this.ReadTryTracked() =
+            this.table.TryReadExisting this.key
 #endif
 
 /// <summary>Configurable factories and functional helpers over <see cref="T:Ranvier.MemoTable`2"/>.</summary>
@@ -2229,12 +2390,25 @@ type MemoTable private () =
 
         table.Get key
 
-    /// <summary>Non-throwing tracked read of <c>key</c> from <c>table</c>.</summary>
-    static member inline tryGet (key: 'K) (table: MemoTable<'K, 'V>) : Reading<'V> =
+    /// <summary>
+    /// Tracked read of <c>key</c> from <c>table</c> when a live slot exists, or <c>ValueNone</c> untracked without
+    /// creating a slot.
+    /// </summary>
+    static member inline tryGet (key: 'K) (table: MemoTable<'K, 'V>) : 'V voption =
         if Platform.isNull (box table) then
             nullArg (nameof table)
 
         table.TryGet key
+
+    /// <summary>
+    /// Non-throwing tracked read of <c>key</c> from <c>table</c>, creating and evaluating the slot on demand and
+    /// returning <c>Ready</c>, <c>Pending</c>, or <c>Failed</c>.
+    /// </summary>
+    static member inline tryRead (key: 'K) (table: MemoTable<'K, 'V>) : Reading<'V> =
+        if Platform.isNull (box table) then
+            nullArg (nameof table)
+
+        table.TryRead key
 
     /// <summary>Explicitly evicts <c>key</c>'s payload if resident, unpinned, and idle.</summary>
     static member inline evict (key: 'K) (table: MemoTable<'K, 'V>) : bool =
@@ -2265,7 +2439,10 @@ type MemoTable private () =
 
         MemoTableAt<'K, 'V>(key, table)
 
-    /// <summary>Pointwise bindable tracked read descriptor returning <c>Reading&lt;'V&gt;</c> via <c>table.TryGet key</c>.</summary>
+    /// <summary>
+    /// Pointwise bindable tracked read descriptor returning <c>'V voption</c> via <c>table.TryGet key</c> (live slot
+    /// only, without creating a slot when absent; also compatible with <c>tryRead</c>).
+    /// </summary>
     /// <exception cref="T:System.ArgumentNullException"><c>table</c> is null.</exception>
     static member inline tryAt (key: 'K) (table: MemoTable<'K, 'V>) : MemoTableTryAt<'K, 'V> =
         if Platform.isNull (box table) then

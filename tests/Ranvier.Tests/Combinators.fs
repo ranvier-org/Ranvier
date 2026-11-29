@@ -236,7 +236,7 @@ let filterTests =
 
                 Expect.throwsT<Collections.Generic.KeyNotFoundException> (fun () -> view.Get 2 |> ignore) "an excluded key"
 
-                Expect.equal (view.TryGet 2) None "TryGet of an excluded key"
+                Expect.equal (view.TryGet 2) ValueNone "TryGet of an excluded key"
             }
 
             test "removing a key disposes the key's memo" {
@@ -581,7 +581,7 @@ let chooseTests =
 
                 Expect.sequenceEqual view.Keys [ 1; 3; 4 ] "the Some keys, in upstream order"
                 Expect.sequenceEqual [ for key in view.Keys -> view.Get key ] [ 2; 4; 3 ] "the Some values"
-                Expect.equal (view.TryGet 2) None "TryGet of a None key"
+                Expect.equal (view.TryGet 2) ValueNone "TryGet of a None key"
 
                 Expect.throwsT<Collections.Generic.KeyNotFoundException> (fun () -> view.Get 2 |> ignore) "Get of a None key"
             }
@@ -1540,7 +1540,7 @@ let sortByTests =
 
                 Expect.throwsT<Collections.Generic.KeyNotFoundException> (fun () -> view.Get 2 |> ignore) "an absent key"
 
-                Expect.equal (view.TryGet 2) None "TryGet of an absent key"
+                Expect.equal (view.TryGet 2) ValueNone "TryGet of an absent key"
             }
 
             test "removing a key disposes the key's memo" {
@@ -2674,7 +2674,7 @@ let groupByTests =
                 Expect.isEmpty odd.Keys "empty Keys"
                 Expect.isFalse odd.AnyPending "nothing pending"
                 Expect.throwsT<ObjectDisposedException> (fun () -> odd.Get 1 |> ignore) "Get raises"
-                Expect.isNone (odd.TryGet 1) "TryGet reports absent"
+                Expect.equal (odd.TryGet 1) ValueNone "TryGet reports absent"
 
                 source.Value <- setN 1 5 source.Value
                 Expect.isFalse (obj.ReferenceEquals (view.Get 1, odd)) "a group that returns has a new inner view"

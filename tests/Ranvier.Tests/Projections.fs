@@ -210,8 +210,8 @@ let tests =
                 let proj = createProjection id (fun x -> x * 10) (fun () -> items.Value)
 
                 Expect.equal (proj.Get 1) 10 "mapped"
-                Expect.equal (proj.TryGet 2) (Some 20) "mapped, as an option"
-                Expect.equal (proj.TryGet 99) None "absent keys are None"
+                Expect.equal (proj.TryGet 2) (ValueSome 20) "mapped, as a voption"
+                Expect.equal (proj.TryGet 99) ValueNone "absent keys are ValueNone"
                 Expect.throwsT<System.Collections.Generic.KeyNotFoundException> (fun () -> proj.Get 99 |> ignore) "and Get throws on them"
             }
 
@@ -305,8 +305,8 @@ let tests =
                 // [ 1; 2 ], because every pass disposed the survivor's scope and
                 // re-ran its map. A survivor now keeps its scope for its lifetime.
                 Expect.sequenceEqual cleaned [ 2 ] "the removed key's cleanup, and the survivor's scope untouched"
-                Expect.equal (proj.TryGet 2) None "and its cell is gone"
-                Expect.equal (proj.TryGet 1) (Some 10) "while the survivor is untouched"
+                Expect.equal (proj.TryGet 2) ValueNone "and its cell is gone"
+                Expect.equal (proj.TryGet 1) (ValueSome 10) "while the survivor is untouched"
             }
 
             // Rewritten for factory map semantics: this test was "a surviving
@@ -559,7 +559,7 @@ let tests =
                 items.Value <- [ "a" ]
 
                 Expect.sequenceEqual proj.Keys [ 0 ] "one slot left"
-                Expect.equal (proj.TryGet 2) None "and the trailing cells are gone"
+                Expect.equal (proj.TryGet 2) ValueNone "and the trailing cells are gone"
             }
 
             test "the key set resolves while values are still pending" {
@@ -1531,13 +1531,13 @@ let tests =
                 use _ = g.Activate ()
                 let items = createSignal [ 1 ]
                 let proj = createProjection id (fun x -> x * 10) (fun () -> items.Value)
-                let seen = ResizeArray<int option>()
+                let seen = ResizeArray<int voption>()
 
                 createEffect (fun () -> seen.Add (proj.TryGet 2))
 
                 items.Value <- [ 1; 2 ]
 
-                Expect.sequenceEqual seen [ None; Some 20 ] "the reader saw the key arrive"
+                Expect.sequenceEqual seen [ ValueNone; ValueSome 20 ] "the reader saw the key arrive"
             }
 
             test "a tracked TryGet of a live key wakes when the key is removed" {
@@ -1545,13 +1545,13 @@ let tests =
                 use _ = g.Activate ()
                 let items = createSignal [ 1; 2 ]
                 let proj = createProjection id (fun x -> x * 10) (fun () -> items.Value)
-                let seen = ResizeArray<int option>()
+                let seen = ResizeArray<int voption>()
 
                 createEffect (fun () -> seen.Add (proj.TryGet 2))
 
                 items.Value <- [ 1 ]
 
-                Expect.sequenceEqual seen [ Some 20; None ] "the reader saw the key leave"
+                Expect.sequenceEqual seen [ ValueSome 20; ValueNone ] "the reader saw the key leave"
             }
 
             test "a tracked TryGet follows a key that is removed and re-added" {
@@ -1559,14 +1559,14 @@ let tests =
                 use _ = g.Activate ()
                 let items = createSignal [ (1, "a"); (2, "b") ]
                 let proj = createProjection fst snd (fun () -> items.Value)
-                let seen = ResizeArray<string option>()
+                let seen = ResizeArray<string voption>()
 
                 createEffect (fun () -> seen.Add (proj.TryGet 2))
 
                 items.Value <- [ (1, "a") ]
                 items.Value <- [ (1, "a"); (2, "c") ]
 
-                Expect.sequenceEqual seen [ Some "b"; None; Some "c" ] "the reader followed the new row"
+                Expect.sequenceEqual seen [ ValueSome "b"; ValueNone; ValueSome "c" ] "the reader followed the new row"
             }
 
             test "disposing the projection from a removed key's cleanup ends the pass cleanly" {
@@ -1618,7 +1618,7 @@ let tests =
                 items.Value <- [ 1; 2; 3 ]
 
                 Expect.equal created.Value 2 "no factory ran under the disposed projection"
-                Expect.equal (proj.TryGet 1) None "and it holds no rows"
+                Expect.equal (proj.TryGet 1) ValueNone "and it holds no rows"
             }
 
             test "a disposed projection's key set is empty and its readers see it empty" {
@@ -1660,7 +1660,7 @@ let tests =
                 root.Dispose ()
 
                 Expect.sequenceEqual (Seq.sort cleaned) [ 1; 2 ] "every key's scope was disposed"
-                Expect.equal (proj.TryGet 1) None "and the projection holds no rows"
+                Expect.equal (proj.TryGet 1) ValueNone "and the projection holds no rows"
             }
 
             test "a reader of Keys and every row sees the whole diff at once" {
@@ -1803,7 +1803,7 @@ let tests =
                     [ { Row = 1; Column = 1 }; { Row = 1; Column = 2 }; { Row = 2; Column = 1 } ]
                     "a fresh but equal record keeps its row"
 
-                Expect.equal (proj.TryGet { Row = 1; Column = 1 }) None "the removed key is absent"
+                Expect.equal (proj.TryGet { Row = 1; Column = 1 }) ValueNone "the removed key is absent"
             }
 
             test "None and Some keys share one projection" {
@@ -1826,7 +1826,7 @@ let tests =
                 items.Value <- [ Some (3, 4); None ]
 
                 Expect.sequenceEqual proj.Keys [ Some (3, 4); None ] "the key set follows the source"
-                Expect.equal (proj.TryGet (Some (1, 2))) None "the removed key is absent"
+                Expect.equal (proj.TryGet (Some (1, 2))) ValueNone "the removed key is absent"
 
                 items.Value <- [ Some (3, 4); None; Some (1, 2) ]
 
@@ -2879,11 +2879,11 @@ let rowOptionTests =
                 let proj =
                     createProjectionOnce ProjectionOptions.None id (fun item -> item () * 10) (fun () -> items.Value)
 
-                let seen = ResizeArray<int option>()
+                let seen = ResizeArray<int voption>()
                 createEffect (fun () -> seen.Add (proj.TryGet 2))
                 items.Value <- [ 1 ]
 
-                Expect.sequenceEqual seen [ Some 20; None ] "the reader re-ran when key 2 left"
+                Expect.sequenceEqual seen [ ValueSome 20; ValueNone ] "the reader re-ran when key 2 left"
             }
 
             test "a memo-free projection read untracked stays lazy" {

@@ -79,7 +79,7 @@ controls [
 ]
 ```
 
-`onHand.TryGet key` reads an existing cell. If no cell is live, it returns `None` without creating a cell or
+`onHand.TryGet key` reads an existing cell. If no cell is live, it returns `ValueNone` without creating a cell or
 recording a dependency. `onHand.CellCount` reports the live count untracked. Use `Get` when the read itself
 should establish demand for that key.
 
@@ -98,7 +98,7 @@ coldPear.Value, appleCount.Value, warmApple.Value, onHand.CellCount
 (**
 
 ```text
-(None, 3, Some 3, 1)
+(ValueNone, 3, ValueSome 3, 1)
 ```
 
 :::details Failed and pending lookup cells

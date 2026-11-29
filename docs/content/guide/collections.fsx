@@ -50,8 +50,8 @@ let storeKeys = memo { let! ks = KeyedCollection.keys store in return ks }
 let rowLabel =
     memo {
         match! KeyedCollection.tryAt 2 store with
-        | Some (_, label) -> return label
-        | None ->
+        | ValueSome (_, label) -> return label
+        | ValueNone ->
             let! (_, firstLabel) = KeyedCollection.at 1 store
             return firstLabel
     }

@@ -560,6 +560,8 @@ Print Assumptions map2_zip_status_precedence_eq.
 Print Assumptions split_bind_inner_tick_eq.
 Print Assumptions ce_dispatch_and_nested_eval_eq.
 Print Assumptions merge_sources_nary_precedence_eq.
+Print Assumptions async_settled_value_cutoff_and_comparer_throw.
+Print Assumptions readonly_signal_and_keyed_try_symmetry.
 Print Assumptions memotable_create_slot_pure_caller_ok.
 Print Assumptions memotable_body_pure_enforced.
 Print Assumptions memotable_slot_sharing_and_dedup.

@@ -7373,7 +7373,7 @@ type internal ProjectionExtreme<'K, 'V, 'S, 'R when 'K: equality and 'S: compari
         member this.Dispose() =
             this.Dispose ()
 
-/// <summary>Pointwise read descriptor for <c>projection.Get key</c>.</summary>
+/// <summary>Pointwise read descriptor for <c>projection.Get key</c> and <c>tryRead</c>.</summary>
 #if FABLE_COMPILER
 [<Sealed; NoEquality; NoComparison; System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)>]
 type ProjectionAt<'K, 'V when 'K: equality>(key: 'K, projection: Projection<'K, 'V>) =
@@ -7387,18 +7387,26 @@ type ProjectionAt<'K, 'V when 'K: equality>(key: 'K, projection: Projection<'K, 
         member _.ReadTracked() =
             projection.Get key
 
-/// <summary>Pointwise read descriptor for <c>projection.TryGet key</c>.</summary>
+    interface ITryReactive<'V> with
+        member _.ReadTryTracked() =
+            projection.TryReadPresent key
+
+/// <summary>Pointwise read descriptor for <c>projection.TryGet key</c> and <c>projection.TryRead key</c>.</summary>
 [<Sealed; NoEquality; NoComparison; System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)>]
 type ProjectionTryAt<'K, 'V when 'K: equality>(key: 'K, projection: Projection<'K, 'V>) =
     do
         if isNull (box projection) then
             nullArg (nameof projection)
 
-    interface IReactive<'V option> with
+    interface IReactive<'V voption> with
         member _.Graph = projection.Graph
 
         member _.ReadTracked() =
             projection.TryGet key
+
+    interface ITryReactive<'V voption> with
+        member _.ReadTryTracked() =
+            projection.TryRead key
 
 /// <summary>Tracked read descriptor for <c>projection.Keys</c>.</summary>
 [<Sealed; NoEquality; NoComparison; System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)>]
@@ -7413,7 +7421,7 @@ type ProjectionKeys<'K, 'V when 'K: equality>(projection: Projection<'K, 'V>) =
         member _.ReadTracked() =
             projection.Keys
 
-/// <summary>Pointwise read descriptor for <c>lookup.Get key</c>.</summary>
+/// <summary>Pointwise read descriptor for <c>lookup.Get key</c> and <c>lookup.TryRead key</c>.</summary>
 [<Sealed; NoEquality; NoComparison; System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)>]
 type LookupAt<'K, 'V when 'K: equality>(key: 'K, lookup: Lookup<'K, 'V>) =
     do
@@ -7426,18 +7434,26 @@ type LookupAt<'K, 'V when 'K: equality>(key: 'K, lookup: Lookup<'K, 'V>) =
         member _.ReadTracked() =
             lookup.Get key
 
-/// <summary>Pointwise read descriptor for <c>lookup.TryGet key</c>.</summary>
+    interface ITryReactive<'V> with
+        member _.ReadTryTracked() =
+            lookup.TryRead key
+
+/// <summary>Pointwise read descriptor for <c>lookup.TryGet key</c> and <c>tryRead</c>.</summary>
 [<Sealed; NoEquality; NoComparison; System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)>]
 type LookupTryAt<'K, 'V when 'K: equality>(key: 'K, lookup: Lookup<'K, 'V>) =
     do
         if isNull (box lookup) then
             nullArg (nameof lookup)
 
-    interface IReactive<'V option> with
+    interface IReactive<'V voption> with
         member _.Graph = lookup.Graph
 
         member _.ReadTracked() =
             lookup.TryGet key
+
+    interface ITryReactive<'V voption> with
+        member _.ReadTryTracked() =
+            lookup.TryReadExisting key
 #else
 [<Struct; NoEquality; NoComparison; System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)>]
 type ProjectionAt<'K, 'V when 'K: equality> =
@@ -7457,7 +7473,11 @@ type ProjectionAt<'K, 'V when 'K: equality> =
         member this.ReadTracked() =
             this.projection.Get this.key
 
-/// <summary>Pointwise read descriptor for <c>projection.TryGet key</c>.</summary>
+    interface ITryReactive<'V> with
+        member this.ReadTryTracked() =
+            this.projection.TryReadPresent this.key
+
+/// <summary>Pointwise read descriptor for <c>projection.TryGet key</c> and <c>projection.TryRead key</c>.</summary>
 [<Struct; NoEquality; NoComparison; System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)>]
 type ProjectionTryAt<'K, 'V when 'K: equality> =
     val private key: 'K
@@ -7470,11 +7490,15 @@ type ProjectionTryAt<'K, 'V when 'K: equality> =
 
         { key = key; projection = projection }
 
-    interface IReactive<'V option> with
+    interface IReactive<'V voption> with
         member this.Graph = this.projection.Graph
 
         member this.ReadTracked() =
             this.projection.TryGet this.key
+
+    interface ITryReactive<'V voption> with
+        member this.ReadTryTracked() =
+            this.projection.TryRead this.key
 
 /// <summary>Tracked read descriptor for <c>projection.Keys</c>.</summary>
 [<Struct; NoEquality; NoComparison; System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)>]
@@ -7494,7 +7518,7 @@ type ProjectionKeys<'K, 'V when 'K: equality> =
         member this.ReadTracked() =
             this.projection.Keys
 
-/// <summary>Pointwise read descriptor for <c>lookup.Get key</c>.</summary>
+/// <summary>Pointwise read descriptor for <c>lookup.Get key</c> and <c>lookup.TryRead key</c>.</summary>
 [<Struct; NoEquality; NoComparison; System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)>]
 type LookupAt<'K, 'V when 'K: equality> =
     val private key: 'K
@@ -7513,7 +7537,11 @@ type LookupAt<'K, 'V when 'K: equality> =
         member this.ReadTracked() =
             this.lookup.Get this.key
 
-/// <summary>Pointwise read descriptor for <c>lookup.TryGet key</c>.</summary>
+    interface ITryReactive<'V> with
+        member this.ReadTryTracked() =
+            this.lookup.TryRead this.key
+
+/// <summary>Pointwise read descriptor for <c>lookup.TryGet key</c> and <c>tryRead</c>.</summary>
 [<Struct; NoEquality; NoComparison; System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)>]
 type LookupTryAt<'K, 'V when 'K: equality> =
     val private key: 'K
@@ -7526,11 +7554,15 @@ type LookupTryAt<'K, 'V when 'K: equality> =
 
         { key = key; lookup = lookup }
 
-    interface IReactive<'V option> with
+    interface IReactive<'V voption> with
         member this.Graph = this.lookup.Graph
 
         member this.ReadTracked() =
             this.lookup.TryGet this.key
+
+    interface ITryReactive<'V voption> with
+        member this.ReadTryTracked() =
+            this.lookup.TryReadExisting this.key
 #endif
 
 /// <summary>Views over a <c>Projection</c> that re-run the user function only for keys whose upstream row changed.</summary>
@@ -8449,6 +8481,30 @@ module Projection =
         view.PendingExtra <- fun () -> view.HeldOut
         view :> Projection<'K, 'V>
 
+    /// <summary>Tracked read of <c>projection.Get key</c>, raising <c>KeyNotFoundException</c> while absent.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>projection</c> is null.</exception>
+    let inline get (key: 'K) (projection: Projection<'K, 'V>) : 'V =
+        if isNull (box projection) then
+            nullArg (nameof projection)
+
+        projection.Get key
+
+    /// <summary>Tracked read of <c>projection.TryGet key</c>, returning <c>ValueNone</c> while absent.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>projection</c> is null.</exception>
+    let inline tryGet (key: 'K) (projection: Projection<'K, 'V>) : 'V voption =
+        if isNull (box projection) then
+            nullArg (nameof projection)
+
+        projection.TryGet key
+
+    /// <summary>Non-throwing tracked read of <c>projection.TryRead key</c>.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>projection</c> is null.</exception>
+    let inline tryRead (key: 'K) (projection: Projection<'K, 'V>) : Reading<'V voption> =
+        if isNull (box projection) then
+            nullArg (nameof projection)
+
+        projection.TryRead key
+
     /// <summary>Pointwise tracked read of <c>projection.Get key</c>, raising <c>KeyNotFoundException</c> while absent.</summary>
     /// <exception cref="T:System.ArgumentNullException"><c>projection</c> is null.</exception>
     let inline at (key: 'K) (projection: Projection<'K, 'V>) : ProjectionAt<'K, 'V> =
@@ -8457,7 +8513,7 @@ module Projection =
 
         ProjectionAt<'K, 'V>(key, projection)
 
-    /// <summary>Pointwise tracked read of <c>projection.TryGet key</c>, returning <c>None</c> while absent.</summary>
+    /// <summary>Pointwise tracked read of <c>projection.TryGet key</c>, returning <c>ValueNone</c> while absent.</summary>
     /// <exception cref="T:System.ArgumentNullException"><c>projection</c> is null.</exception>
     let inline tryAt (key: 'K) (projection: Projection<'K, 'V>) : ProjectionTryAt<'K, 'V> =
         if isNull (box projection) then
@@ -8473,10 +8529,34 @@ module Projection =
 
         ProjectionKeys<'K, 'V>(projection)
 
-/// <summary>Pointwise bindable read descriptors over a <c>Lookup</c>.</summary>
+/// <summary>Pointwise reads and bindable read descriptors over a <c>Lookup</c>.</summary>
 [<RequireQualifiedAccess>]
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module Lookup =
+    /// <summary>Tracked read of <c>lookup.Get key</c>, creating and tracking the cell on demand.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>lookup</c> is null.</exception>
+    let inline get (key: 'K) (lookup: Lookup<'K, 'V>) : 'V =
+        if isNull (box lookup) then
+            nullArg (nameof lookup)
+
+        lookup.Get key
+
+    /// <summary>Tracked read of <c>lookup.TryGet key</c> when the cell is live, or <c>ValueNone</c> untracked without creating a cell.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>lookup</c> is null.</exception>
+    let inline tryGet (key: 'K) (lookup: Lookup<'K, 'V>) : 'V voption =
+        if isNull (box lookup) then
+            nullArg (nameof lookup)
+
+        lookup.TryGet key
+
+    /// <summary>Non-throwing tracked read of <c>lookup.TryRead key</c>, creating and tracking the cell on demand.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>lookup</c> is null.</exception>
+    let inline tryRead (key: 'K) (lookup: Lookup<'K, 'V>) : Reading<'V> =
+        if isNull (box lookup) then
+            nullArg (nameof lookup)
+
+        lookup.TryRead key
+
     /// <summary>Pointwise tracked read of <c>lookup.Get key</c>, creating and tracking the cell on demand.</summary>
     /// <exception cref="T:System.ArgumentNullException"><c>lookup</c> is null.</exception>
     let inline at (key: 'K) (lookup: Lookup<'K, 'V>) : LookupAt<'K, 'V> =
@@ -8486,7 +8566,7 @@ module Lookup =
         LookupAt<'K, 'V>(key, lookup)
 
     /// <summary>
-    /// Tracked read of <c>lookup.TryGet key</c> when the cell is live, or <c>None</c> untracked without creating a cell.
+    /// Tracked read of <c>lookup.TryGet key</c> when the cell is live, or <c>ValueNone</c> untracked without creating a cell.
     /// </summary>
     /// <exception cref="T:System.ArgumentNullException"><c>lookup</c> is null.</exception>
     let inline tryAt (key: 'K) (lookup: Lookup<'K, 'V>) : LookupTryAt<'K, 'V> =
@@ -8495,10 +8575,34 @@ module Lookup =
 
         LookupTryAt<'K, 'V>(key, lookup)
 
-/// <summary>Pointwise bindable read descriptors over a <c>KeyedCollection</c>.</summary>
+/// <summary>Pointwise reads and bindable read descriptors over a <c>KeyedCollection</c>.</summary>
 [<RequireQualifiedAccess>]
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module KeyedCollection =
+    /// <summary>Tracked read of <c>collection.Rows.Get key</c>, raising <c>KeyNotFoundException</c> while absent.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>collection</c> is null.</exception>
+    let inline get (key: 'K) (collection: KeyedCollection<'K, 'V>) : 'V =
+        if isNull (box collection) then
+            nullArg (nameof collection)
+
+        collection.Rows.Get key
+
+    /// <summary>Tracked read of <c>collection.Rows.TryGet key</c>, returning <c>ValueNone</c> while absent.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>collection</c> is null.</exception>
+    let inline tryGet (key: 'K) (collection: KeyedCollection<'K, 'V>) : 'V voption =
+        if isNull (box collection) then
+            nullArg (nameof collection)
+
+        collection.Rows.TryGet key
+
+    /// <summary>Non-throwing tracked read of <c>collection.Rows.TryRead key</c>.</summary>
+    /// <exception cref="T:System.ArgumentNullException"><c>collection</c> is null.</exception>
+    let inline tryRead (key: 'K) (collection: KeyedCollection<'K, 'V>) : Reading<'V voption> =
+        if isNull (box collection) then
+            nullArg (nameof collection)
+
+        collection.Rows.TryRead key
+
     /// <summary>Pointwise tracked read of <c>collection.Rows.Get key</c>, raising <c>KeyNotFoundException</c> while absent.</summary>
     /// <exception cref="T:System.ArgumentNullException"><c>collection</c> is null.</exception>
     let inline at (key: 'K) (collection: KeyedCollection<'K, 'V>) : ProjectionAt<'K, 'V> =
@@ -8507,7 +8611,7 @@ module KeyedCollection =
 
         ProjectionAt<'K, 'V>(key, collection.Rows)
 
-    /// <summary>Pointwise tracked read of <c>collection.Rows.TryGet key</c>, returning <c>None</c> while absent.</summary>
+    /// <summary>Pointwise tracked read of <c>collection.Rows.TryGet key</c>, returning <c>ValueNone</c> while absent.</summary>
     /// <exception cref="T:System.ArgumentNullException"><c>collection</c> is null.</exception>
     let inline tryAt (key: 'K) (collection: KeyedCollection<'K, 'V>) : ProjectionTryAt<'K, 'V> =
         if isNull (box collection) then

@@ -66,9 +66,9 @@ type private LateReader =
 /// the reader, which waited on the old flight forever before the fix.
 /// </para>
 /// <para>
-/// The reader runs once to settle, once on the writes and once on the settle. A memo or boundary middle tells its
-/// readers <c>Check</c>, so an effect reader that re-checks it while the flight is out finds it unchanged and does not
-/// run. An async memo or stream middle tells them <c>Dirty</c>, which costs that effect one more run.
+/// The reader runs once to settle, once on the writes and once on the settle. Every middle tells its readers <c>Check</c>
+/// (or only receives <c>Check</c> from <c>a</c>), so an effect reader that re-checks it while the flight is out finds it
+/// unchanged and does not run.
 /// </para>
 /// </remarks>
 let private lateLink (middle: LateMiddle) (reader: LateReader) =
@@ -200,13 +200,8 @@ let private lateLink (middle: LateMiddle) (reader: LateReader) =
 
         // Under promise delivery an async middle's own completed task lands a microtask late, and the reader runs
         // once more on that settle.
-        let baseRuns =
-            match middle, reader with
-            | (AsyncMiddle | StreamMiddle), EffectReader -> 4
-            | _ -> 3
-
         let expectedRuns =
-            baseRuns
+            3
             + (if promiseDelivered && middle = AsyncMiddle then 1 else 0)
 
         Expect.equal (runs ()) expectedRuns "the reader ran no more often than the middle's notice requires"
@@ -534,7 +529,8 @@ let tests =
 
                 Expect.equal a.Peek 7 "the superseded flight's fallback is not published"
                 Expect.equal a.Status Status.Pending "still waiting on the current flight"
-                Expect.equal (runs.Value - before) 1 "one run for the write, none for the fallback"
+                Expect.equal flights.Count 3 "the second write launched the replacement flight"
+                Expect.equal (runs.Value - before) 0 "neither the Pending->Pending replacement nor the superseded fallback re-runs the reader"
 
                 flights[2].SetResult 20
                 do! drained ()

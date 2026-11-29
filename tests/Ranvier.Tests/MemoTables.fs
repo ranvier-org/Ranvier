@@ -283,9 +283,9 @@ let tests =
 
                 Expect.isTrue mutualCaught "mutual cycle threw CycleDetectedException even with maxEntries = 1"
 
-                match tbl.TryGet 1 with
+                match tbl.TryRead 1 with
                 | Failed (:? CycleDetectedException) -> ()
-                | other -> failtestf "expected Failed CycleDetectedException from TryGet, got %A" other
+                | other -> failtestf "expected Failed CycleDetectedException from TryRead, got %A" other
 
                 // Break the cycle dynamically via signal write -> slot recovers cleanly!
                 mode.Value <- 2
@@ -431,7 +431,7 @@ let tests =
                 let outcomes = ResizeArray<Result<int, string>>()
 
                 createEffect (fun () ->
-                    match tbl.TryGet 1 with
+                    match tbl.TryRead 1 with
                     | Ready v -> outcomes.Add (Ok v)
                     | Failed ex -> outcomes.Add (Error ex.Message)
                     | Pending -> ())
@@ -468,13 +468,13 @@ let tests =
                 Expect.equal (wTbl.Get -5) -5 "negative weight value returned"
                 Expect.equal wTbl.TotalWeight 0L "negative weight clamped to 0L"
 
-                match wTbl.TryGet 999 with
+                match wTbl.TryRead 999 with
                 | Failed ex -> Expect.equal ex.Message "stamp boom" "throwing stampOf captured as Failed"
                 | other -> failtestf "expected stamp boom failure, got %A" other
 
                 weighThrow.Value <- true
 
-                match wTbl.TryGet 3 with
+                match wTbl.TryRead 3 with
                 | Failed ex -> Expect.equal ex.Message "weigh boom" "throwing weigh captured as Failed"
                 | other -> failtestf "expected weigh boom failure, got %A" other
 
@@ -487,22 +487,25 @@ let tests =
                 Expect.equal (cTbl.Get 1) 1 "initial read ok"
                 cmpSig.Value <- 77
 
-                match cTbl.TryGet 1 with
+                match cTbl.TryRead 1 with
                 | Failed ex -> Expect.equal ex.Message "comparer boom" "throwing comparer captured as Failed"
                 | other -> failtestf "expected comparer boom, got %A" other
 
-                // 4. AsyncSource Pending propagation through Get / TryGet (T16).
+                // 4. AsyncSource Pending propagation through Get / TryRead (T16).
                 let asyncSrc = createAsyncSource<int>()
                 let aTbl = createMemoTableByStamp 2 id (fun k -> asyncSrc.Value + k)
 
-                Expect.equal (aTbl.TryGet 10) Pending "Pending while upstream AsyncSource is unsettled"
+                Expect.equal (aTbl.TryGet 10) ValueNone "TryGet returns ValueNone untracked when no slot exists"
+                Expect.equal aTbl.SlotCount 0 "TryGet on absent key allocated no slot"
+                Expect.equal (aTbl.TryRead 10) Pending "Pending while upstream AsyncSource is unsettled"
 
                 let suspVal = createSuspense (fun _ -> -1) (fun () -> aTbl.Get 10)
                 Expect.equal suspVal.Value -1 "Suspense caught Pending from MemoTable.Get"
 
                 asyncSrc.Settle 50
                 Expect.equal suspVal.Value 60 "Suspense settled to 60 once AsyncSource resolved"
-                Expect.equal (aTbl.TryGet 10) (Ready 60) "TryGet now Ready 60"
+                Expect.equal (aTbl.TryRead 10) (Ready 60) "TryRead now Ready 60"
+                Expect.equal (aTbl.TryGet 10) (ValueSome 60) "TryGet returns ValueSome 60 on live slot"
             }
 
             test "passive Dispose tears down without reentrant flushes, raises ObjectDisposedException afterwards, and obeys createRoot (R3, T2, T5)" {
@@ -534,7 +537,7 @@ let tests =
                 activeTbl.Value <- tbl2
                 Expect.sequenceEqual effectLog [ 12; 210 ] "effect swapped cleanly to tbl2 with zero ObjectDisposedException"
 
-                // Post-dispose Get and TryGet raise ObjectDisposedException (R3, T5)
+                // Post-dispose Get, TryGet, and TryRead raise ObjectDisposedException (R3, T5)
                 let mutable getDisposed = false
 
                 try
@@ -552,6 +555,15 @@ let tests =
                     tryGetDisposed <- true
 
                 Expect.isTrue tryGetDisposed "post-dispose TryGet raised ObjectDisposedException"
+
+                let mutable tryReadDisposed = false
+
+                try
+                    tbl1.TryRead 2 |> ignore
+                with ex when isDisposedError ex ->
+                    tryReadDisposed <- true
+
+                Expect.isTrue tryReadDisposed "post-dispose TryRead raised ObjectDisposedException"
 
                 // Enclosing createRoot disposal automatically disposes child MemoTable (T2)
                 let mutable scopedTbl = Unchecked.defaultof<MemoTable<int, int>>
@@ -866,8 +878,9 @@ let tests =
                     memo {
                         let! k = selectedKey
 
-                        match! tbl |> MemoTable.tryAt k with
-                        | Ready v -> return $"ok:{v}"
+                        match! tryRead (tbl |> MemoTable.tryAt k) with
+                        | Ready (ValueSome v) -> return $"ok:{v}"
+                        | Ready ValueNone -> return "cold"
                         | Pending -> return "pending"
                         | Failed _ -> return "failed"
                     }
@@ -882,9 +895,13 @@ let tests =
                         | Failed _ -> return "failed"
                     }
 
+                selectedKey.Value <- 999
+                Expect.equal badgeViaTryAt.Value "cold" "MemoTable.tryAt returns ValueNone untracked without allocating slot"
+                Expect.isFalse (tbl.ContainsKey 999) "MemoTable.tryAt did not allocate slot 999"
+
                 selectedKey.Value <- 7
                 Expect.equal bnd.Value -100 "boundary catches Pending slot via MemoTable.at"
-                Expect.equal badgeViaTryAt.Value "pending" "MemoTable.tryAt surfaces Pending"
+                Expect.equal badgeViaTryAt.Value "pending" "MemoTable.tryAt |> tryRead surfaces Pending on live slot"
                 Expect.equal badgeViaTryRead.Value "pending" "tryRead (MemoTable.at) surfaces Pending"
 
                 asyncGate.Settle 100

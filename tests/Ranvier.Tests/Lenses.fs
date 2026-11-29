@@ -74,7 +74,7 @@ let tests =
                 let s = createSignal 1
                 let seen = countRuns (fun () -> s.Value)
 
-                Signal.update s (fun x -> x + 1)
+                s |> Signal.update (fun x -> x + 1)
 
                 Expect.equal s.Peek 2 "the result is written"
                 Expect.equal seen.Value 2 "a changed value wakes the reader"
@@ -90,7 +90,7 @@ let tests =
                 createEffect (fun () ->
                     runs.Value <- runs.Value + 1
                     t.Value |> ignore
-                    Signal.update s ((+) 1))
+                    Signal.update ((+) 1) s)
 
                 s.Value <- 100
 
@@ -107,9 +107,10 @@ let tests =
                 let rowRuns = countRuns (fun () -> rows.Get 1)
                 let passes = rows.Runs
 
-                Signal.update state id
+                Signal.update id state
 
-                Signal.update state (fun m ->
+                state
+                |> Signal.update (fun m ->
                     let todos =
                         m.Todos
                         |> List.updateBy _.Id 99 (fun t -> { t with Title = "absent" })
@@ -252,7 +253,9 @@ let tests =
                 let dependent = countRuns (fun () -> selected.Value)
                 let first = selected.Peek
 
-                Signal.update state (fun s -> { s with Tick = s.Tick + 1 })
+                state
+                |> Signal.update (fun s -> { s with Tick = s.Tick + 1 })
+
                 selected.Value |> ignore
 
                 Expect.equal bodyRuns.Value 2 "the selection body re-runs"
@@ -280,7 +283,8 @@ let tests =
 
                 let dependent = countRuns (fun () -> selected.Value)
 
-                Signal.update state (fun s ->
+                state
+                |> Signal.update (fun s ->
                     { s with
                         Items = [ Counted (2, "b", calls) ]
                     })
@@ -315,7 +319,8 @@ let tests =
                 let dependent = countRuns (fun () -> selected.Value)
                 let first = selected.Peek
 
-                Signal.update state (fun s ->
+                state
+                |> Signal.update (fun s ->
                     { s with
                         Items = [ Counted (2, "b", calls) ]
                     })
@@ -366,14 +371,16 @@ let tests =
 
                 Expect.equal selected.Value None "absent"
 
-                Signal.update state (fun m ->
+                state
+                |> Signal.update (fun m ->
                     { m with
                         Todos = m.Todos @ [ { Id = 4; Title = "four" } ]
                     })
 
                 Expect.equal selected.Value (Some { Id = 4; Title = "four" }) "present"
 
-                Signal.update state (fun m ->
+                state
+                |> Signal.update (fun m ->
                     { m with
                         Todos = m.Todos |> List.filter (fun t -> t.Id <> 4)
                     })
@@ -393,7 +400,8 @@ let tests =
 
                 let dependent = countRuns (fun () -> wrapped.Value)
 
-                Signal.update state (fun m -> { m with Theme = "light" })
+                state
+                |> Signal.update (fun m -> { m with Theme = "light" })
 
                 Expect.equal dependent.Value 2 "a fresh Some is a new reference"
             }
@@ -419,8 +427,11 @@ let tests =
                 createEffect (fun () -> seen.Add (state.Value.Theme, state.Value.User.Name))
 
                 batch (fun () ->
-                    Signal.update state (fun m -> { m with Theme = "light" })
-                    Signal.update state (fun m -> { m with User.Name = "Grace" }))
+                    state
+                    |> Signal.update (fun m -> { m with Theme = "light" })
+
+                    state
+                    |> Signal.update (fun m -> { m with User.Name = "Grace" }))
 
                 Expect.equal (List.ofSeq seen) [ "dark", "Ada"; "light", "Grace" ] "one run for both writes"
             }
@@ -440,7 +451,8 @@ let tests =
                 let nameRuns = countRuns (fun () -> name.Value)
                 let themeRuns = countRuns (fun () -> theme.Value)
 
-                Signal.update state (fun m -> { m with User.Addr.City = "Oslo" })
+                state
+                |> Signal.update (fun m -> { m with User.Addr.City = "Oslo" })
 
                 Expect.equal city.Value "Oslo" "the leaf moved"
                 Expect.equal (user.Runs, addr.Runs, city.Runs) (2, 2, 2) "every spine memo re-runs"
@@ -461,7 +473,8 @@ let tests =
 
                 let keyRuns = countRuns (fun () -> rows.Keys)
 
-                Signal.update state (fun m ->
+                state
+                |> Signal.update (fun m ->
                     let todos =
                         m.Todos
                         |> List.updateBy _.Id 2 (fun t -> { t with Title = "dos" })

@@ -1637,4 +1637,200 @@ let tests =
                 do! drained ()
                 Expect.equal a.TryValue (Ready 20) "both results applied, in start order"
             }
+
+            testCaseAsync "settled-value equality cutoff (#406), custom comparer factories, Pending->Ready wakeup, and throwing comparer containment"
+            <| async {
+                use g = new Graph ()
+                use _ = g.Activate ()
+
+                // 1. #406 reproduction on both createAsyncOn and createAsync when flights settle inline (Ready -> Ready)
+                let key = createSignal 1
+                let asyncOnVal = createAsyncOn (fun () -> key.Value) (fun _ _ _ -> completed 42)
+                let asyncDynVal = createAsync (fun _ _ -> completed (key.Value * 0 + 42))
+                let readerOnRuns = ref 0
+                let readerDynRuns = ref 0
+
+                let readerOn =
+                    createMemo (fun _ ->
+                        readerOnRuns.Value <- readerOnRuns.Value + 1
+                        asyncOnVal.Value + 1)
+
+                let readerDyn =
+                    createMemo (fun _ ->
+                        readerDynRuns.Value <- readerDynRuns.Value + 1
+                        asyncDynVal.Value + 1)
+
+                let effOnRuns = ref 0
+                let effDynRuns = ref 0
+
+                createEffect (fun () ->
+                    effOnRuns.Value <- effOnRuns.Value + 1
+                    readerOn.TryValue |> ignore)
+
+                createEffect (fun () ->
+                    effDynRuns.Value <- effDynRuns.Value + 1
+                    readerDyn.TryValue |> ignore)
+
+                do! drained ()
+
+                Expect.equal readerOn.Value 43 "initial createAsyncOn reader"
+                Expect.equal readerDyn.Value 43 "initial createAsync reader"
+                let baseOnRuns = readerOnRuns.Value
+                let baseDynRuns = readerDynRuns.Value
+                let baseEffOn = effOnRuns.Value
+                let baseEffDyn = effDynRuns.Value
+
+                for k in 2..4 do
+                    key.Value <- k
+                    do! drained ()
+
+                Expect.equal asyncOnVal.Runs 4 "createAsyncOn evaluated Phase 2 four times"
+                Expect.equal asyncDynVal.Runs 4 "createAsync evaluated four times"
+#if !FABLE_COMPILER
+                Expect.equal readerOnRuns.Value baseOnRuns "equal inline settle (Ready 42 -> Ready 42) skips reader memo on createAsyncOn"
+                Expect.equal readerDynRuns.Value baseDynRuns "equal inline settle (Ready 42 -> Ready 42) skips reader memo on createAsync"
+                Expect.equal effOnRuns.Value baseEffOn "downstream effect stayed asleep on createAsyncOn"
+                Expect.equal effDynRuns.Value baseEffDyn "downstream effect stayed asleep on createAsync"
+#endif
+
+                // 2. Async flight that went Pending (Ready 42 -> Pending -> Ready 42) MUST still wake observers on settle!
+                let pendKey = createSignal 1
+                let manualFlights = ResizeArray<Flight<int>>()
+
+                let pendAsync =
+                    createAsyncOn (fun () -> pendKey.Value) (fun _ _ _ ->
+                        let f = Flight<int>()
+                        manualFlights.Add f
+                        f.Task)
+
+                let seenStates = ResizeArray<Reading<int>>()
+                createEffect (fun () -> seenStates.Add pendAsync.TryValue)
+
+                manualFlights[0].Settle 42
+                do! drained ()
+                Expect.equal pendAsync.TryValue (Ready 42) "settled initial flight to 42"
+
+                pendKey.Value <- 2
+                Expect.equal pendAsync.TryValue Pending "in-flight second run is Pending"
+                manualFlights[1].Settle 42
+                do! drained ()
+                Expect.equal seenStates[seenStates.Count - 1] (Ready 42) "Pending -> Ready 42 woke observer despite equal prior value"
+
+                // 3. Custom comparer factories (createAsyncWithComparer, createOwningAsyncWithComparer, createAsyncOnWithComparer, createOwningAsyncOnWithComparer)
+                let parityCmp =
+                    { new System.Collections.Generic.IEqualityComparer<int> with
+                        member _.Equals(a, b) =
+                            (a &&& 1) = (b &&& 1)
+
+                        member _.GetHashCode x = x &&& 1
+                    }
+
+                let srcSig = createSignal 2
+                let ownCleanups = ref 0
+
+                let amCmp = createAsyncWithComparer parityCmp (fun _ _ -> completed srcSig.Value)
+
+                let amOwnCmp =
+                    createOwningAsyncWithComparer parityCmp (fun _ _ ->
+                        onCleanup (fun () -> ownCleanups.Value <- ownCleanups.Value + 1)
+                        completed (srcSig.Value + 2))
+
+                let amOnCmp =
+                    createAsyncOnWithComparer parityCmp (fun () -> srcSig.Value) (fun k _ _ -> completed k)
+
+                let amOwnOnCmp =
+                    createOwningAsyncOnWithComparer parityCmp (fun () -> srcSig.Value) (fun k _ _ ->
+                        onCleanup (fun () -> ownCleanups.Value <- ownCleanups.Value + 1)
+                        completed k)
+
+                let seenCmp = ResizeArray<int>()
+                let seenOnCmp = ResizeArray<int>()
+
+                createEffect (fun () ->
+                    match amCmp.TryValue with
+                    | Ready v -> seenCmp.Add v
+                    | _ -> ())
+
+                createEffect (fun () ->
+                    match amOnCmp.TryValue with
+                    | Ready v -> seenOnCmp.Add v
+                    | _ -> ())
+
+                amOwnCmp.TryValue |> ignore
+                amOwnOnCmp.TryValue |> ignore
+                do! drained ()
+
+                srcSig.Value <- 4
+                amOwnCmp.TryValue |> ignore
+                amOwnOnCmp.TryValue |> ignore
+                do! drained ()
+#if !FABLE_COMPILER
+                Expect.sequenceEqual seenCmp [ 2 ] "even->even suppressed by createAsyncWithComparer"
+                Expect.sequenceEqual seenOnCmp [ 2 ] "even->even suppressed by createAsyncOnWithComparer"
+                Expect.equal amCmp.Value 4 "stored value updated to latest equal-parity value 4"
+#endif
+                Expect.equal ownCleanups.Value 2 "owning scopes discharged before new flights even when output cuts off"
+
+                srcSig.Value <- 5
+                do! drained ()
+                Expect.equal seenCmp[seenCmp.Count - 1] 5 "even->odd woke observer on createAsyncWithComparer"
+                Expect.equal seenOnCmp[seenOnCmp.Count - 1] 5 "even->odd woke observer on createAsyncOnWithComparer"
+
+                // 4. Throwing comparer on settled Ready -> Ready is contained as Failed on the AsyncMemo
+                let throwCmp =
+                    { new System.Collections.Generic.IEqualityComparer<int> with
+                        member _.Equals(a, b) =
+                            if b = 99 then invalidOp "async comparer boom" else a = b
+
+                        member _.GetHashCode x = x
+                    }
+
+                let throwSig = createSignal 1
+
+                let amThrow =
+                    createAsyncOnWithComparer throwCmp (fun () -> throwSig.Value) (fun k _ _ -> completed k)
+
+                amThrow.TryValue |> ignore
+                do! drained ()
+                Expect.equal amThrow.Value 1 "initial value 1"
+
+#if !FABLE_COMPILER
+                throwSig.Value <- 99
+
+                match amThrow.TryValue with
+                | Failed ex ->
+                    Expect.equal ex.Message "async comparer boom" "throwing comparer contained on AsyncMemo"
+                    Expect.isTrue (obj.ReferenceEquals (amThrow.ErrorOrigin, amThrow :> INode)) "ErrorOrigin is the AsyncMemo"
+                | other -> failtestf "expected Failed from throwing comparer, got %A" other
+
+                throwSig.Value <- 2
+                Expect.equal amThrow.Value 2 "AsyncMemo recovered cleanly after comparer throw"
+#endif
+
+                let nullCmp = Unchecked.defaultof<System.Collections.Generic.IEqualityComparer<int>>
+
+                Expect.throwsT<ArgumentNullException>
+                    (fun () ->
+                        createAsyncWithComparer nullCmp (fun _ _ -> completed 1)
+                        |> ignore)
+                    "null comparer"
+
+                Expect.throwsT<ArgumentNullException>
+                    (fun () ->
+                        createOwningAsyncWithComparer nullCmp (fun _ _ -> completed 1)
+                        |> ignore)
+                    "null owning comparer"
+
+                Expect.throwsT<ArgumentNullException>
+                    (fun () ->
+                        createAsyncOnWithComparer nullCmp (fun () -> 1) (fun k _ _ -> completed k)
+                        |> ignore)
+                    "null on comparer"
+
+                Expect.throwsT<ArgumentNullException>
+                    (fun () ->
+                        createOwningAsyncOnWithComparer nullCmp (fun () -> 1) (fun k _ _ -> completed k)
+                        |> ignore)
+                    "null owning on comparer"
+            }
         ]
