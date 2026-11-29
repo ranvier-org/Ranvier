@@ -6137,6 +6137,8 @@ let tests =
                         and! slow =
                             slowArm
                             |> withComparer mod10
+                            // Top-level static IsLeaf bind evaluates PipeTimed once in the outer scope at Run time.
+                            // fsharpanalyzer: ignore-line-next RAN010
                             |> debouncedWith { Clock = clk; Comparer = None } d100
 
                         return fast + slow
@@ -6212,4 +6214,75 @@ let tests =
                 Expect.equal draftInspector.Value "77|edited=true|upstream=30" "Editable.upstream wakes when seed moves under active draft"
                 draftVal.Reset ()
                 Expect.equal draftInspector.Value "30|edited=false|upstream=30" "Reset updates value and Editable.isEdited"
+
+                // 4. Inline dispatch CE and Graph.Dispatch wrapper-allocation guard
+                use _ = g.Activate ()
+                let mutable inlineTicks = 0
+                let cachedAction = Action (fun () -> inlineTicks <- inlineTicks + 1)
+
+                let runNonCapturing () =
+                    g.Dispatch cachedAction
+                    dispatch g { () }
+
+#if FABLE_COMPILER
+                    dispatch g {
+                        cancellation CancellationToken.None
+                        ()
+                    }
+                    |> ignore
+#else
+                    (dispatch g {
+                        cancellation CancellationToken.None
+                        ()
+                    })
+                        .GetAwaiter()
+                        .GetResult()
+#endif
+
+                let runCapturing () =
+                    dispatch g { cachedAction.Invoke () }
+
+#if FABLE_COMPILER
+                    dispatch g {
+                        cancellation CancellationToken.None
+                        cachedAction.Invoke ()
+                    }
+                    |> ignore
+#else
+                    (dispatch g {
+                        cancellation CancellationToken.None
+                        cachedAction.Invoke ()
+                    })
+                        .GetAwaiter()
+                        .GetResult()
+#endif
+
+                for _ in 1..64 do
+                    cachedAction.Invoke ()
+                    runNonCapturing ()
+                    runCapturing ()
+
+#if !FABLE_COMPILER && !RANVIER_TRACE
+                let beforeZero = GC.GetAllocatedBytesForCurrentThread ()
+
+                for _ in 1..1000 do
+                    runNonCapturing ()
+
+                let afterZero = GC.GetAllocatedBytesForCurrentThread ()
+
+                Expect.equal (afterZero - beforeZero) 0L "Graph.Dispatch and non-capturing dispatch CEs allocate 0 B on owning thread"
+
+                let beforeCapturing = GC.GetAllocatedBytesForCurrentThread ()
+
+                for _ in 1..1000 do
+                    runCapturing ()
+
+                let afterCapturing = GC.GetAllocatedBytesForCurrentThread ()
+
+                Expect.isLessThanOrEqual
+                    (afterCapturing - beforeCapturing)
+                    48000L
+                    "capturing dispatch CEs allocate at most the single 24 B step closure per block (0 DispatchBuilder / Func<'T> / RunInGraph wrappers)"
+#endif
+                Expect.isTrue (inlineTicks >= 192) "inline dispatches executed"
         ]

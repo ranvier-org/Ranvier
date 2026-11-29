@@ -227,6 +227,7 @@ let tests =
                 // Verify pure violation STILL fires if compute itself creates an owned node (T18)!
                 let impureTbl =
                     createMemoTable 4 (fun k ->
+                        // fsharpanalyzer: ignore-line-next RAN010
                         let illegal = createMemo (fun _ -> k)
                         illegal.Value)
 
@@ -669,11 +670,13 @@ let tests =
                         maxEntries 4
                         let! k = memoTable.key
                         let! f = factor
+                        // fsharpanalyzer: ignore-line-next RAN017
                         let! failNow = innerFail
 
                         if failNow && k = 99 then
                             invalidOp "inner boom"
 
+                        // fsharpanalyzer: ignore-line-next RAN016
                         return k * f + untrackedTailSig.Value
                     }
 
@@ -757,6 +760,7 @@ let tests =
                         stamp id
                         let! k = memoTable.key
                         and! b = baseSig
+                        // fsharpanalyzer: ignore-line-next RAN017
                         let! gateOn = useAsync
 
                         if gateOn && k = 7 then

@@ -278,6 +278,7 @@ let tests =
                 use g = new Graph ()
                 use _ = g.Activate ()
                 let owner = createRoot id
+                // fsharpanalyzer: ignore-line-next RAN010
                 let m = createMemo (fun _ -> runWithOwner owner (fun () -> 1))
                 Expect.throwsT<InvalidOperationException> (fun () -> m.Value |> ignore) "a pure body cannot own nodes"
             }

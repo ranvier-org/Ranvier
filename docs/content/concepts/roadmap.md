@@ -10,7 +10,8 @@ versions and builds. Exploratory items below have no delivery schedule.
 
 - **Reactive graph:** signals, lazy memos, bounded [memo tables](../guide/memo-tables.md), effects,
   equality cutoffs and fixed-source bindings. See [Getting started](../guide/getting-started.md),
-  [Equality](../guide/equality.md) and [Bindings](../guide/bindings.md).
+  [Equality](../guide/equality.md) and [Bindings](../guide/bindings.md). For multi-core content-addressed
+  demand pipelines, see standalone [Ranvier.Dag](https://github.com/ranvier-org/Ranvier.Dag) (`0.1.0`).
 - **Ownership:** roots and owning computations dispose children and cleanups in reverse acquisition
   order. [Contracts](contracts.md) covers lifetime, failure propagation and thread access.
 - **Async state:** pending propagation, boundaries, async sources, task flights with per-node

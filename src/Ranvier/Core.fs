@@ -4509,6 +4509,8 @@ type Graph(options: GraphOptions) =
             and set _ = ()
 #endif
 
+    member internal _.IsRootDisposed = root.IsDisposed
+
     /// <summary>
     /// True when the calling thread is the graph's owner thread; under <c>Serialised</c>, when the calling thread is
     /// inside the graph.
@@ -4536,7 +4538,14 @@ type Graph(options: GraphOptions) =
     /// docs/.ai/RESEARCH-loony-synchronization.md §4.3.
     /// </remarks>
     member this.Dispatch(work: Action) =
+#if FABLE_COMPILER
         this.Post work.Invoke
+#else
+        if this.IsOnGraphThread then
+            work.Invoke ()
+        else
+            this.PostQueued work.Invoke
+#endif
 
     member internal this.Post(work: unit -> unit) =
 #if FABLE_COMPILER
@@ -4681,13 +4690,13 @@ type Graph(options: GraphOptions) =
             | Result.Ok value -> Task.FromResult value
             | Result.Error ex -> Task.FromException<'T> ex
         else
-            this.EnqueueDispatch (work, cancellationToken)
+            this.EnqueueDispatchFn (work.Invoke, cancellationToken)
 
     /// <summary>
     /// Queues <c>work</c> from another thread as a <c>DispatchAsync</c> item, registered for disposal and
     /// cancellation.
     /// </summary>
-    member private this.EnqueueDispatch(work: Func<'T>, cancellationToken: CancellationToken) : Task<'T> =
+    member internal this.EnqueueDispatchFn(work: unit -> 'T, cancellationToken: CancellationToken) : Task<'T> =
         let pending = PendingDispatch<'T>()
 
         let admitted =
@@ -4709,14 +4718,14 @@ type Graph(options: GraphOptions) =
                 else
                     new CancellationTokenRegistration ()
 
-            this.Post (fun () ->
+            this.PostQueued (fun () ->
                 if pending.TryClaim () then
                     forget ()
                     registration.Dispose ()
 
                     let outcome =
                         try
-                            Result.Ok (work.Invoke ())
+                            Result.Ok (work ())
                         with ex ->
                             Result.Error ex
 

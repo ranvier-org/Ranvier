@@ -79,7 +79,9 @@ or construct nodes against an explicit graph.
 
 With the default `Guarded` affinity, an activation applies only on the activating thread.
 `Unchecked` and `Serialised` activations flow with the execution context. Graph access must still
-obey the [threading contract](threading.md).
+obey the [threading contract](threading.md). Each thread or worker may also own its own independent
+`Graph` and cross into another graph's consistency domain with `targetGraph.Dispatch` or `dispatch targetGraph { ... }`;
+see [Multi-graph and parallel topologies](threading.md#multi-graph-and-parallel-topologies).
 
 ```fsharp
 let inner, restored, onOtherThread =
