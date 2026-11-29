@@ -152,6 +152,7 @@ let private git (root: string) (args: string) =
     let info = ProcessStartInfo ("git", $"-C \"%s{root}\" %s{args}")
     info.RedirectStandardOutput <- true
     info.UseShellExecute <- false
+    info.CreateNoWindow <- true
     use p = Process.Start info
     let output = p.StandardOutput.ReadToEnd ()
     p.WaitForExit ()

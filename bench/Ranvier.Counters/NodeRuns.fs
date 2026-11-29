@@ -112,6 +112,7 @@ let private startInfoWith (extra: string list) (node: string) (script: string) (
         info.ArgumentList.Add arg
 
     info.UseShellExecute <- false
+    info.CreateNoWindow <- true
     info
 
 let private startInfo node script args =
@@ -346,6 +347,7 @@ let version (node: string) =
     let info = ProcessStartInfo (node, "--version")
     info.RedirectStandardOutput <- true
     info.UseShellExecute <- false
+    info.CreateNoWindow <- true
     use p = Process.Start info
     let output = p.StandardOutput.ReadToEnd ()
     p.WaitForExit ()

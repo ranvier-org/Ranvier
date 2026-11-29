@@ -130,6 +130,7 @@ module MapWorkspace =
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,
+                CreateNoWindow = true,
                 WorkingDirectory = directory
             )
 
