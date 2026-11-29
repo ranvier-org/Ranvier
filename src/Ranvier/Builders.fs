@@ -6846,56 +6846,6 @@ type BridgeBuilder<'T> =
     member inline _.Run(_d: unit -> ConfiguredBridge<'Out, 'Cmp, TimedSpec<'Clk>, 'Leaf, ColdPhase, 'T>) : unit =
         invalidOp "Timing operations require a reactive Phase-1 'let!' bind."
 
-    [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline this.Run(d: unit -> BridgeStep<'Leaf, BoundPhase, 'T>) : unit =
-        BridgeRunner.EvalBound (this.Port, d, false, ValueNone, ValueNone)
-        |> ignore
-
-    [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline this.Run(d: unit -> ConfiguredBridge<UnitOut, NoCmp, NoTiming, 'Leaf, BoundPhase, 'T>) : unit =
-        BridgeRunner.EvalBound (this.Port, (fun () -> (d ()).Body()), false, ValueNone, ValueNone)
-        |> ignore
-
-    [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline this.Run(d: unit -> ConfiguredBridge<NodeOut, NoCmp, NoTiming, 'Leaf, BoundPhase, 'T>) : INode =
-        BridgeRunner.EvalBound (this.Port, (fun () -> (d ()).Body()), true, ValueNone, ValueNone)
-
-    [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline this.Run(d: unit -> ConfiguredBridge<UnitOut, WithCmp<'T>, NoTiming, 'Leaf, BoundPhase, 'T>) : unit =
-        let cfg = d ()
-
-        BridgeRunner.EvalBound (this.Port, cfg.Body, false, ValueSome cfg.Header.Cmp.Comparer, ValueNone)
-        |> ignore
-
-    [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline this.Run(d: unit -> ConfiguredBridge<NodeOut, WithCmp<'T>, NoTiming, 'Leaf, BoundPhase, 'T>) : INode =
-        let cfg = d ()
-        BridgeRunner.EvalBound (this.Port, cfg.Body, true, ValueSome cfg.Header.Cmp.Comparer, ValueNone)
-
-    [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline this.Run(d: unit -> ConfiguredBridge<UnitOut, NoCmp, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'T>) : unit =
-        let cfg = d ()
-
-        BridgeRunner.EvalBound (this.Port, cfg.Body, false, ValueNone, ValueSome cfg.Header.Timing.Config)
-        |> ignore
-
-    [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline this.Run(d: unit -> ConfiguredBridge<NodeOut, NoCmp, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'T>) : INode =
-        let cfg = d ()
-        BridgeRunner.EvalBound (this.Port, cfg.Body, true, ValueNone, ValueSome cfg.Header.Timing.Config)
-
-    [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline this.Run(d: unit -> ConfiguredBridge<UnitOut, WithCmp<'T>, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'T>) : unit =
-        let cfg = d ()
-
-        BridgeRunner.EvalBound (this.Port, cfg.Body, false, ValueSome cfg.Header.Cmp.Comparer, ValueSome cfg.Header.Timing.Config)
-        |> ignore
-
-    [<EditorBrowsable(EditorBrowsableState.Never)>]
-    member inline this.Run(d: unit -> ConfiguredBridge<NodeOut, WithCmp<'T>, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'T>) : INode =
-        let cfg = d ()
-        BridgeRunner.EvalBound (this.Port, cfg.Body, true, ValueSome cfg.Header.Cmp.Comparer, ValueSome cfg.Header.Timing.Config)
-
 /// <summary>Computation expression builders and combinators explicitly gated behind <c>Ranvier.CE</c>.</summary>
 [<AutoOpen>]
 module Builders =
@@ -7813,3 +7763,53 @@ module BuilderExtensions =
             (source: IReactive<'K>, continuation: 'K -> BridgeStep<'AnyLeaf, 'Phase, 'T>)
             : BridgeStep<NotLeaf<DynamicKey>, BoundPhase, 'T> =
             BridgeRunner.BindReactiveDynamic (source, continuation)
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline this.Run(d: unit -> BridgeStep<'Leaf, BoundPhase, 'T>) : unit =
+            BridgeRunner.EvalBound (this.Port, d, false, ValueNone, ValueNone)
+            |> ignore
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline this.Run(d: unit -> ConfiguredBridge<UnitOut, NoCmp, NoTiming, 'Leaf, BoundPhase, 'T>) : unit =
+            BridgeRunner.EvalBound (this.Port, (fun () -> (d ()).Body()), false, ValueNone, ValueNone)
+            |> ignore
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline this.Run(d: unit -> ConfiguredBridge<NodeOut, NoCmp, NoTiming, 'Leaf, BoundPhase, 'T>) : INode =
+            BridgeRunner.EvalBound (this.Port, (fun () -> (d ()).Body()), true, ValueNone, ValueNone)
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline this.Run(d: unit -> ConfiguredBridge<UnitOut, WithCmp<'T>, NoTiming, 'Leaf, BoundPhase, 'T>) : unit =
+            let cfg = d ()
+
+            BridgeRunner.EvalBound (this.Port, cfg.Body, false, ValueSome cfg.Header.Cmp.Comparer, ValueNone)
+            |> ignore
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline this.Run(d: unit -> ConfiguredBridge<NodeOut, WithCmp<'T>, NoTiming, 'Leaf, BoundPhase, 'T>) : INode =
+            let cfg = d ()
+            BridgeRunner.EvalBound (this.Port, cfg.Body, true, ValueSome cfg.Header.Cmp.Comparer, ValueNone)
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline this.Run(d: unit -> ConfiguredBridge<UnitOut, NoCmp, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'T>) : unit =
+            let cfg = d ()
+
+            BridgeRunner.EvalBound (this.Port, cfg.Body, false, ValueNone, ValueSome cfg.Header.Timing.Config)
+            |> ignore
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline this.Run(d: unit -> ConfiguredBridge<NodeOut, NoCmp, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'T>) : INode =
+            let cfg = d ()
+            BridgeRunner.EvalBound (this.Port, cfg.Body, true, ValueNone, ValueSome cfg.Header.Timing.Config)
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline this.Run(d: unit -> ConfiguredBridge<UnitOut, WithCmp<'T>, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'T>) : unit =
+            let cfg = d ()
+
+            BridgeRunner.EvalBound (this.Port, cfg.Body, false, ValueSome cfg.Header.Cmp.Comparer, ValueSome cfg.Header.Timing.Config)
+            |> ignore
+
+        [<EditorBrowsable(EditorBrowsableState.Never)>]
+        member inline this.Run(d: unit -> ConfiguredBridge<NodeOut, WithCmp<'T>, TimedSpec<'Clk>, NotLeaf<StaticKey>, BoundPhase, 'T>) : INode =
+            let cfg = d ()
+            BridgeRunner.EvalBound (this.Port, cfg.Body, true, ValueSome cfg.Header.Cmp.Comparer, ValueSome cfg.Header.Timing.Config)

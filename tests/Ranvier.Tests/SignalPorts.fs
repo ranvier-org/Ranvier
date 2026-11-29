@@ -421,6 +421,22 @@ let tests =
                 Expect.equal out.Value 202 "switched to slow branch"
                 Expect.equal fast.ObserverCount 0 "fast detached"
                 Expect.equal slow.ObserverCount 1 "slow observed"
+
+                // 0-bind ColdPhase bridge resolves uniquely without FS0041 on an activated graph
+                let coldOut = Signal (dstGraph, 0)
+
+                let _coldNode =
+                    use _ = srcGraph.Activate ()
+
+                    bridge coldOut {
+                        node
+                        comparer parityComparer
+                        return fast.Value * 3
+                    }
+
+                Expect.equal coldOut.Value 30 "0-bind ColdPhase bridge initial run"
+                fast.Value <- 11
+                Expect.equal coldOut.Value 33 "0-bind ColdPhase bridge reactive update"
             }
 
             testList
