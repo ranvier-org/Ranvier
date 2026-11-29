@@ -2005,7 +2005,7 @@ let tests =
                     Expect.equal proj.Status Status.None $"{label}: the nested pass succeeded"
                     Expect.sequenceEqual keys [ 1; 3 ] $"{label}: the keys of the source the factory wrote"
                     Expect.sequenceEqual (keys |> Array.map proj.Get) [ 10; 30 ] $"{label}: every key has a row"
-                    Expect.equal (proj.TryGet 4) None $"{label}: the superseded pass created no row for 4"
+                    Expect.equal (proj.TryGet 4) ValueNone $"{label}: the superseded pass created no row for 4"
                     Expect.sequenceEqual created [ 1; 2; 3 ] $"{label}: factories"
             }
 
@@ -2053,6 +2053,6 @@ let tests =
                     Expect.equal proj.Status Status.None $"{label}: the nested pass succeeded"
                     Expect.sequenceEqual keys [ 7 ] $"{label}: the keys of the source keyOf wrote"
                     Expect.sequenceEqual (keys |> Array.map proj.Get) [ 70 ] $"{label}: every key has a row"
-                    Expect.equal (proj.TryGet 5) None $"{label}: the superseded pass left no row for 5"
+                    Expect.equal (proj.TryGet 5) ValueNone $"{label}: the superseded pass left no row for 5"
             }
         ]

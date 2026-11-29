@@ -11472,6 +11472,19 @@ and Signal<'T> private (graph: Graph, initial: 'T, equal: IEqualityComparer<'T>)
     member internal _.EncodedComparer = equal
 
     /// <summary>
+    /// Wraps this signal in a <see cref="T:Ranvier.ReadOnlySignal`1"/> capability handle that hides write and post
+    /// operations across an interface or module boundary.
+    /// </summary>
+    /// <remarks>
+    /// <c>ReadOnlySignal&lt;'T&gt;</c> provides no performance optimisation over passing <c>Signal&lt;'T&gt;</c>
+    /// directly—in fact, it adds wrapper indirection and unwrapping overhead. Use it strictly to enforce read-only
+    /// contracts as a cheaper (<c>0 B</c> node) alternative to wrapping a signal in an identity <c>Memo&lt;'T&gt;</c>
+    /// (<c>Signal.map id</c>).
+    /// </remarks>
+    member this.AsReadOnly() : ReadOnlySignal<'T> =
+        ReadOnlySignal<'T>(this)
+
+    /// <summary>
     /// Returns the canonical coalescing <see cref="T:Ranvier.SignalPort`1"/> for this signal. Repeated calls return the
     /// same port instance, sharing its single-slot inbox coalescing state with <see cref="M:Ranvier.Signal`1.Post(`0)"/>.
     /// </summary>
@@ -11528,6 +11541,88 @@ and Signal<'T> private (graph: Graph, initial: 'T, equal: IEqualityComparer<'T>)
     interface ISignalTarget<'T> with
         member this.ResolvePort() =
             this.CreatePort ()
+
+/// <summary>
+/// Read-only capability handle over a <see cref="T:Ranvier.Signal`1"/>, symmetrical to write-only
+/// <see cref="T:Ranvier.SignalPort`1"/>.
+/// </summary>
+/// <remarks>
+/// Obtain via <c>signal.AsReadOnly ()</c> or <c>Signal.readOnly signal</c>. <c>ReadOnlySignal&lt;'T&gt;</c> provides
+/// no performance optimisation over <c>Signal&lt;'T&gt;</c>—in fact, it adds a wrapper indirection and unwrapping cost
+/// when passed through generic reactive interfaces. It exists strictly to establish stricter read-only API boundaries
+/// as a cheaper (<c>0 B</c> reactive node) alternative to an identity <c>Memo&lt;'T&gt;</c> (<c>Signal.map id</c>).
+/// </remarks>
+#if FABLE_COMPILER
+and [<Sealed; NoEquality; NoComparison>] ReadOnlySignal<'T> internal (signal: Signal<'T>) =
+    do
+        if Platform.isNull (box signal) then
+            nullArg (nameof signal)
+
+    member internal _.Signal = signal
+    /// <summary>The node identifier of the underlying signal.</summary>
+    member _.Id = (signal :> INode).Id
+    /// <summary>The status of the underlying signal.</summary>
+    member _.Status = (signal :> INode).Status
+    /// <summary>The graph that owns the underlying signal.</summary>
+    member _.Graph = signal.Graph
+    /// <summary>Tracked read of the underlying signal's current value.</summary>
+    member _.Value: 'T = signal.Value
+    /// <summary>Non-throwing tracked read of the underlying signal's current value.</summary>
+    member _.TryValue: Reading<'T> = signal.TryValue
+    /// <summary>Untracked read of the underlying signal's current value.</summary>
+    member _.Peek: 'T = signal.Peek
+
+    interface INode with
+        member _.Id = (signal :> INode).Id
+        member _.Status = (signal :> INode).Status
+
+    interface IReactive<'T> with
+        member _.Graph = signal.Graph
+
+        member _.ReadTracked() =
+            signal.Value
+
+    interface ITryReactive<'T> with
+        member _.ReadTryTracked() =
+            signal.TryValue
+#else
+and [<Struct; NoEquality; NoComparison>] ReadOnlySignal<'T> =
+    val private signal: Signal<'T>
+
+    internal new(signal: Signal<'T>) =
+        if obj.ReferenceEquals (signal, null) then
+            nullArg (nameof signal)
+
+        { signal = signal }
+
+    member internal this.Signal = this.signal
+    /// <summary>The node identifier of the underlying signal.</summary>
+    member this.Id = (this.signal :> INode).Id
+    /// <summary>The status of the underlying signal.</summary>
+    member this.Status = (this.signal :> INode).Status
+    /// <summary>The graph that owns the underlying signal.</summary>
+    member this.Graph = this.signal.Graph
+    /// <summary>Tracked read of the underlying signal's current value.</summary>
+    member this.Value: 'T = this.signal.Value
+    /// <summary>Non-throwing tracked read of the underlying signal's current value.</summary>
+    member this.TryValue: Reading<'T> = this.signal.TryValue
+    /// <summary>Untracked read of the underlying signal's current value.</summary>
+    member this.Peek: 'T = this.signal.Peek
+
+    interface INode with
+        member this.Id = (this.signal :> INode).Id
+        member this.Status = (this.signal :> INode).Status
+
+    interface IReactive<'T> with
+        member this.Graph = this.signal.Graph
+
+        member this.ReadTracked() =
+            this.signal.Value
+
+    interface ITryReactive<'T> with
+        member this.ReadTryTracked() =
+            this.signal.TryValue
+#endif
 
 /// <summary>
 /// Thread-safe, zero-allocation coalescing write handle for a <see cref="T:Ranvier.Signal`1"/> across threads and graphs.
@@ -15421,21 +15516,67 @@ type internal AsyncOnState<'K, 'U>(read: unit -> 'K, compute: 'K -> Previous<'U>
                 adopted <- Platform.nil ()
                 companion.Dispose ()
 
+module internal AsyncMemoBits =
+    [<Literal>]
+    let IsSplit = 1
+
+    [<Literal>]
+    let OwedTrailing = 2
+
+    [<Literal>]
+    let Phase1Active = 4
+
+    [<Literal>]
+    let ScopeDirty = 8
+
+    [<Literal>]
+    let UnannouncedSettle = 16
+
+    [<Literal>]
+    let Disposed = 32
+
+    [<Literal>]
+    let Unannounced = 64
+
+    [<Literal>]
+    let Violated = 128
+
+    [<Literal>]
+    let Checking = 256
+
+    [<Literal>]
+    let Published = 512
+
+    [<Literal>]
+    let Launching = 1024
+
+    [<Literal>]
+    let WokeInLaunch = 2048
+
+    [<Literal>]
+    let LaunchFromReady = 4096
+
 /// <summary>
-/// A derived computation whose value arrives later: the body runs synchronously and returns a <c>Task</c>. This library's
-/// <c>createAsync</c>.
+/// A derived computation whose value arrives later: the body runs synchronously and returns a <c>Task</c>.
 /// </summary>
 /// <remarks>
 /// Reads are tracked up to the body's first await that suspends; a read after it is untracked. On .NET a continuation run
 /// inline inside another computation's body is detached from that body. Under Fable every await suspends and an outcome
 /// lands on a later microtask. Pure or owning, as a <c>Memo</c> is: an owning scope is discharged before each flight starts.
 /// The body receives the value last published as a <c>Previous</c>. Flights follow the <c>FlightPolicy</c> given at
-/// creation, or the graph's <c>GraphOptions.FlightPolicy</c> when none was given.
+/// creation, or the graph's <c>GraphOptions.FlightPolicy</c> when none was given. Settling to a value equal to the
+/// currently visible ready value under the node's comparer updates the stored value without waking observers.
 /// </remarks>
 type AsyncMemo<'T>
     private
-    (graph: Graph, compute: Previous<'T> -> CancellationToken -> Task<'T>, keyPhase: IAsyncKeyPhase<'T>, mode: ScopeMode, policy: FlightPolicy) =
-    let isSplit = not (Platform.isNull (box keyPhase))
+    (
+        graph: Graph,
+        compute: Previous<'T> -> CancellationToken -> Task<'T>,
+        keyPhase: IAsyncKeyPhase<'T>,
+        mode: ScopeMode,
+        policy: FlightPolicy,
+        equal: IEqualityComparer<'T>
+    ) =
     let id = graph.NextId ()
 #if !FABLE_COMPILER && !RANVIER_TRACE
     let mutable observers = ObserverList.Create ()
@@ -15460,16 +15601,15 @@ type AsyncMemo<'T>
     let mutable phase1Status = Status.None
     let mutable phase1Failure: Failure = Platform.nil ()
     let mutable phase1PendingSource: INode = Platform.nil ()
-    let mutable owedTrailing = false
-    let mutable phase1Active = false
-    let mutable scopeDirty = false
-    let mutable unannouncedSettle = false
-    let mutable runs = 0
-    let mutable disposed = false
-    let mutable link: OwnerLink = Platform.nil ()
 
-    /// <summary>Set when a run ends stale, as on <c>Memo</c>. The next mark notifies the observers and clears it.</summary>
-    let mutable unannounced = false
+    let mutable bflags =
+        if not (Platform.isNull (box keyPhase)) then
+            AsyncMemoBits.IsSplit
+        else
+            0
+
+    let mutable runs = 0
+    let mutable link: OwnerLink = Platform.nil ()
 
     /// <summary>
     /// Owner of the nodes an owning body creates, allocated by the first of
@@ -15477,12 +15617,6 @@ type AsyncMemo<'T>
     /// computation.
     /// </summary>
     let mutable scope: Owner = Platform.nil ()
-
-    /// <summary>
-    /// Set when a pure body creates an owned node, and cleared when the run
-    /// fails for it.
-    /// </summary>
-    let mutable violated = false
 
     /// <summary>
     /// Which flight is current. A settling task publishes only if it is still
@@ -15503,7 +15637,6 @@ type AsyncMemo<'T>
 
     /// <summary>The number of bodies executing. The shared source is retained while it is nonzero.</summary>
     let mutable running = 0
-    let mutable checking = false
 
     /// <summary>
     /// Out-of-order settled outcomes awaiting an earlier sequence slot under <c>Queue</c>; null until needed.
@@ -15524,9 +15657,6 @@ type AsyncMemo<'T>
     /// <summary>The number of chained results applied, under <c>Queue</c>.</summary>
     let mutable applied = 0
 
-    /// <summary>True once a result has written <c>value</c>.</summary>
-    let mutable published = false
-
     /// <summary>The completed task of the value last published, created on first read.</summary>
     let mutable settledTask: Task<'T voption> = Platform.nil ()
 
@@ -15536,15 +15666,17 @@ type AsyncMemo<'T>
     let mutable waiters: Dictionary<int, Platform.Deferred<'T voption>> =
         Platform.nil ()
 
-    /// <summary>
-    /// True while <c>Launch</c> attaches the settle continuation. A flight already complete
-    /// publishes inline, during the read that launched it.
-    /// </summary>
-    let mutable launching = false
-    let mutable wokeInLaunch = false
+    member inline private _.HasBit(bit: int) =
+        (bflags &&& bit) <> 0
 
-    member inline private _.SyncVisibleOn() =
-        if not disposed then
+    member inline private _.SetBit(bit: int, on: bool) =
+        if on then
+            bflags <- bflags ||| bit
+        else
+            bflags <- bflags &&& ~~~bit
+
+    member inline private this.SyncVisibleOn() =
+        if not (this.HasBit AsyncMemoBits.Disposed) then
             if phase1Status = Status.Pending then
                 status <-
                     Status.Pending
@@ -15556,7 +15688,7 @@ type AsyncMemo<'T>
                 status <- Status.Error
                 failure <- phase1Failure
                 pendingSource <- Platform.nil ()
-            elif owedTrailing then
+            elif this.HasBit AsyncMemoBits.OwedTrailing then
                 status <- Status.Pending
                 failure <- Platform.nil ()
                 pendingSource <- Platform.nil ()
@@ -15601,8 +15733,8 @@ type AsyncMemo<'T>
     member private this.Wake() =
         Tracer.Moved (graph, id, Failure.Payload (failure, box value))
 
-        if launching then
-            wokeInLaunch <- true
+        if this.HasBit AsyncMemoBits.Launching then
+            this.SetBit (AsyncMemoBits.WokeInLaunch, true)
 #if !FABLE_COMPILER && !RANVIER_TRACE
             graph.NotifyMovedList &observers
 #else
@@ -15634,13 +15766,16 @@ type AsyncMemo<'T>
         graph.RequestFlush ()
 
     member private this.NotifyIfMovedOn(prevStatus: Status, prevFailure: Failure, prevPending: INode) =
-        if not disposed && not wokeInLaunch then
+        if
+            not (this.HasBit AsyncMemoBits.Disposed)
+            && not (this.HasBit AsyncMemoBits.WokeInLaunch)
+        then
             if
-                unannouncedSettle
+                this.HasBit AsyncMemoBits.UnannouncedSettle
                 && phase1Status = Status.None
-                && not owedTrailing
+                && not (this.HasBit AsyncMemoBits.OwedTrailing)
             then
-                unannouncedSettle <- false
+                this.SetBit (AsyncMemoBits.UnannouncedSettle, false)
                 this.WakeDuringRun ()
             else
                 let curNorm = status &&& ~~~Status.Uninitialized
@@ -15662,19 +15797,22 @@ type AsyncMemo<'T>
                     if graph.QueuePending then
                         graph.OweFlush ()
 
-    member private _.LastSettled() =
-        if published then ValueSome value else ValueNone
+    member private this.LastSettled() =
+        if this.HasBit AsyncMemoBits.Published then
+            ValueSome value
+        else
+            ValueNone
 
     // Under the lock `Settled` takes, so a read off the graph thread never caches a value this write replaces.
     member private this.Write(v: 'T) =
 #if FABLE_COMPILER
         value <- v
-        published <- true
+        this.SetBit (AsyncMemoBits.Published, true)
         settledTask <- Platform.nil ()
 #else
         lock this (fun () ->
             value <- v
-            published <- true
+            this.SetBit (AsyncMemoBits.Published, true)
             settledTask <- null)
 #endif
 
@@ -15682,10 +15820,10 @@ type AsyncMemo<'T>
     /// The value last published, as a completed task shared by every read until the next publish. Called under the
     /// instance lock.
     /// </summary>
-    member private _.SettledNow() =
+    member private this.SettledNow() =
         if Platform.isNull settledTask then
             settledTask <-
-                if published then
+                if this.HasBit AsyncMemoBits.Published then
                     Platform.completedWith (ValueSome value)
                 else
                     NothingPublished<'T>.Task
@@ -15775,11 +15913,11 @@ type AsyncMemo<'T>
     member private this.InspectAtSettleCore(gen: int, dropUnequal: bool) : bool =
         if
             freshness = Freshness.Check
-            && not checking
+            && not (this.HasBit AsyncMemoBits.Checking)
             && running = 0
         then
             Tracer.CheckStart (graph, id)
-            checking <- true
+            this.SetBit (AsyncMemoBits.Checking, true)
             let before = graph.StaleTransitions
             let mutable i = 0
 
@@ -15797,25 +15935,25 @@ type AsyncMemo<'T>
             then
                 this.ResolveCheckAgain ()
 
-            checking <- false
+            this.SetBit (AsyncMemoBits.Checking, false)
             Tracer.CheckResolved (graph, id, (freshness = Freshness.Dirty))
 
             if freshness = Freshness.Check then
                 freshness <- Freshness.Clean
-                unannounced <- false
+                this.SetBit (AsyncMemoBits.Unannounced, false)
 
         if freshness <> Freshness.Dirty then
             queued = 2 && not dropUnequal
         else
             freshness <- Freshness.Clean
-            unannounced <- false
+            this.SetBit (AsyncMemoBits.Unannounced, false)
             let prevStatus = status
             let prevFailure = failure
             let prevPending = pendingSource
             runs <- runs + 1
             Tracer.RunStart (graph, id, runs)
             sources.BeginRun ()
-            phase1Active <- true
+            this.SetBit (AsyncMemoBits.Phase1Active, true)
             running <- running + 1
 
             let mutable p1Outcome = AsyncPhase1Result.EqualKey
@@ -15838,19 +15976,19 @@ type AsyncMemo<'T>
                             graph.LeaveHosted saved
 #endif
 
-                    if violated then
+                    if this.HasBit AsyncMemoBits.Violated then
                         raise (InvalidOperationException (ScopeMessages.forMode ScopeMode.Pure))
                 finally
-                    phase1Active <- false
+                    this.SetBit (AsyncMemoBits.Phase1Active, false)
                     running <- running - 1
 
-                    if disposed then
+                    if this.HasBit AsyncMemoBits.Disposed then
                         sources.Clear (this :> IComputation)
                     else
                         sources.EndRun (this :> IComputation)
             with
-            | ex when violated ->
-                violated <- false
+            | ex when this.HasBit AsyncMemoBits.Violated ->
+                this.SetBit (AsyncMemoBits.Violated, false)
                 p1Outcome <- AsyncPhase1Result.Phase1Failed
                 p1Error <- ScopeMessages.failure ScopeMode.Pure ex
             | NotReadyException src -> p1Pending <- src
@@ -15860,7 +15998,7 @@ type AsyncMemo<'T>
 
             let mutable resultOwed = false
 
-            if disposed then
+            if this.HasBit AsyncMemoBits.Disposed then
                 ()
             elif not (Platform.isNull (box p1Pending)) then
                 phase1Status <- Status.Pending
@@ -15897,7 +16035,7 @@ type AsyncMemo<'T>
                 else
                     resultOwed <- true
 
-            if not disposed then
+            if not (this.HasBit AsyncMemoBits.Disposed) then
                 let curNorm = status &&& ~~~Status.Uninitialized
                 let prevNorm = prevStatus &&& ~~~Status.Uninitialized
 
@@ -15919,7 +16057,7 @@ type AsyncMemo<'T>
             Tracer.RunEnd (graph, id, status)
 
             if freshness <> Freshness.Clean then
-                unannounced <- true
+                this.SetBit (AsyncMemoBits.Unannounced, true)
                 graph.NoteStaleTransition ()
 
             resultOwed
@@ -15942,6 +16080,8 @@ type AsyncMemo<'T>
         // True under `FinishCurrent` when a change arrived during the flight, and under `DropWhilePending` when a
         // failed flight discarded a change.
         let mutable owed = false
+        let isSplit = this.HasBit AsyncMemoBits.IsSplit
+        let isDisposed = this.HasBit AsyncMemoBits.Disposed
 
         // `Queue` applies every result in the order the flights started,
         // so it is the one policy that does not discard the superseded.
@@ -15962,8 +16102,8 @@ type AsyncMemo<'T>
 #endif
             | Drop ->
                 if
-                    not disposed
-                    && (queued = 2 || freshness <> Freshness.Clean)
+                    not isDisposed
+                    && (queued >= 2 || freshness <> Freshness.Clean)
                 then
                     if isSplit then
                         this.InspectAtSettleOn (gen, true) |> ignore
@@ -15974,8 +16114,8 @@ type AsyncMemo<'T>
                 gen = generation
             | DropWhilePending ->
                 if
-                    not disposed
-                    && (queued = 2 || freshness <> Freshness.Clean)
+                    not isDisposed
+                    && (queued >= 2 || freshness <> Freshness.Clean)
                 then
                     let isCompleted =
                         match outcome with
@@ -15988,7 +16128,10 @@ type AsyncMemo<'T>
                         this.DiscardAtSettle gen
                     else
                         // A Check is a discarded change only once a source resolves it to Dirty.
-                        if queued = 1 && freshness = Freshness.Check then
+                        if
+                            (queued = 1 && freshness = Freshness.Check)
+                            || queued = 3
+                        then
                             this.RefreshSources ()
 
                         if queued = 2 || freshness = Freshness.Dirty then
@@ -16006,15 +16149,18 @@ type AsyncMemo<'T>
         this.RetireIfQuiet ()
 
         if isSplit then
-            if current && not disposed then
+            if
+                current
+                && not (this.HasBit AsyncMemoBits.Disposed)
+            then
                 match outcome with
                 | Platform.FlightOutcome.Completed v when owed ->
                     Tracer.FlightSettled (graph, id, gen, 0, 2, box v)
                     this.Write v
                     phase2Failure <- Platform.nil ()
                     phase2Status <- Status.None
-                    owedTrailing <- true
-                    unannouncedSettle <- true
+                    this.SetBit (AsyncMemoBits.OwedTrailing, true)
+                    this.SetBit (AsyncMemoBits.UnannouncedSettle, true)
                     this.SyncVisibleOn ()
                 | Platform.FlightOutcome.Faulted _
                 | Platform.FlightOutcome.Canceled _ when owed ->
@@ -16029,8 +16175,8 @@ type AsyncMemo<'T>
                     )
 
                     keyPhase.ResetKey ()
-                    owedTrailing <- false
-                    unannouncedSettle <- false
+                    this.SetBit (AsyncMemoBits.OwedTrailing, false)
+                    this.SetBit (AsyncMemoBits.UnannouncedSettle, false)
                     phase2Failure <- Platform.nil ()
 
                     phase2Status <-
@@ -16041,18 +16187,51 @@ type AsyncMemo<'T>
                 | Platform.FlightOutcome.Completed v ->
                     let masked = phase1Status <> Status.None
                     let held = if phase1Status = Status.Pending then 1 else 0
-                    Tracer.FlightSettled (graph, id, gen, 0, held, box v)
-                    this.Write v
-                    phase2Failure <- Platform.nil ()
-                    phase2Status <- Status.None
-                    owedTrailing <- false
-                    this.SyncVisibleOn ()
 
-                    if masked then
-                        unannouncedSettle <- true
+                    let wasReady =
+                        this.HasBit AsyncMemoBits.Published
+                        && (if this.HasBit AsyncMemoBits.Launching then
+                                this.HasBit AsyncMemoBits.LaunchFromReady
+                            else
+                                status = Status.None)
+
+                    let mutable cmpErr: exn = Platform.nil ()
+                    let mutable same = false
+
+                    if wasReady then
+                        try
+                            same <- ComparerSentinel.equals equal value v
+                        with ex ->
+                            cmpErr <- ex
+
+                    if not (Platform.isNull cmpErr) then
+                        Tracer.FlightSettled (graph, id, gen, 1, 0, cmpErr)
+                        phase2Failure <- graph.FailureOf (cmpErr, (this :> INode), null)
+                        phase2Status <- Status.Error
+                        this.SetBit (AsyncMemoBits.OwedTrailing, false)
+                        this.SyncVisibleOn ()
+
+                        if masked then
+                            this.SetBit (AsyncMemoBits.UnannouncedSettle, true)
+                        else
+                            this.SetBit (AsyncMemoBits.UnannouncedSettle, false)
+                            this.Wake ()
                     else
-                        unannouncedSettle <- false
-                        this.Wake ()
+                        Tracer.FlightSettled (graph, id, gen, 0, held, box v)
+                        this.Write v
+                        phase2Failure <- Platform.nil ()
+                        phase2Status <- Status.None
+                        this.SetBit (AsyncMemoBits.OwedTrailing, false)
+                        this.SyncVisibleOn ()
+
+                        if masked then
+                            if not same then
+                                this.SetBit (AsyncMemoBits.UnannouncedSettle, true)
+                        else
+                            this.SetBit (AsyncMemoBits.UnannouncedSettle, false)
+
+                            if not same then
+                                this.Wake ()
                 | Platform.FlightOutcome.Faulted ex
                 | Platform.FlightOutcome.Canceled ex ->
                     let ex = UntrackedPhase.wrapPending UntrackedPhase.asyncOnPending ex
@@ -16071,21 +16250,24 @@ type AsyncMemo<'T>
 
                     phase2Failure <- graph.FailureOf (ex, (this :> INode), null)
                     phase2Status <- Status.Error
-                    owedTrailing <- false
+                    this.SetBit (AsyncMemoBits.OwedTrailing, false)
                     this.SyncVisibleOn ()
 
                     if masked then
-                        unannouncedSettle <- true
+                        this.SetBit (AsyncMemoBits.UnannouncedSettle, true)
                     else
-                        unannouncedSettle <- false
+                        this.SetBit (AsyncMemoBits.UnannouncedSettle, false)
                         this.Wake ()
             else
-                Tracer.FlightDrop (graph, id, gen, (if disposed then 2 else 1))
+                Tracer.FlightDrop (graph, id, gen, (if this.HasBit AsyncMemoBits.Disposed then 2 else 1))
         else
             // An owed trailing run holds the node pending as a pending source does.
             let suspended = owed || not (Platform.isNull (box pendingSource))
 
-            if current && not disposed then
+            if
+                current
+                && not (this.HasBit AsyncMemoBits.Disposed)
+            then
                 match outcome with
                 // Under `Queue`, the newest run is waiting on a source: an
                 // older flight's value is the last settled one, and the node
@@ -16107,11 +16289,35 @@ type AsyncMemo<'T>
                          | _ -> false)
                     )
                 | Platform.FlightOutcome.Completed v ->
-                    Tracer.FlightSettled (graph, id, gen, 0, 0, box v)
-                    this.Write v
-                    failure <- Platform.nil ()
-                    status <- Status.None
-                    this.Wake ()
+                    let wasReady =
+                        this.HasBit AsyncMemoBits.Published
+                        && (if this.HasBit AsyncMemoBits.Launching then
+                                this.HasBit AsyncMemoBits.LaunchFromReady
+                            else
+                                status = Status.None)
+
+                    let mutable cmpErr: exn = Platform.nil ()
+                    let mutable same = false
+
+                    if wasReady then
+                        try
+                            same <- ComparerSentinel.equals equal value v
+                        with ex ->
+                            cmpErr <- ex
+
+                    if not (Platform.isNull cmpErr) then
+                        Tracer.FlightSettled (graph, id, gen, 1, 0, cmpErr)
+                        failure <- graph.FailureOf (cmpErr, (this :> INode), null)
+                        status <- Status.Error
+                        this.Wake ()
+                    else
+                        Tracer.FlightSettled (graph, id, gen, 0, 0, box v)
+                        this.Write v
+                        failure <- Platform.nil ()
+                        status <- Status.None
+
+                        if not same then
+                            this.Wake ()
                 // A cancellation of the current flight is a failure.
                 | Platform.FlightOutcome.Faulted ex
                 | Platform.FlightOutcome.Canceled ex ->
@@ -16130,7 +16336,7 @@ type AsyncMemo<'T>
                     status <- Status.Error
                     this.Wake ()
             else
-                Tracer.FlightDrop (graph, id, gen, (if disposed then 2 else 1))
+                Tracer.FlightDrop (graph, id, gen, (if this.HasBit AsyncMemoBits.Disposed then 2 else 1))
 
         match policy with
         // Every chained result, dropped or failed included, completes the waiter behind it with the last settled value.
@@ -16142,16 +16348,11 @@ type AsyncMemo<'T>
 #endif
         // The trailing or replacing run starts at the next read: readers are told the value is stale again.
         | FinishCurrent
-        | DropWhilePending when owed && not disposed ->
+        | DropWhilePending when owed && not (this.HasBit AsyncMemoBits.Disposed) ->
             freshness <- Freshness.Dirty
             Tracer.TrailingRun (graph, id)
             graph.NoteStaleTransition ()
-
-            if isSplit then
-                this.NotifyObserversCheck ()
-            else
-                this.NotifyObserversDirty ()
-
+            this.NotifyObserversCheck ()
             Tracer.Notified graph
             graph.RequestFlush ()
         | CancelPrevious
@@ -16207,14 +16408,26 @@ type AsyncMemo<'T>
     /// <summary>
     /// An async memo over <c>compute</c>, owned by the current owner.
     /// </summary>
-    static member internal Create(graph: Graph, compute: Previous<'T> -> CancellationToken -> Task<'T>, mode: ScopeMode) =
-        AsyncMemo<'T>.Create(graph, compute, mode, graph.Options.FlightPolicy)
+    static member internal Create
+        (graph: Graph, compute: Previous<'T> -> CancellationToken -> Task<'T>, mode: ScopeMode, ?comparer: IEqualityComparer<'T>)
+        =
+        AsyncMemo<'T>.Create(graph, compute, mode, graph.Options.FlightPolicy, ?comparer = comparer)
 
     /// <summary>
     /// An async memo over <c>compute</c> under <c>policy</c>, owned by the current owner.
     /// </summary>
-    static member internal Create(graph: Graph, compute: Previous<'T> -> CancellationToken -> Task<'T>, mode: ScopeMode, policy: FlightPolicy) =
-        let memo = new AsyncMemo<'T> (graph, compute, Platform.nil (), mode, policy)
+    static member internal Create
+        (graph: Graph, compute: Previous<'T> -> CancellationToken -> Task<'T>, mode: ScopeMode, policy: FlightPolicy, ?comparer: IEqualityComparer<'T>) =
+        let valEq =
+            match comparer with
+            | Some c ->
+                if Platform.isNull c then
+                    nullArg (nameof comparer)
+
+                ComparerSentinel.encode c
+            | None -> graph.EncodedComparer<'T>()
+
+        let memo = new AsyncMemo<'T> (graph, compute, Platform.nil (), mode, policy, valEq)
         memo.Attach ()
         memo
 
@@ -16228,7 +16441,8 @@ type AsyncMemo<'T>
             compute: 'K -> Previous<'T> -> CancellationToken -> Task<'T>,
             mode: ScopeMode,
             policy: FlightPolicy,
-            ?keyComparer: IEqualityComparer<'K>
+            ?keyComparer: IEqualityComparer<'K>,
+            ?comparer: IEqualityComparer<'T>
         ) : AsyncMemo<'T> =
         if UntrackedPhase.isNullFn1 read then
             nullArg (nameof read)
@@ -16245,8 +16459,20 @@ type AsyncMemo<'T>
                 ComparerSentinel.encode c
             | None -> graph.EncodedComparer<'K>()
 
+        let valEq =
+            match comparer with
+            | Some c ->
+                if Platform.isNull c then
+                    nullArg (nameof comparer)
+
+                ComparerSentinel.encode c
+            | None -> graph.EncodedComparer<'T>()
+
         let state = AsyncOnState<'K, 'T>(read, compute, keyEq) :> IAsyncKeyPhase<'T>
-        let memo = new AsyncMemo<'T> (graph, UntrackedPhase.nullFn2 (), state, mode, policy)
+
+        let memo =
+            new AsyncMemo<'T> (graph, UntrackedPhase.nullFn2 (), state, mode, policy, valEq)
+
         memo.Attach ()
         memo
 
@@ -16259,7 +16485,7 @@ type AsyncMemo<'T>
         sources.Clear (this :> IComputation)
 
     member private this.Start() =
-        if isSplit then
+        if this.HasBit AsyncMemoBits.IsSplit then
             this.StartOn ()
         elif
             queued <> 0
@@ -16285,13 +16511,13 @@ type AsyncMemo<'T>
             freshness <- Freshness.Clean
             graph.Discharge scope
 
-            if not disposed then
+            if not (this.HasBit AsyncMemoBits.Disposed) then
                 if runs = before then
                     this.Launch ()
                 elif freshness = Freshness.Dirty then
                     this.Start ()
             elif freshness = Freshness.Clean then
-                unannounced <- false
+                this.SetBit (AsyncMemoBits.Unannounced, false)
 
     member private this.FailLaunchOn(gen: int, ex: exn) =
         match policy with
@@ -16313,6 +16539,7 @@ type AsyncMemo<'T>
             this.SyncVisibleOn ()
 
     member private this.LaunchUntracked(prevStatus: Status, prevFailure: Failure, prevPending: INode) =
+        this.SetBit (AsyncMemoBits.LaunchFromReady, (prevStatus = Status.None))
         generation <- generation + 1
         let gen = generation
 
@@ -16367,7 +16594,10 @@ type AsyncMemo<'T>
                         fun () ->
                             let s = keyPhase.LaunchBody (graph, previous, token)
 
-                            if violated && not (Platform.isNull s) then
+                            if
+                                this.HasBit AsyncMemoBits.Violated
+                                && not (Platform.isNull s)
+                            then
                                 Platform.outcomeOf s |> ignore
 
                             s
@@ -16384,7 +16614,10 @@ type AsyncMemo<'T>
                     try
                         let s = keyPhase.LaunchBody (graph, previous, token)
 
-                        if violated && not (Platform.isNull s) then
+                        if
+                            this.HasBit AsyncMemoBits.Violated
+                            && not (Platform.isNull s)
+                        then
                             Platform.outcomeOf s |> ignore
 
                         s
@@ -16395,22 +16628,22 @@ type AsyncMemo<'T>
                             graph.Journal.LeaveDerived ()
 #endif
 
-                if violated then
+                if this.HasBit AsyncMemoBits.Violated then
                     raise (InvalidOperationException (ScopeMessages.forMode mode))
 
                 flight <- started
             finally
                 running <- running - 1
         with
-        | ex when violated ->
-            violated <- false
+        | ex when this.HasBit AsyncMemoBits.Violated ->
+            this.SetBit (AsyncMemoBits.Violated, false)
             this.FailLaunchOn (gen, ScopeMessages.failure mode ex)
         | ex -> this.FailLaunchOn (gen, UntrackedPhase.wrapPending UntrackedPhase.asyncOnPending ex)
 
         if not (Platform.isNull flight) then
             let flight = flight
             Tracer.FlightStart (graph, id, gen)
-            launching <- true
+            this.SetBit (AsyncMemoBits.Launching, true)
 
             try
 #if !FABLE_COMPILER
@@ -16474,7 +16707,7 @@ type AsyncMemo<'T>
                     |> ignore
 #endif
             finally
-                launching <- false
+                this.SetBit (AsyncMemoBits.Launching, false)
 
             this.NotifyIfMovedOn (prevStatus, prevFailure, prevPending)
             Tracer.RunEnd (graph, id, status)
@@ -16484,7 +16717,7 @@ type AsyncMemo<'T>
             Tracer.RunEnd (graph, id, status)
 
         if freshness <> Freshness.Clean then
-            unannounced <- true
+            this.SetBit (AsyncMemoBits.Unannounced, true)
             graph.NoteStaleTransition ()
 
     member private this.StartOn() =
@@ -16492,13 +16725,13 @@ type AsyncMemo<'T>
 
     member private this.StartOnFrom(prevStatus: Status, prevFailure: Failure, prevPending: INode) =
         freshness <- Freshness.Clean
-        unannounced <- false
-        wokeInLaunch <- false
+        this.SetBit (AsyncMemoBits.Unannounced, false)
+        this.SetBit (AsyncMemoBits.WokeInLaunch, false)
         let currentFailure = failure
         runs <- runs + 1
         Tracer.RunStart (graph, id, runs)
         sources.BeginRun ()
-        phase1Active <- true
+        this.SetBit (AsyncMemoBits.Phase1Active, true)
         running <- running + 1
 
         let mutable p1Outcome = AsyncPhase1Result.EqualKey
@@ -16521,19 +16754,19 @@ type AsyncMemo<'T>
                         graph.LeaveHosted saved
 #endif
 
-                if violated then
+                if this.HasBit AsyncMemoBits.Violated then
                     raise (InvalidOperationException (ScopeMessages.forMode ScopeMode.Pure))
             finally
-                phase1Active <- false
+                this.SetBit (AsyncMemoBits.Phase1Active, false)
                 running <- running - 1
 
-                if disposed then
+                if this.HasBit AsyncMemoBits.Disposed then
                     sources.Clear (this :> IComputation)
                 else
                     sources.EndRun (this :> IComputation)
         with
-        | ex when violated ->
-            violated <- false
+        | ex when this.HasBit AsyncMemoBits.Violated ->
+            this.SetBit (AsyncMemoBits.Violated, false)
             p1Outcome <- AsyncPhase1Result.Phase1Failed
             p1Error <- ScopeMessages.failure ScopeMode.Pure ex
         | NotReadyException src -> p1Pending <- src
@@ -16541,7 +16774,7 @@ type AsyncMemo<'T>
             p1Outcome <- AsyncPhase1Result.Phase1Failed
             p1Error <- ex
 
-        if disposed then
+        if this.HasBit AsyncMemoBits.Disposed then
             Tracer.RunEnd (graph, id, status)
         elif not (Platform.isNull (box p1Pending)) then
             phase1Status <- Status.Pending
@@ -16552,7 +16785,7 @@ type AsyncMemo<'T>
             Tracer.RunEnd (graph, id, status)
 
             if freshness <> Freshness.Clean then
-                unannounced <- true
+                this.SetBit (AsyncMemoBits.Unannounced, true)
                 graph.NoteStaleTransition ()
         elif p1Outcome = AsyncPhase1Result.Phase1Failed then
             let err =
@@ -16569,19 +16802,19 @@ type AsyncMemo<'T>
             Tracer.RunEnd (graph, id, status)
 
             if freshness <> Freshness.Clean then
-                unannounced <- true
+                this.SetBit (AsyncMemoBits.Unannounced, true)
                 graph.NoteStaleTransition ()
         elif p1Outcome = AsyncPhase1Result.EqualKey then
             phase1Status <- Status.None
             phase1PendingSource <- Platform.nil ()
             phase1Failure <- Platform.nil ()
-            owedTrailing <- false
+            this.SetBit (AsyncMemoBits.OwedTrailing, false)
             this.SyncVisibleOn ()
             this.NotifyIfMovedOn (prevStatus, prevFailure, prevPending)
             Tracer.RunEnd (graph, id, status)
 
             if freshness <> Freshness.Clean then
-                unannounced <- true
+                this.SetBit (AsyncMemoBits.Unannounced, true)
                 graph.NoteStaleTransition ()
         elif
             queued <> 0
@@ -16610,23 +16843,23 @@ type AsyncMemo<'T>
             Tracer.RunEnd (graph, id, status)
 
             if freshness <> Freshness.Clean then
-                unannounced <- true
+                this.SetBit (AsyncMemoBits.Unannounced, true)
                 graph.NoteStaleTransition ()
-        elif not scopeDirty then
+        elif not (this.HasBit AsyncMemoBits.ScopeDirty) then
             phase1Status <- Status.None
             phase1PendingSource <- Platform.nil ()
             phase1Failure <- Platform.nil ()
-            owedTrailing <- false
-            unannouncedSettle <- false
+            this.SetBit (AsyncMemoBits.OwedTrailing, false)
+            this.SetBit (AsyncMemoBits.UnannouncedSettle, false)
             keyPhase.CommitNextKey ()
             this.LaunchUntracked (prevStatus, prevFailure, prevPending)
         else
-            scopeDirty <- false
+            this.SetBit (AsyncMemoBits.ScopeDirty, false)
             keyPhase.ResetKey ()
             let before = runs
             graph.Discharge scope
 
-            if not disposed then
+            if not (this.HasBit AsyncMemoBits.Disposed) then
                 if runs = before then
                     if freshness = Freshness.Dirty then
                         Tracer.RunEnd (graph, id, status)
@@ -16635,8 +16868,8 @@ type AsyncMemo<'T>
                         phase1Status <- Status.None
                         phase1PendingSource <- Platform.nil ()
                         phase1Failure <- Platform.nil ()
-                        owedTrailing <- false
-                        unannouncedSettle <- false
+                        this.SetBit (AsyncMemoBits.OwedTrailing, false)
+                        this.SetBit (AsyncMemoBits.UnannouncedSettle, false)
                         keyPhase.CommitNextKey ()
                         this.LaunchUntracked (prevStatus, prevFailure, prevPending)
                 elif freshness = Freshness.Dirty then
@@ -16646,7 +16879,7 @@ type AsyncMemo<'T>
                     Tracer.RunEnd (graph, id, status)
 
                 if freshness = Freshness.Clean then
-                    unannounced <- false
+                    this.SetBit (AsyncMemoBits.Unannounced, false)
 
     member private this.FailLaunch(gen: int, ex: exn) =
         match policy with
@@ -16667,8 +16900,13 @@ type AsyncMemo<'T>
             status <- Status.Error
 
     member private this.Launch() =
+        let prevStatus = status
+        let prevFailure = failure
+        let prevPending = pendingSource
         freshness <- Freshness.Clean
-        unannounced <- false
+        this.SetBit (AsyncMemoBits.Unannounced, false)
+        this.SetBit (AsyncMemoBits.WokeInLaunch, false)
+        this.SetBit (AsyncMemoBits.LaunchFromReady, (prevStatus = Status.None))
         sources.BeginRun ()
 
         if not (Platform.isNull (box pendingSource)) then
@@ -16730,7 +16968,8 @@ type AsyncMemo<'T>
                             let s = compute previous token
 
                             if
-                                (violated || graph.RaisedPending)
+                                (this.HasBit AsyncMemoBits.Violated
+                                 || graph.RaisedPending)
                                 && not (Platform.isNull s)
                             then
                                 Platform.outcomeOf s |> ignore
@@ -16746,7 +16985,8 @@ type AsyncMemo<'T>
                             Platform.runFlightBodyWith (graph :> Platform.IContinuationHost) compute previous token
 
                         if
-                            (violated || graph.RaisedPending)
+                            (this.HasBit AsyncMemoBits.Violated
+                             || graph.RaisedPending)
                             && not (Platform.isNull s)
                         then
                             Platform.outcomeOf s |> ignore
@@ -16757,20 +16997,20 @@ type AsyncMemo<'T>
                         graph.LeaveHosted saved
 #endif
 
-                if violated then
+                if this.HasBit AsyncMemoBits.Violated then
                     raise (InvalidOperationException (ScopeMessages.forMode mode))
 
                 flight <- started
             finally
                 running <- running - 1
 
-                if disposed then
+                if this.HasBit AsyncMemoBits.Disposed then
                     sources.Clear (this :> IComputation)
                 else
                     sources.EndRun (this :> IComputation)
         with
-        | ex when violated ->
-            violated <- false
+        | ex when this.HasBit AsyncMemoBits.Violated ->
+            this.SetBit (AsyncMemoBits.Violated, false)
             this.FailLaunch (gen, ScopeMessages.failure mode ex)
         | NotReadyException source -> pendingSource <- source
         | ex -> this.FailLaunch (gen, ex)
@@ -16778,7 +17018,7 @@ type AsyncMemo<'T>
         if not (Platform.isNull flight) then
             let flight = flight
             Tracer.FlightStart (graph, id, gen)
-            launching <- true
+            this.SetBit (AsyncMemoBits.Launching, true)
 
             try
 #if !FABLE_COMPILER
@@ -16842,19 +17082,24 @@ type AsyncMemo<'T>
                     |> ignore
 #endif
             finally
-                launching <- false
+                this.SetBit (AsyncMemoBits.Launching, false)
 
+            this.NotifyIfMovedOn (prevStatus, prevFailure, prevPending)
             Tracer.RunEnd (graph, id, status)
         else
             this.RetireIfQuiet ()
+            this.NotifyIfMovedOn (prevStatus, prevFailure, prevPending)
             Tracer.RunEnd (graph, id, status)
 
         if freshness <> Freshness.Clean then
-            unannounced <- true
+            this.SetBit (AsyncMemoBits.Unannounced, true)
             graph.NoteStaleTransition ()
 
     member private this.EnsureCurrent() =
-        if freshness <> Freshness.Clean && not disposed then
+        if
+            freshness <> Freshness.Clean
+            && not (this.HasBit AsyncMemoBits.Disposed)
+        then
             if graph.Deferring then
                 this.Refresh ()
                 graph.ClearLastRaisedIfTop ()
@@ -16863,7 +17108,7 @@ type AsyncMemo<'T>
 
     member private this.RefreshForRead() : bool =
         freshness <> Freshness.Clean
-        && not disposed
+        && not (this.HasBit AsyncMemoBits.Disposed)
         && (if graph.Deferring then
                 this.Refresh ()
                 graph.ClearLastRaisedIfTop ()
@@ -16879,11 +17124,11 @@ type AsyncMemo<'T>
         graph.FinishPullSettle ()
         graph.Track (this :> ISource)
 
-        if freshness <> Freshness.Clean && not disposed then
-            if isSplit then
-                graph.MarkReaderCheck ()
-            else
-                graph.MarkReaderDirty ()
+        if
+            freshness <> Freshness.Clean
+            && not (this.HasBit AsyncMemoBits.Disposed)
+        then
+            graph.MarkReaderCheck ()
 
         if StatusBits.isUnready currentStatus then
             if StatusBits.isPending currentStatus then
@@ -16901,11 +17146,11 @@ type AsyncMemo<'T>
         graph.FinishPullSettle ()
         graph.Track (this :> ISource)
 
-        if freshness <> Freshness.Clean && not disposed then
-            if isSplit then
-                graph.MarkReaderCheck ()
-            else
-                graph.MarkReaderDirty ()
+        if
+            freshness <> Freshness.Clean
+            && not (this.HasBit AsyncMemoBits.Disposed)
+        then
+            graph.MarkReaderCheck ()
 
         if StatusBits.isUnready currentStatus then
             if StatusBits.isPending currentStatus then
@@ -17011,47 +17256,64 @@ type AsyncMemo<'T>
     member private this.RefreshActive() =
         graph.NoteActiveSkip ()
 
-        if checking then
+        if this.HasBit AsyncMemoBits.Checking then
             (this :> IComputation).MarkDirty()
 
     member private this.Refresh() =
-        if not checking && running = 0 then
+        if
+            not (this.HasBit AsyncMemoBits.Checking)
+            && running = 0
+        then
             if freshness = Freshness.Check then
-                Tracer.CheckStart (graph, id)
-                checking <- true
-                let before = graph.StaleTransitions
-                let mutable i = 0
-
-                while freshness = Freshness.Check && i < sources.Count do
-                    sources.RefreshSourceAt i
-
-                    if graph.ActiveSkips <> 0 then
-                        this.CheckActiveSource i
-
-                    i <- i + 1
-
                 if
-                    freshness = Freshness.Check
-                    && graph.StaleTransitions <> before
+                    not (this.HasBit AsyncMemoBits.IsSplit)
+                    && queued <> 0
+                    && (match policy with
+                        | FlightPolicy.Drop
+                        | FlightPolicy.DropWhilePending -> true
+                        | _ -> false)
                 then
-                    this.ResolveCheckAgain ()
-
-                checking <- false
-                Tracer.CheckResolved (graph, id, (freshness = Freshness.Dirty))
-
-                if freshness = Freshness.Check then
                     freshness <- Freshness.Clean
-                    unannounced <- false
+                    this.SetBit (AsyncMemoBits.Unannounced, false)
+
+                    if queued = 1 then
+                        queued <- 3
+                else
+                    Tracer.CheckStart (graph, id)
+                    this.SetBit (AsyncMemoBits.Checking, true)
+                    let before = graph.StaleTransitions
+                    let mutable i = 0
+
+                    while freshness = Freshness.Check && i < sources.Count do
+                        sources.RefreshSourceAt i
+
+                        if graph.ActiveSkips <> 0 then
+                            this.CheckActiveSource i
+
+                        i <- i + 1
+
+                    if
+                        freshness = Freshness.Check
+                        && graph.StaleTransitions <> before
+                    then
+                        this.ResolveCheckAgain ()
+
+                    this.SetBit (AsyncMemoBits.Checking, false)
+                    Tracer.CheckResolved (graph, id, (freshness = Freshness.Dirty))
+
+                    if freshness = Freshness.Check then
+                        freshness <- Freshness.Clean
+                        this.SetBit (AsyncMemoBits.Unannounced, false)
 
             if freshness = Freshness.Dirty then
                 this.Start ()
         else
             this.RefreshActive ()
 
-    member internal _.Adopt(companion: IDisposable) =
-        if disposed then
+    member internal this.Adopt(companion: IDisposable) =
+        if this.HasBit AsyncMemoBits.Disposed then
             companion.Dispose ()
-        elif isSplit then
+        elif this.HasBit AsyncMemoBits.IsSplit then
             keyPhase.Adopt companion
 
     interface IOwned with
@@ -17060,27 +17322,27 @@ type AsyncMemo<'T>
             this.Dispose ()
 
     interface IScopeHost with
-        member _.CanOwn =
-            not phase1Active
+        member this.CanOwn =
+            not (this.HasBit AsyncMemoBits.Phase1Active)
             && (not (Platform.isNull (box scope))
                 || mode = ScopeMode.Owning)
 
-        member _.Scope =
-            if phase1Active then
-                violated <- true
+        member this.Scope =
+            if this.HasBit AsyncMemoBits.Phase1Active then
+                this.SetBit (AsyncMemoBits.Violated, true)
                 raise (InvalidOperationException (ScopeMessages.forMode ScopeMode.Pure))
             elif mode = ScopeMode.Owning then
                 if Platform.isNull (box scope) then
                     scope <- new Owner (graph.Root)
                     Tracer.ScopeNew (scope, graph, id)
 
-                    if disposed then
+                    if this.HasBit AsyncMemoBits.Disposed then
                         scope.Dispose ()
 
-                scopeDirty <- true
+                this.SetBit (AsyncMemoBits.ScopeDirty, true)
                 scope
             else
-                violated <- true
+                this.SetBit (AsyncMemoBits.Violated, true)
                 raise (InvalidOperationException (ScopeMessages.forMode mode))
 
 #if RANVIER_TRACE
@@ -17128,13 +17390,15 @@ type AsyncMemo<'T>
         member this.UpdateIfNecessary() =
             this.EnsureCurrent ()
 
-        member _.IsStale = freshness <> Freshness.Clean && not disposed
+        member this.IsStale =
+            freshness <> Freshness.Clean
+            && not (this.HasBit AsyncMemoBits.Disposed)
 
-        member _.IsActive = running > 0 || checking
+        member this.IsActive = running > 0 || this.HasBit AsyncMemoBits.Checking
 
     interface IComputation with
         member this.AddSource s =
-            if not disposed then
+            if not (this.HasBit AsyncMemoBits.Disposed) then
                 sources.Add (this :> IComputation, s)
 
         member _.MovedIn(slot, handle) =
@@ -17144,37 +17408,29 @@ type AsyncMemo<'T>
             slot < sources.Cursor
 
         member this.MarkDirty() =
-            if isSplit then
-                if freshness <> Freshness.Dirty then
-                    let wasClean = freshness = Freshness.Clean
-                    freshness <- Freshness.Dirty
+            if freshness <> Freshness.Dirty then
+                let wasClean = freshness = Freshness.Clean
+                freshness <- Freshness.Dirty
 
-                    if wasClean then
-                        graph.NoteStaleTransition ()
-                        this.NotifyObserversCheck ()
-                    elif unannounced then
-                        unannounced <- false
-                        graph.NoteStaleTransition ()
-                        this.NotifyObserversCheck ()
-                elif unannounced then
-                    unannounced <- false
+                if wasClean then
                     graph.NoteStaleTransition ()
                     this.NotifyObserversCheck ()
-            elif freshness <> Freshness.Dirty || unannounced then
-                if freshness = Freshness.Clean || unannounced then
+                elif this.HasBit AsyncMemoBits.Unannounced then
+                    this.SetBit (AsyncMemoBits.Unannounced, false)
                     graph.NoteStaleTransition ()
-
-                freshness <- Freshness.Dirty
-                unannounced <- false
-                this.NotifyObserversDirty ()
+                    this.NotifyObserversCheck ()
+            elif this.HasBit AsyncMemoBits.Unannounced then
+                this.SetBit (AsyncMemoBits.Unannounced, false)
+                graph.NoteStaleTransition ()
+                this.NotifyObserversCheck ()
 
         member this.MarkCheck() =
             if freshness = Freshness.Clean then
                 freshness <- Freshness.Check
-                unannounced <- false
+                this.SetBit (AsyncMemoBits.Unannounced, false)
                 this.NotifyObserversCheck ()
-            elif unannounced then
-                unannounced <- false
+            elif this.HasBit AsyncMemoBits.Unannounced then
+                this.SetBit (AsyncMemoBits.Unannounced, false)
                 graph.NoteStaleTransition ()
                 this.NotifyObserversCheck ()
 
@@ -17182,8 +17438,8 @@ type AsyncMemo<'T>
         graph.Entered (
             "Disposing a node",
             fun () ->
-                if not disposed then
-                    disposed <- true
+                if not (this.HasBit AsyncMemoBits.Disposed) then
+                    this.SetBit (AsyncMemoBits.Disposed, true)
                     Tracer.NodeDispose (graph, id)
 
                     if not (Platform.isNull link) then
@@ -17192,11 +17448,11 @@ type AsyncMemo<'T>
 
                     this.DetachSources ()
 
-                    if isSplit then
+                    if this.HasBit AsyncMemoBits.IsSplit then
                         keyPhase.DisposeAdopted ()
 
                     if not (Platform.isNull (box scope)) then
-                        scopeDirty <- false
+                        this.SetBit (AsyncMemoBits.ScopeDirty, false)
                         graph.Retire scope
 
                     if not (Platform.isNull cts) then
@@ -17209,7 +17465,7 @@ type AsyncMemo<'T>
                         pendingSource <- Platform.nil ()
                         phase1PendingSource <- Platform.nil ()
                         phase1Status <- Status.None
-                        owedTrailing <- false
+                        this.SetBit (AsyncMemoBits.OwedTrailing, false)
 
                         failure <- Failure (ObjectDisposedException (this.GetType().Name), (this :> INode))
                         status <- Status.Error
@@ -17242,7 +17498,10 @@ type AsyncMemo<'T>
     interface IPreviousSource<'T> with
         member this.Settled position =
 #if FABLE_COMPILER
-            if disposed || applied >= position then
+            if
+                this.HasBit AsyncMemoBits.Disposed
+                || applied >= position
+            then
                 this.SettledNow ()
             else
                 if Platform.isNull waiters then
@@ -17258,7 +17517,10 @@ type AsyncMemo<'T>
                     Platform.deferredTask waiter
 #else
             lock this (fun () ->
-                if disposed || applied >= position then
+                if
+                    this.HasBit AsyncMemoBits.Disposed
+                    || applied >= position
+                then
                     this.SettledNow ()
                 else
                     if Platform.isNull waiters then
@@ -17361,7 +17623,7 @@ type AsyncMemo<'T>
     member internal _.Graph = graph
 
     member inline internal _.Failure = failure
-    member inline internal _.IsSplit = isSplit
+    member inline internal this.IsSplit = this.HasBit AsyncMemoBits.IsSplit
 
 // Public constructors live in an intrinsic augmentation to avoid `init@` checks on every member.
 #if !FABLE_COMPILER
@@ -17373,7 +17635,8 @@ type AsyncMemo<'T> with
             (fun previous token -> compute.Invoke (previous, token)),
             Platform.nil (),
             ScopeMode.PureAsync,
-            graph.Options.FlightPolicy
+            graph.Options.FlightPolicy,
+            graph.EncodedComparer<'T>()
         )
 
         then this.Attach ()
@@ -17385,7 +17648,8 @@ type AsyncMemo<'T> with
             (fun previous token -> compute.Invoke (previous, token)),
             Platform.nil (),
             (if owning then ScopeMode.Owning else ScopeMode.PureAsync),
-            graph.Options.FlightPolicy
+            graph.Options.FlightPolicy,
+            graph.EncodedComparer<'T>()
         )
 
         then this.Attach ()

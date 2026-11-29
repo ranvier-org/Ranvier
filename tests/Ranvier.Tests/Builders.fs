@@ -260,7 +260,7 @@ let tests =
                 let proj = g.Run (fun () -> createProjection fst snd (fun () -> itemsSig.Value))
 
                 let at1 = Projection.at 1 proj :> IReactive<string>
-                let tryMissing = Projection.tryAt 99 proj :> IReactive<string option>
+                let tryMissing = Projection.tryAt 99 proj :> IReactive<string voption>
                 let keysDesc = Projection.keys proj :> IReactive<int[]>
 
                 Expect.isTrue (obj.ReferenceEquals (at1.Graph, g)) "Projection.at Graph without Activate"
@@ -272,7 +272,7 @@ let tests =
                 let mKeys = Make.Memo (g, (fun _ -> keysDesc.ReadTracked ()))
 
                 Expect.equal mAt1.Value "a" "Projection.at reads existing row"
-                Expect.equal mTry99.Value None "Projection.tryAt returns None for absent key"
+                Expect.equal mTry99.Value ValueNone "Projection.tryAt returns ValueNone for absent key"
                 Expect.sequenceEqual mKeys.Value [ 1; 2 ] "Projection.keys reads key array"
 
                 let atMissing = Projection.at 99 proj :> IReactive<string>
@@ -285,10 +285,10 @@ let tests =
 
                 itemsSig.Value <- [ (1, "a2"); (2, "b"); (99, "z") ]
                 Expect.equal mAt1.Value "a2" "Projection.at tracks row edits"
-                Expect.equal mTry99.Value (Some "z") "Projection.tryAt tracks key addition"
+                Expect.equal mTry99.Value (ValueSome "z") "Projection.tryAt tracks key addition"
                 Expect.sequenceEqual mKeys.Value [ 1; 2; 99 ] "Projection.keys tracks membership changes"
 
-                // Lookup.tryAt on unread key returns None untracked without creating a cell
+                // Lookup.tryAt on unread key returns ValueNone untracked without creating a cell
                 let mapSig = Signal (g, Map.ofList [ ("k1", 10); ("k2", 20) ])
 
                 let lookup =
@@ -307,7 +307,7 @@ let tests =
                                 })
                             (fun () -> mapSig.Value))
 
-                let lTry1 = Lookup.tryAt "k1" lookup :> IReactive<int option>
+                let lTry1 = Lookup.tryAt "k1" lookup :> IReactive<int voption>
                 let lAt1 = Lookup.at "k1" lookup :> IReactive<int>
 
                 Expect.isTrue (obj.ReferenceEquals (lTry1.Graph, g)) "Lookup.tryAt Graph without Activate"
@@ -323,13 +323,13 @@ let tests =
                             lTry1.ReadTracked ())
                     )
 
-                Expect.equal mTryCold.Value None "Lookup.tryAt returns None when no cell exists"
+                Expect.equal mTryCold.Value ValueNone "Lookup.tryAt returns ValueNone when no cell exists"
                 Expect.equal lookup.CellCount 0 "Lookup.tryAt creates no cell on cold key"
 
-                // Updating mapSig does NOT wake mTryCold because None was untracked!
+                // Updating mapSig does NOT wake mTryCold because ValueNone was untracked!
                 mapSig.Value <- Map.ofList [ ("k1", 15); ("k2", 20) ]
-                Expect.equal mTryCold.Value None "Lookup.tryAt remains None untracked while no cell exists"
-                Expect.equal unreadMemoRuns.Value 1 "Lookup.tryAt untracked None did not subscribe"
+                Expect.equal mTryCold.Value ValueNone "Lookup.tryAt remains ValueNone untracked while no cell exists"
+                Expect.equal unreadMemoRuns.Value 1 "Lookup.tryAt untracked ValueNone did not subscribe"
                 Expect.equal lookup.CellCount 0 "still zero cells"
 
                 // Lookup.at creates the cell and tracks it
@@ -337,13 +337,13 @@ let tests =
                 Expect.equal mAt1.Value 15 "Lookup.at creates and reads live cell"
                 Expect.equal lookup.CellCount 1 "Lookup.at created 1 cell"
 
-                // Now Lookup.tryAt on the live cell returns Some 15 tracked!
+                // Now Lookup.tryAt on the live cell returns ValueSome 15 tracked!
                 let mTryLive = Make.Memo (g, (fun _ -> lTry1.ReadTracked ()))
-                Expect.equal mTryLive.Value (Some 15) "Lookup.tryAt reads Some on live cell"
+                Expect.equal mTryLive.Value (ValueSome 15) "Lookup.tryAt reads ValueSome on live cell"
 
                 mapSig.Value <- Map.ofList [ ("k1", 25); ("k2", 20) ]
                 Expect.equal mAt1.Value 25 "Lookup.at tracks cell update"
-                Expect.equal mTryLive.Value (Some 25) "Lookup.tryAt tracks live cell update"
+                Expect.equal mTryLive.Value (ValueSome 25) "Lookup.tryAt tracks live cell update"
 
                 // KeyedCollection descriptors delegate to collection.Rows
                 let kc = g.Run (fun () -> createKeyedCollection fst)
@@ -351,7 +351,7 @@ let tests =
                 kc.AddOrUpdate (2, "two")
 
                 let kcAt1 = KeyedCollection.at 1 kc :> IReactive<int * string>
-                let kcTry3 = KeyedCollection.tryAt 3 kc :> IReactive<(int * string) option>
+                let kcTry3 = KeyedCollection.tryAt 3 kc :> IReactive<(int * string) voption>
                 let kcKeys = KeyedCollection.keys kc :> IReactive<int[]>
 
                 Expect.isTrue (obj.ReferenceEquals (kcAt1.Graph, g)) "KeyedCollection.at Graph"
@@ -363,11 +363,11 @@ let tests =
                 let mKcKeys = Make.Memo (g, (fun _ -> kcKeys.ReadTracked ()))
 
                 Expect.equal mKcAt.Value (1, "one") "KeyedCollection.at initial"
-                Expect.equal mKcTry.Value None "KeyedCollection.tryAt missing"
+                Expect.equal mKcTry.Value ValueNone "KeyedCollection.tryAt missing"
                 Expect.sequenceEqual mKcKeys.Value [ 1; 2 ] "KeyedCollection.keys initial"
 
                 kc.AddOrUpdate (3, "three")
-                Expect.equal mKcTry.Value (Some (3, "three")) "KeyedCollection.tryAt after upsert"
+                Expect.equal mKcTry.Value (ValueSome (3, "three")) "KeyedCollection.tryAt after upsert"
                 Expect.sequenceEqual mKcKeys.Value [ 1; 2; 3 ] "KeyedCollection.keys after upsert"
             }
 
@@ -1057,13 +1057,13 @@ let tests =
                 kc.AddOrUpdate (1, "one")
                 kc.AddOrUpdate (2, "two")
                 let kcAt2 = KeyedCollection.at 2 kc :> IReactive<int * string>
-                let kcTry2 = KeyedCollection.tryAt 2 kc :> IReactive<(int * string) option>
+                let kcTry2 = KeyedCollection.tryAt 2 kc :> IReactive<(int * string) voption>
                 let kcKeys = KeyedCollection.keys kc :> IReactive<int[]>
 
                 Expect.equal (kcAt2.ReadTracked ()) (2, "two") "KeyedCollection.at present"
                 Expect.isTrue (kc.Remove 2) "remove key 2"
                 Expect.throwsT<KeyNotFoundException> (fun () -> kcAt2.ReadTracked () |> ignore) "KeyedCollection.at raises after Remove"
-                Expect.equal (kcTry2.ReadTracked ()) None "KeyedCollection.tryAt None after Remove"
+                Expect.equal (kcTry2.ReadTracked ()) ValueNone "KeyedCollection.tryAt ValueNone after Remove"
                 Expect.sequenceEqual (kcKeys.ReadTracked ()) [ 1 ] "KeyedCollection.keys after Remove"
 
                 kc.Clear ()
@@ -1130,18 +1130,18 @@ let tests =
                 let mProjAt = memo { let! v = proj |> Projection.at 1 in return v + "!" }
 
                 let mProjTry =
-                    memo { let! v = proj |> Projection.tryAt 9 in return Option.defaultValue "miss" v }
+                    memo { let! v = proj |> Projection.tryAt 9 in return ValueOption.defaultValue "miss" v }
 
                 let mProjKeys = memo { let! ks = proj |> Projection.keys in return ks.Length }
                 let mLkpAt = memo { let! v = lkp |> Lookup.at 5 in return v * 2 }
 
                 let mLkpTry =
-                    memo { let! v = lkp |> Lookup.tryAt 99 in return Option.defaultValue -1 v }
+                    memo { let! v = lkp |> Lookup.tryAt 99 in return ValueOption.defaultValue -1 v }
 
                 let mKcAt = memo { let! (_, v) = kc |> KeyedCollection.at 1 in return v }
 
                 let mKcTry =
-                    memo { let! opt = kc |> KeyedCollection.tryAt 2 in return Option.isSome opt }
+                    memo { let! opt = kc |> KeyedCollection.tryAt 2 in return ValueOption.isSome opt }
 
                 let mKcKeys = memo { let! ks = kc |> KeyedCollection.keys in return ks.Length }
 
@@ -1362,7 +1362,7 @@ let tests =
                         and! b = mB
                         and! c = proj |> Projection.tryAt 1
                         and! d = lkp |> Lookup.at 3
-                        return a + b + (Option.defaultValue 0 c) + d
+                        return a + b + (ValueOption.defaultValue 0 c) + d
                     }
 
                 Expect.equal m4Way.Value 135 "4-way heterogeneous and!"
@@ -1616,8 +1616,8 @@ let tests =
                 let matchMemo =
                     memo {
                         match! proj |> Projection.tryAt 2 with
-                        | None -> return "none"
-                        | Some name ->
+                        | ValueNone -> return "none"
+                        | ValueSome name ->
                             let! o = owners |> Lookup.at name
                             // fsharpanalyzer: ignore-line-next RAN016
                             return $"{name}:{o}:{stray.Value}"
@@ -6285,4 +6285,252 @@ let tests =
                     "capturing dispatch CEs allocate at most the single 24 B step closure per block (0 DispatchBuilder / Func<'T> / RunInGraph wrappers)"
 #endif
                 Expect.isTrue (inlineTicks >= 192) "inline dispatches executed"
+
+            testCaseAsync
+                "Batch 1 1.0 API lock: ReadOnlySignal, asyncMemo comparer header, and Projection/Lookup/MemoTable TryGet vs TryRead symmetry"
+            <| async {
+                use g = new Graph ()
+
+                // 1. ReadOnlySignal capability handle, combinators, and CE static fusion without Activate
+                let s1 = Signal<int>(g, 10)
+                let s2 = Signal<int>(g, 20)
+                let ro1 = s1.AsReadOnly ()
+                let ro2 = Signal.readOnly s2
+
+                Expect.equal ro1.Id (s1 :> INode).Id "ReadOnlySignal.Id matches underlying Signal"
+                Expect.equal ro1.Status (s1 :> INode).Status "ReadOnlySignal.Status matches underlying Signal"
+                Expect.isTrue (obj.ReferenceEquals (ro1.Graph, g)) "ReadOnlySignal.Graph matches underlying Signal"
+                Expect.equal ro1.Value 10 "ReadOnlySignal.Value"
+                Expect.equal ro1.Peek 10 "ReadOnlySignal.Peek"
+                Expect.equal ro1.TryValue (Ready 10) "ReadOnlySignal.TryValue"
+                Expect.equal (ReadOnlySignal.get ro1) 10 "ReadOnlySignal.get"
+                Expect.equal (ReadOnlySignal.peek ro1) 10 "ReadOnlySignal.peek"
+                Expect.equal (ReadOnlySignal.tryRead ro1) (Ready 10) "ReadOnlySignal.tryRead"
+
+                let mRoMap = ReadOnlySignal.map ((+) 1) ro1
+                let mRoMap2 = ReadOnlySignal.map2 (+) ro1 ro2
+                let mRoZip = ReadOnlySignal.zip ro1 ro2
+                let mInnerA = Make.Memo (g, fun _ -> s1.Value * 10)
+                let mInnerB = Make.Memo (g, fun _ -> s2.Value * 10)
+
+                let mRoBind =
+                    ReadOnlySignal.bind (fun v -> if v <= 10 then mInnerA else mInnerB) ro1
+
+                let ceRo1 = memo { let! x = ro1 in return x + 5 }
+                let ceRoChain = memo { let! y = ceRo1 in return y * 2 }
+
+                let ceRoPair =
+                    memo {
+                        let! a = ro1
+                        and! b = ro2
+                        return a + b
+                    }
+
+                let ceRoBind =
+                    memo { let! x = ro1 in if x <= 10 then return! mInnerA else return! mInnerB }
+
+                let ceRoTry =
+                    memo {
+                        match! tryRead ro1 with
+                        | Ready v -> return v + 1
+                        | _ -> return -1
+                    }
+
+#if !RANVIER_TRACE
+                Expect.equal ceRoChain.Value 30 "CE fused chain over ReadOnlySignal"
+                Expect.equal ceRo1.ObserverCount 0 "ReadOnlySignal unwrapped onto fusible FusedSignalMap1"
+#endif
+                Expect.equal mRoMap.Value 11 "ReadOnlySignal.map"
+                Expect.equal mRoMap2.Value 30 "ReadOnlySignal.map2"
+                Expect.equal mRoZip.Value (10, 20) "ReadOnlySignal.zip"
+                Expect.equal mRoBind.Value 100 "ReadOnlySignal.bind initial"
+                Expect.equal ceRoPair.Value 30 "CE 2-way ReadOnlySignal and!"
+                Expect.equal ceRoBind.Value 100 "CE return! over ReadOnlySignal"
+                Expect.equal ceRoTry.Value 11 "CE tryRead over ReadOnlySignal"
+
+                s1 |> Signal.update ((+) 5)
+                Expect.equal ceRoChain.Value 40 "Signal.update propagates through ReadOnlySignal chain"
+                Expect.equal mRoBind.Value 200 "ReadOnlySignal.bind switched inner memo"
+                Expect.equal ceRoBind.Value 200 "CE return! over ReadOnlySignal switched inner memo"
+
+                let nullSig = Unchecked.defaultof<Signal<int>>
+                let defRo = Unchecked.defaultof<ReadOnlySignal<int>>
+                Expect.throwsT<ArgumentNullException> (fun () -> Signal.readOnly nullSig |> ignore) "Signal.readOnly null"
+                Expect.throwsT<ArgumentNullException> (fun () -> ReadOnlySignal.get defRo |> ignore) "ReadOnlySignal.get default"
+                Expect.throwsT<ArgumentNullException> (fun () -> ReadOnlySignal.map id defRo |> ignore) "ReadOnlySignal.map default"
+                Expect.throwsT<ArgumentNullException> (fun () -> ReadOnlySignal.map2 (+) ro1 defRo |> ignore) "ReadOnlySignal.map2 default"
+                Expect.throwsT<ArgumentNullException> (fun () -> ReadOnlySignal.zip ro1 defRo |> ignore) "ReadOnlySignal.zip default"
+
+                Expect.throwsT<ArgumentNullException>
+                    (fun () ->
+                        ReadOnlySignal.bind (fun _ -> mInnerA) defRo
+                        |> ignore)
+                    "ReadOnlySignal.bind default"
+
+                // 2. asyncMemo CE comparer header (pure, owning, policy+comparer, comparer+policy, timed+comparer, dynamic)
+                use _ = g.Activate ()
+                let parityCmp = comparer (fun (a: int) b -> (a &&& 1) = (b &&& 1))
+                let amSig = createSignal 2
+                let manClock = ManualClock ()
+
+                let amStaticCmp =
+                    asyncMemo {
+                        comparer parityCmp
+                        let! x = amSig
+                        return! completed x
+                    }
+
+                let amPolCmp =
+                    asyncMemo {
+                        policy FlightPolicy.KeepLatest
+                        comparer parityCmp
+                        owning
+                        let! x = amSig
+                        return! completed (x + 2)
+                    }
+
+                let amCmpPol =
+                    asyncMemo {
+                        comparer parityCmp
+                        policy FlightPolicy.Queue
+                        let! x = amSig
+                        return x + 4
+                    }
+
+                let amTimedCmp =
+                    asyncMemo {
+                        debounce (TimeSpan.FromMilliseconds 20.)
+                        clock manClock
+                        comparer parityCmp
+                        let! x = amSig
+                        return! completed x
+                    }
+
+                let amDynCmp =
+                    asyncMemo {
+                        comparer parityCmp
+
+                        if true then
+                            let! x = amSig
+                            return! completed x
+                        else
+                            return 0
+                    }
+
+                let seenStatic = ResizeArray<int>()
+                let seenDyn = ResizeArray<int>()
+
+                createEffect (fun () ->
+                    match amStaticCmp.TryValue with
+                    | Ready v -> seenStatic.Add v
+                    | _ -> ())
+
+                createEffect (fun () ->
+                    match amDynCmp.TryValue with
+                    | Ready v -> seenDyn.Add v
+                    | _ -> ())
+
+                amPolCmp.TryValue |> ignore
+                amCmpPol.TryValue |> ignore
+                amTimedCmp.TryValue |> ignore
+                do! drained ()
+
+                amSig.Value <- 4
+                manClock.AdvanceTo 20.
+                amPolCmp.TryValue |> ignore
+                amCmpPol.TryValue |> ignore
+                amTimedCmp.TryValue |> ignore
+                do! drained ()
+#if !FABLE_COMPILER
+                Expect.sequenceEqual seenStatic [ 2 ] "asyncMemo static comparer suppressed even->even wake"
+                Expect.sequenceEqual seenDyn [ 2 ] "asyncMemo dynamic comparer suppressed even->even wake"
+#endif
+                amSig.Value <- 5
+                manClock.AdvanceTo 40.
+                do! drained ()
+                Expect.equal seenStatic[seenStatic.Count - 1] 5 "asyncMemo static comparer woke on odd"
+                Expect.equal seenDyn[seenDyn.Count - 1] 5 "asyncMemo dynamic comparer woke on odd"
+
+                // 3. Projection, KeyedCollection, Lookup, and MemoTable TryGet vs TryRead + tryAt + tryRead symmetry
+                let rowGate = createAsyncSource<int>()
+                let failRow2 = createSignal false
+                let itemsSig = createSignal [ 1; 2 ]
+
+                let proj =
+                    createProjection id id (fun () -> itemsSig.Value)
+                    |> Projection.mapWith (fun k readItem ->
+                        row {
+                            let! v = readItem
+                            let! shouldFail = failRow2
+
+                            if k = 1 then
+                                let! gVal = rowGate
+                                return v + gVal
+                            elif shouldFail && k = 2 then
+                                return invalidOp "row2 boom"
+                            else
+                                return v * 10
+                        })
+
+                Expect.equal (Projection.tryRead 1 proj) Pending "Projection.tryRead Pending while row 1 awaits rowGate"
+                Expect.equal (Projection.tryRead 2 proj) (Ready (ValueSome 20)) "Projection.tryRead Ready (ValueSome 20) on settled row 2"
+                Expect.equal (Projection.tryRead 99 proj) (Ready ValueNone) "Projection.tryRead Ready ValueNone on absent key"
+                Expect.equal (Projection.tryGet 2 proj) (ValueSome 20) "Projection.tryGet ValueSome"
+                Expect.equal (Projection.tryGet 99 proj) ValueNone "Projection.tryGet ValueNone"
+
+                let atMissingRead = memo { let! r = tryRead (proj |> Projection.at 99) in return r }
+
+                let tryAtPendingRead =
+                    memo { let! r = tryRead (proj |> Projection.tryAt 1) in return r }
+
+                match atMissingRead.Value with
+                | Failed (:? KeyNotFoundException) -> ()
+                | other -> failtestf "expected Failed KeyNotFoundException on tryRead (Projection.at 99), got %A" other
+
+                Expect.equal tryAtPendingRead.Value Pending "tryRead (Projection.tryAt 1) is Pending"
+                rowGate.Settle 100
+                Expect.equal tryAtPendingRead.Value (Ready (ValueSome 101)) "tryRead (Projection.tryAt 1) settled to Ready (ValueSome 101)"
+
+                failRow2.Value <- true
+
+                match Projection.tryRead 2 proj with
+                | Failed ex -> Expect.equal ex.Message "row2 boom" "Projection.tryRead surfaces row failure"
+                | other -> failtestf "expected Failed row2 boom, got %A" other
+
+                let lkpGate = createAsyncSource<int>()
+                let useLkpGate = createSignal true
+
+                let lkp =
+                    createLookup (fun baseVal k -> if k < 0 then invalidOp "neg key" else baseVal + k) (fun _ _ -> [ 1; 2 ]) (fun () ->
+                        if useLkpGate.Value then lkpGate.Value else 10)
+
+                Expect.equal (Lookup.tryGet 1 lkp) ValueNone "Lookup.tryGet cold key is ValueNone without cell creation"
+                Expect.equal lkp.CellCount 0 "Lookup.tryGet created zero cells"
+
+                let coldTryRead = memo { let! r = tryRead (lkp |> Lookup.tryAt 1) in return r }
+                Expect.equal coldTryRead.Value (Ready ValueNone) "tryRead (Lookup.tryAt) on cold key is Ready ValueNone"
+                Expect.equal lkp.CellCount 0 "tryRead (Lookup.tryAt) created zero cells"
+
+                Expect.equal (Lookup.tryRead 1 lkp) Pending "Lookup.tryRead creates cell and surfaces Pending"
+                Expect.equal (Lookup.tryRead -1 lkp) Pending "upstream pending dominates per-key compute"
+                lkpGate.Settle 50
+                Expect.equal (Lookup.tryRead 1 lkp) (Ready 51) "Lookup.tryRead settled to Ready 51"
+
+                match Lookup.tryRead -1 lkp with
+                | Failed ex -> Expect.equal ex.Message "neg key" "Lookup.tryRead surfaces cell failure without throwing"
+                | other -> failtestf "expected Failed neg key, got %A" other
+
+                lkp.Dispose ()
+                Expect.throwsT<ObjectDisposedException> (fun () -> lkp.TryRead 1 |> ignore) "disposed Lookup.TryRead raises ObjectDisposedException"
+
+                let tbl = createMemoTable 4 (fun k -> if k < 0 then invalidOp "tbl boom" else k * 3)
+                Expect.equal (MemoTable.tryGet 5 tbl) ValueNone "MemoTable.tryGet cold key is ValueNone"
+                Expect.equal tbl.SlotCount 0 "MemoTable.tryGet allocated zero slots"
+                Expect.equal (MemoTable.tryRead 5 tbl) (Ready 15) "MemoTable.tryRead creates slot and returns Ready 15"
+                Expect.equal (MemoTable.tryGet 5 tbl) (ValueSome 15) "MemoTable.tryGet live slot returns ValueSome 15"
+
+                match MemoTable.tryRead -2 tbl with
+                | Failed ex -> Expect.equal ex.Message "tbl boom" "MemoTable.tryRead captures failure"
+                | other -> failtestf "expected Failed tbl boom, got %A" other
+            }
         ]

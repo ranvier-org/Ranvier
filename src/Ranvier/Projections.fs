@@ -1969,10 +1969,10 @@ type Projection<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
             this.GetRow (key, false)
 
     /// <summary>
-    /// <c>Get</c>, with <c>None</c> for an absent key. A pending or failed row raises as
+    /// <c>Get</c>, with <c>ValueNone</c> for an absent key. A pending or failed row raises as
     /// <c>Get</c> does.
     /// </summary>
-    member this.TryGet(key: 'K) : 'V option =
+    member this.TryGet(key: 'K) : 'V voption =
         graph.Track (beacon :> ISource)
 
         try
@@ -1987,9 +1987,115 @@ type Projection<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
 
         if Platform.isNull entry then
             this.TrackAbsent ()
-            None
+            ValueNone
         else
-            Some (this.ReadRow entry)
+            ValueSome (this.ReadRow entry)
+
+    member private this.ReadRowTryEntry(entry: RowEntry<'K, 'V>) : Reading<'V> =
+        if
+            Platform.isNull (box entry.Row)
+            && Platform.isNull this.OnceValue
+        then
+            Failed (ProjectionFailures.underConstruction entry.Key)
+        elif Platform.isNull (box entry.Row) then
+            graph.Track (keys :> ISource)
+
+            if not observed && keys.ObserverCount > 0 then
+                this.MarkObserved ()
+
+            try
+                Ready (this.OnceValue.Invoke entry)
+            with
+            | NotReadyException _ as ex ->
+                linkAwaited ex
+                Pending
+            | ex -> Failed ex
+        else
+            try
+                match entry.Row.TryValue with
+                | Ready v -> Ready v
+                | Pending ->
+                    let pending = entry.Row.PendingSource
+
+                    let awaited =
+                        if Platform.isNull (box pending) then
+                            entry.Row :> INode
+                        else
+                            pending
+
+                    match Awaited.source awaited with
+                    | ValueSome source -> graph.Track source
+                    | ValueNone -> ()
+
+                    Pending
+                | Failed ex -> Failed ex
+            finally
+                if not observed && rowObserved entry then
+                    this.MarkObserved ()
+
+    /// <summary>
+    /// Non-throwing tracked read of <c>key</c>, returning <c>Ready (ValueSome v)</c> when present and settled,
+    /// <c>Ready ValueNone</c> when absent, <c>Pending</c> while the pass or row is suspended, or <c>Failed ex</c>
+    /// when the pass or row failed.
+    /// </summary>
+    member this.TryRead(key: 'K) : Reading<'V voption> =
+        if disposed && this.GetRaisesDisposed then
+            raise (ObjectDisposedException "The projection was disposed.")
+
+        graph.Track (beacon :> ISource)
+
+        let mutable passErr: exn = Platform.nil ()
+
+        try
+            this.EnsureCurrent ()
+        with ex ->
+            this.TrackRow key
+            linkAwaited ex
+            passErr <- ex
+
+        if not (Platform.isNull passErr) then
+            match passErr with
+            | NotReadyException _ -> Pending
+            | ex -> Failed ex
+        else
+            let entry = entries.Find key
+
+            if Platform.isNull entry then
+                this.TrackAbsent ()
+                Ready ValueNone
+            else
+                match this.ReadRowTryEntry entry with
+                | Ready v -> Ready (ValueSome v)
+                | Pending -> Pending
+                | Failed ex -> Failed ex
+
+    member internal this.TryReadPresent(key: 'K) : Reading<'V> =
+        if disposed && this.GetRaisesDisposed then
+            raise (ObjectDisposedException "The projection was disposed.")
+
+        graph.Track (beacon :> ISource)
+
+        let mutable passErr: exn = Platform.nil ()
+
+        try
+            this.EnsureCurrent ()
+        with ex ->
+            this.TrackRow key
+            linkAwaited ex
+            passErr <- ex
+
+        if not (Platform.isNull passErr) then
+            match passErr with
+            | NotReadyException _ -> Pending
+            | ex -> Failed ex
+        else
+            let entry = this.FindEntry key
+
+            if Platform.isNull entry then
+                this.TrackAbsent ()
+                Failed (KeyNotFoundException ("The projection has no key " + string key + ".") :> exn)
+            else
+                this.ReadRowTryEntry entry
 
 #if !FABLE_COMPILER
     /// <summary>
@@ -1997,10 +2103,10 @@ type Projection<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
     /// </summary>
     member this.TryGetValue(key: 'K, [<System.Runtime.InteropServices.Out>] value: byref<'V>) : bool =
         match this.TryGet key with
-        | Some found ->
+        | ValueSome found ->
             value <- found
             true
-        | None ->
+        | ValueNone ->
             value <- Unchecked.defaultof<'V>
             false
 #endif
@@ -3873,6 +3979,13 @@ type internal LookupCell<'V>(graph: Graph, equal: IEqualityComparer<'V>, orphane
 
         value
 
+    member this.ReadTry() : Reading<'V> =
+        graph.Track (this :> ISource)
+
+        if pending then Pending
+        elif not (Platform.isNull failure) then Failed failure.Error
+        else Ready value
+
     /// <summary>
     /// Stores <c>v</c>, notifying readers when it differs from the stored value. Returns false when the comparer throws:
     /// the cell then fails with the comparer's exception and keeps its value.
@@ -4328,7 +4441,7 @@ type Lookup<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
     /// </remarks>
     member this.Get(key: 'K) : 'V =
         if disposed then
-            raise (ObjectDisposedException (this.GetType().Name))
+            raise (ObjectDisposedException (nameof Lookup))
 
         graph.EnterPull ()
 
@@ -4355,12 +4468,12 @@ type Lookup<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
 
     /// <summary>
     /// The value at <c>key</c> if its cell is live, as a tracked read of that cell.
-    /// A key without a live cell returns <c>None</c> untracked, and creates no cell.
+    /// A key without a live cell returns <c>ValueNone</c> untracked, and creates no cell.
     /// Raises <c>ObjectDisposedException</c> once the lookup is disposed.
     /// </summary>
-    member this.TryGet(key: 'K) : 'V option =
+    member this.TryGet(key: 'K) : 'V voption =
         if disposed then
-            raise (ObjectDisposedException (this.GetType().Name))
+            raise (ObjectDisposedException (nameof Lookup))
 
         graph.EnterPull ()
 
@@ -4370,9 +4483,62 @@ type Lookup<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
             let cell = cells.Find key
 
             if Platform.isNull (box cell) then
-                None
+                ValueNone
             else
-                Some (cell.Read ())
+                ValueSome (cell.Read ())
+        finally
+            graph.ExitPull ()
+
+    /// <summary>
+    /// Non-throwing tracked read of <c>key</c>'s cell, creating the cell on first read and returning
+    /// <c>Ready</c>, <c>Pending</c>, or <c>Failed</c>. Raises <c>ObjectDisposedException</c> once the
+    /// lookup is disposed.
+    /// </summary>
+    member this.TryRead(key: 'K) : Reading<'V> =
+        if disposed then
+            raise (ObjectDisposedException (nameof Lookup))
+
+        graph.EnterPull ()
+
+        try
+            this.EvictExcept key
+            this.Source.Refresh ()
+
+            let existing = cells.Find key
+
+            if not (Platform.isNull (box existing)) then
+                existing.ReadTry ()
+            else
+                let cell = this.NewCell key
+                cells.Set (key, cell)
+                this.Recompute (key, cell)
+
+                try
+                    cell.ReadTry ()
+                finally
+                    if cell.ObserverCount = 0 then
+                        orphans.Add key |> ignore
+        finally
+            graph.ExitPull ()
+
+    member internal this.TryReadExisting(key: 'K) : Reading<'V voption> =
+        if disposed then
+            raise (ObjectDisposedException (nameof Lookup))
+
+        graph.EnterPull ()
+
+        try
+            this.Source.Refresh ()
+
+            let cell = cells.Find key
+
+            if Platform.isNull (box cell) then
+                Ready ValueNone
+            else
+                match cell.ReadTry () with
+                | Ready v -> Ready (ValueSome v)
+                | Pending -> Pending
+                | Failed ex -> Failed ex
         finally
             graph.ExitPull ()
 
@@ -4382,10 +4548,10 @@ type Lookup<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
     /// </summary>
     member this.TryGetValue(key: 'K, [<System.Runtime.InteropServices.Out>] value: byref<'V>) : bool =
         match this.TryGet key with
-        | Some found ->
+        | ValueSome found ->
             value <- found
             true
-        | None ->
+        | ValueNone ->
             value <- Unchecked.defaultof<'V>
             false
 #endif

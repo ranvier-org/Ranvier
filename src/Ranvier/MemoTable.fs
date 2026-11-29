@@ -702,11 +702,12 @@ type MemoTable<'K, 'V when 'K: equality>
             this.GetSlow (key, Unchecked.defaultof<_>)
 
     /// <summary>
-    /// Non-throwing tracked read of <c>key</c>, returning <c>Ready</c>, <c>Pending</c>, or <c>Failed</c>.
-    /// Raises <see cref="T:System.ObjectDisposedException"/> if the table itself has been disposed.
+    /// Non-throwing tracked read of <c>key</c>, creating and evaluating its slot on demand and returning
+    /// <c>Ready</c>, <c>Pending</c>, or <c>Failed</c>. Raises <see cref="T:System.ObjectDisposedException"/> if the
+    /// table itself has been disposed.
     /// </summary>
     [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
-    member this.TryGet(key: 'K) : Reading<'V> =
+    member this.TryRead(key: 'K) : Reading<'V> =
         if disposed then
             this.ThrowDisposed ()
 
@@ -718,9 +719,9 @@ type MemoTable<'K, 'V when 'K: equality>
                 graph.Track (slot.Node :> ISource)
                 Ready slot.Value
             else
-                this.TryGetSlow (key, slot)
+                this.TryReadSlow (key, slot)
         else
-            this.TryGetSlow (key, Unchecked.defaultof<_>)
+            this.TryReadSlow (key, Unchecked.defaultof<_>)
 
     [<MethodImpl(MethodImplOptions.NoInlining)>]
     member private _.ThrowDisposed<'R>() : 'R =
@@ -851,7 +852,7 @@ type MemoTable<'K, 'V when 'K: equality>
                             this.TrimDormant ()
 
     [<MethodImpl(MethodImplOptions.NoInlining)>]
-    member private this.TryGetSlow(key: 'K, existing: TableSlot<'K, 'V>) : Reading<'V> =
+    member private this.TryReadSlow(key: 'K, existing: TableSlot<'K, 'V>) : Reading<'V> =
         if
             not (obj.ReferenceEquals (existing, null))
             && existing.IsActiveOrRefilling
@@ -986,10 +987,11 @@ type MemoTable<'K, 'V when 'K: equality>
 
     /// <summary>
     /// Tracked read of <c>key</c> only if a live slot currently exists in the table; returns <c>ValueNone</c>
-    /// untracked without allocating a slot when absent.
+    /// untracked without allocating a slot when absent. A pending, failed, or cyclic live slot raises as <c>Get</c>
+    /// does.
     /// </summary>
     /// <exception cref="T:System.ObjectDisposedException">The table has been disposed.</exception>
-    member this.TryGetExisting(key: 'K) : 'V voption =
+    member this.TryGet(key: 'K) : 'V voption =
         if disposed then
             this.ThrowDisposed ()
 
@@ -999,6 +1001,34 @@ type MemoTable<'K, 'V when 'K: equality>
             ValueNone
         else
             ValueSome (this.Get key)
+
+    member internal this.TryReadExisting(key: 'K) : Reading<'V voption> =
+        if disposed then
+            this.ThrowDisposed ()
+
+        let slot = slots.Find key
+
+        if obj.ReferenceEquals (slot, null) then
+            Ready ValueNone
+        else
+            match this.TryRead key with
+            | Ready v -> Ready (ValueSome v)
+            | Pending -> Pending
+            | Failed ex -> Failed ex
+
+#if !FABLE_COMPILER
+    /// <summary>
+    /// <c>TryGet</c> in the <c>TryGetValue</c> shape: <c>true</c> with the value when a live slot exists for <c>key</c>.
+    /// </summary>
+    member this.TryGetValue(key: 'K, [<System.Runtime.InteropServices.Out>] value: byref<'V>) : bool =
+        match this.TryGet key with
+        | ValueSome found ->
+            value <- found
+            true
+        | ValueNone ->
+            value <- Unchecked.defaultof<'V>
+            false
+#endif
 
     /// <summary>
     /// Untracked inspection returning <c>ValueSome v</c> when <c>key</c> currently holds a resident payload in the

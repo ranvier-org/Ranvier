@@ -243,11 +243,11 @@ module private CeSmoke =
         let mDesc =
             memo {
                 match! proj |> Projection.tryAt 2 with
-                | None ->
+                | ValueNone ->
                     match! kc |> KeyedCollection.tryAt 2 with
-                    | None -> return "absent"
-                    | Some (_, lbl) -> return "kc:" + lbl
-                | Some name ->
+                    | ValueNone -> return "absent"
+                    | ValueSome (_, lbl) -> return "kc:" + lbl
+                | ValueSome name ->
                     let! score = lkp |> Lookup.at name
                     return name + ":" + string score
             }
@@ -261,8 +261,8 @@ module private CeSmoke =
 
                 let fmtOpt =
                     function
-                    | None -> "None"
-                    | Some v -> "Some(" + string v + ")"
+                    | ValueNone -> "None"
+                    | ValueSome v -> "Some(" + string v + ")"
 
                 return
                     pName
@@ -764,8 +764,9 @@ module private CeSmoke =
 
         let mtTryBadge =
             memo {
-                match! mtCe |> MemoTable.tryAt 1 with
-                | Ready v -> return v
+                match! tryRead (mtCe |> MemoTable.tryAt 1) with
+                | Ready (ValueSome v) -> return v
+                | Ready ValueNone -> return -3
                 | Pending -> return -1
                 | Failed _ -> return -2
             }
@@ -819,6 +820,57 @@ module private CeSmoke =
             gDst.Pump () |> ignore
             let ok2 = sDst1.Value = 77
             ok1 && ok2, $"{sDst1.Value}:{sDst2.Value}"
+
+        let aot100Ok, aot100Detail =
+            let roSrc = Signal (g, 4)
+            let ro = roSrc.AsReadOnly ()
+            let roMemo = memo { let! x = ro in return x * 3 }
+            roSrc |> Signal.update ((+) 2)
+
+            let amKey = Signal (g, 1)
+            let amRuns = ref 0
+
+            let amEq =
+                asyncMemo {
+                    comparer parityComparer
+                    let! k = amKey
+                    return! Task.FromResult (k * 2)
+                }
+
+            let amReader =
+                memo {
+                    let! v = amEq
+                    amRuns.Value <- amRuns.Value + 1
+                    return v + 1
+                }
+
+            let r0 = amReader.Value
+            amKey.Value <- 2
+            let r1 = amReader.Value
+            let cutoffHeld = r0 = 3 && r1 = 3 && amRuns.Value = 1
+
+            let mtSym = createMemoTable 4 (fun k -> k * 10)
+            let mtCold = mtSym.TryGet 3 = ValueNone && mtSym.SlotCount = 0
+
+            let mtWarm =
+                mtSym.TryRead 3 = Ready 30
+                && mtSym.TryGet 3 = ValueSome 30
+
+            let pTryRead =
+                proj.TryRead 1 = Ready (ValueSome "Alice")
+                && proj.TryRead 99 = Ready ValueNone
+
+            let lTryRead = lkp.TryRead "Alice" = Ready 25
+
+            let ok =
+                roMemo.Value = 18
+                && cutoffHeld
+                && mtCold
+                && mtWarm
+                && pTryRead
+                && lTryRead
+
+            ok, $"{roMemo.Value}:{amRuns.Value}:{mtCold}:{mtWarm}:{pTryRead}:{lTryRead}"
 
         [
             "CE memo 4-stage fused chain",
@@ -1055,6 +1107,7 @@ module private CeSmoke =
             + ":"
             + string mtTryBadge.Value
             "CE 0.2.6 SignalPort, Signal.Post, bindSignalTo, and bridge", aot026Ok, aot026Detail
+            "Core 1.0 ReadOnlySignal, Signal.update pipe, AsyncMemo #406 cutoff+comparer, and TryGet/TryRead", aot100Ok, aot100Detail
         ]
 
 [<EntryPoint>]

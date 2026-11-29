@@ -421,7 +421,7 @@ let tests =
 
                 throwsDisposed (fun () -> col.AddOrUpdate (2, 2)) "the disposal during the selector is seen after it"
                 Expect.isEmpty col.Rows.Keys "no zombie key survives the disposal"
-                Expect.isNone (col.Rows.TryGet 2) "the key of the failed upsert has no row"
+                Expect.equal (col.Rows.TryGet 2) ValueNone "the key of the failed upsert has no row"
                 throwsDisposed (fun () -> col.AddOrUpdate (3, 3)) "the next upsert raises before its selector"
             }
 

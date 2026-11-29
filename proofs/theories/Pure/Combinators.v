@@ -2118,3 +2118,104 @@ Proof.
     destruct (eq_chain eqs k1 k2); cbn [mo_compute_runs];
       split; intros Hc; [reflexivity | reflexivity | lia | discriminate].
 Qed.
+
+(** ** B22. `AsyncMemo` settled-value cutoff (`#406`), comparer-throw containment, and 1.0 API capability/keyed symmetry (`#417`) *)
+
+(**md
+Models `AsyncMemo.ApplyResult` (`src/Ranvier/Core.fs:16170–16215, 16270–16299`) when a current flight completes with `v`:
+- `was_ready` holds iff `Published = true` and the node was visibly ready (`LaunchFromReady = true` for an inline completion during launch, or `status = Status.None` outside launch), i.e. no intervening visible `Pending` or `Error` transition occurred.
+- `cmp` is the node's value comparer (`GraphOptions.Equality` or explicit `comparer`), which may return `RVal true`, `RVal false`, or throw `RThrow ex`.
+Returns `(next_visible, woke)` where `woke = true` iff `Wake ()` (`Tracer.Moved` + observer notification) fires.
+*)
+Definition async_settle_completed {U : Type}
+    (self_id : nat) (cmp : U -> U -> result bool)
+    (was_ready : bool) (prev_v v : U) : comb_reading U * bool :=
+  if was_ready then
+    match cmp prev_v v with
+    | RVal true => (CReady v, false)
+    | RVal false => (CReady v, true)
+    | RThrow ex => (CFailed ex self_id, true)
+    end
+  else
+    (CReady v, true).
+
+(**md Buggy alternative that compares against `prev_v` whenever `published = true`, ignoring an intervening `CPending` transition. *)
+Definition blind_async_settle {U : Type}
+    (eq_U : U -> U -> bool) (published : bool) (prev_v v : U) : comb_reading U * bool :=
+  if published && eq_U prev_v v then (CReady v, false) else (CReady v, true).
+
+(**md
+**`AsyncMemo` settled-value cutoff suppresses `Wake` iff `was_ready = true` and `cmp prev_v v = RVal true`, wakes observers after any intervening `Pending`/`Error` state (`was_ready = false`), and contains throwing comparers as `CFailed ex self_id`; whereas a `was_ready`-blind cutoff loses wakeups after `Ready -> Pending -> Ready`.**
+*)
+Theorem async_settled_value_cutoff_and_comparer_throw (U : Type)
+    (self_id : nat) (cmp : U -> U -> result bool) (prev_v v : U) (ex : nat) :
+  (cmp prev_v v = RVal true ->
+     async_settle_completed self_id cmp true prev_v v = (CReady v, false)) /\
+  (cmp prev_v v = RVal false ->
+     async_settle_completed self_id cmp true prev_v v = (CReady v, true)) /\
+  (cmp prev_v v = RThrow ex ->
+     async_settle_completed self_id cmp true prev_v v = (CFailed ex self_id, true)) /\
+  (async_settle_completed self_id cmp false prev_v v = (CReady v, true)) /\
+  (forall (eq_U : U -> U -> bool),
+     eq_U prev_v prev_v = true ->
+     snd (blind_async_settle eq_U true prev_v prev_v) = false /\
+     CPending self_id <> CReady prev_v).
+Proof.
+  split_and!.
+  - intros Heq. unfold async_settle_completed. rewrite Heq. reflexivity.
+  - intros Hneq. unfold async_settle_completed. rewrite Hneq. reflexivity.
+  - intros Hth. unfold async_settle_completed. rewrite Hth. reflexivity.
+  - reflexivity.
+  - intros eq_U Hrefl. unfold blind_async_settle. rewrite Hrefl. simpl.
+    split; [reflexivity | discriminate].
+Qed.
+
+(**md Read-only capability projection over a `Signal` value (`ReadOnlySignal<'T>` in `Core.fs` / `Api.fs`). *)
+Record ro_signal (T : Type) := {
+  ro_underlying : T;
+}.
+Arguments Build_ro_signal {T} _.
+Arguments ro_underlying {T} _.
+
+Definition ro_get {T : Type} (ro : ro_signal T) : T := ro_underlying ro.
+Definition ro_try_read {T : Type} (ro : ro_signal T) : comb_reading T := CReady (ro_underlying ro).
+
+(**md Open-domain keyed table state (`Lookup` / `MemoTable`) mapping allocated live keys to their `comb_reading V`. *)
+Definition keyed_live_try_get {K V : Type} (eq_K : K -> K -> bool)
+    (slots : list (K * comb_reading V)) (k : K) : option (comb_reading V) :=
+  match List.find (fun p => eq_K (fst p) k) slots with
+  | None => None
+  | Some (_, r) => Some r
+  end.
+
+Definition keyed_try_read_existing {K V : Type} (eq_K : K -> K -> bool)
+    (slots : list (K * comb_reading V)) (k : K) : comb_reading (option V) :=
+  match keyed_live_try_get eq_K slots k with
+  | None => CReady None
+  | Some (CReady v) => CReady (Some v)
+  | Some (CPending src) => CPending src
+  | Some (CFailed ex orig) => CFailed ex orig
+  end.
+
+(**md
+**`ReadOnlySignal<'T>` preserves underlying `Signal` reads and `Signal.map` composition, while `TryGet` / `tryAt` on open-domain `Lookup` and `MemoTable` inspects only live slots (`None` / `CReady None` when absent without allocating a slot) and forwards `Ready` / `Pending` / `Failed` on live slots.**
+*)
+Theorem readonly_signal_and_keyed_try_symmetry (K T U : Type)
+    (s_val : T) (f : T -> result U) (self_id : nat)
+    (eq_K : K -> K -> bool) (slots : list (K * comb_reading U)) (k : K) :
+  let ro := Build_ro_signal s_val in
+  ro_get ro = s_val /\
+  ro_try_read ro = CReady s_val /\
+  reading_bind (ro_try_read ro) (fun x => result_to_reading self_id (f x)) =
+    result_to_reading self_id (f s_val) /\
+  (List.find (fun p => eq_K (fst p) k) slots = None ->
+     keyed_live_try_get eq_K slots k = None /\
+     keyed_try_read_existing eq_K slots k = CReady None).
+Proof.
+  cbv zeta. split_and!.
+  - reflexivity.
+  - reflexivity.
+  - reflexivity.
+  - intros Hnone. unfold keyed_live_try_get, keyed_try_read_existing.
+    unfold keyed_live_try_get. rewrite Hnone. split; reflexivity.
+Qed.

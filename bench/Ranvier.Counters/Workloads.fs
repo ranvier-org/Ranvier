@@ -632,8 +632,8 @@ let keyedPass (fresh: bool) (edit: KeyedItem[] -> KeyedItem[]) (n: int) =
             for key in 0..Rows do
                 createEffect (fun () ->
                     match rows.TryGet key with
-                    | Some value -> sink <- value
-                    | None -> ())
+                    | ValueSome value -> sink <- value
+                    | ValueNone -> ())
 
             owner, source)
 

@@ -16,7 +16,7 @@ let active = graph.Activate ()
 
 The examples run inside an [active graph](graph.fsx).
 
-`Signal.update s f` writes `f s.Peek` to `s`. The write passes through the signal's equality cutoff, so an `f` that
+`store |> Signal.update f` writes `f store.Peek` to `store`. The write passes through the signal's equality cutoff, so an `f` that
 returns its argument wakes no reader and starts no projection pass.
 
 ### Nested copy-and-update
@@ -73,7 +73,7 @@ let home = createMemo (fun _ -> owner.Value.Home)
 let city = createMemo (fun _ -> home.Value.City)
 let zip = createMemo (fun _ -> home.Value.Zip)
 let theme = createMemo (fun _ -> store.Value.Theme)
-Signal.update store (fun s -> { s with Owner.Home.City = "Oslo" })
+store |> Signal.update (fun s -> { s with Owner.Home.City = "Oslo" })
 city.Value, zip.Value
 (**
 
@@ -104,7 +104,8 @@ let renamedArray =
     |> Array.updateBy _.Id 2 (fun todo -> { todo with Title = "Reviewed" })
 
 let rename id title =
-    Signal.update store (fun s ->
+    store
+    |> Signal.update (fun s ->
         let items =
             s.Items
             |> List.updateBy _.Id id (fun t -> { t with Title = title })
@@ -201,7 +202,7 @@ createEffect (fun () ->
     wrapped.Value |> ignore
     wrappedRuns.Value <- wrappedRuns.Value + 1)
 
-Signal.update store (fun s -> { s with Theme = "light" })
+store |> Signal.update (fun s -> { s with Theme = "light" })
 secondRuns.Value, wrappedRuns.Value
 (**
 

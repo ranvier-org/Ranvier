@@ -205,7 +205,7 @@ let tests =
 
                 source.Value <- source.Value |> List.filter (fun u -> u.Id <> 2)
                 Expect.equal cleaned[2] 1 "removed key disposed once"
-                Expect.isNone (proj.TryGet 2) "absent"
+                Expect.equal (proj.TryGet 2) ValueNone "absent"
 
                 source.Value <- source.Value @ [ { Id = 2; Name = "bea" } ]
                 Expect.equal cleaned[2] 1 "still disposed once"

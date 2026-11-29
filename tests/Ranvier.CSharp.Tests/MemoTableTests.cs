@@ -79,7 +79,9 @@ public class MemoTableTests
             Assert.Equal(1, table.ResidentCount);
             Assert.Equal(5L, table.TotalWeight);
 
-            Assert.True(table.TryGet("hello").IsReady);
+            Assert.True(table.TryRead("hello").IsReady);
+            Assert.True(table.TryGetValue("hello", out var existingVal) && existingVal == 5);
+            Assert.False(table.TryGetValue("uncreated", out _));
             table.Dispose();
             Assert.True(table.IsDisposed);
             Assert.Throws<ObjectDisposedException>(() => table.Get("hello"));
@@ -97,7 +99,28 @@ public class MemoTableTests
 
             var ex = Assert.Throws<CycleDetectedException>(() => table.Get(7));
             Assert.Equal(7, ex.Key);
-            Assert.True(table.TryGet(7).IsFailed);
+            Assert.True(table.TryRead(7).IsFailed);
+        });
+    }
+
+    [Fact]
+    public void ReadOnlySignalExposesReadsWithoutWriteSurface()
+    {
+        using var graph = new Graph();
+        graph.Run(() =>
+        {
+            var sig = Signal(10);
+            ReadOnlySignal<int> ro = sig.AsReadOnly();
+            var derived = Memo(() => ro.Value * 2);
+
+            Assert.Equal(10, ro.Value);
+            Assert.Equal(10, ro.Peek);
+            Assert.True(ro.TryValue.IsReady);
+            Assert.Equal(20, derived.Value);
+
+            sig.Value = 15;
+            Assert.Equal(15, ro.Value);
+            Assert.Equal(30, derived.Value);
         });
     }
 }
