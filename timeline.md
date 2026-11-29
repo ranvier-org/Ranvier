@@ -205,6 +205,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 64,939 | 165,002 | 1,531,112 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 65,081 | 164,956 | 1,531,102 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 65,082 | 165,022 | 1,531,081 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 65,082 | 164,953 | 1,531,030 |
 
 ## app-table
 
@@ -411,6 +412,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 2,079,745 | 4,224,588 | 61,336,521 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 2,071,288 | 4,224,985 | 61,336,466 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 2,071,240 | 4,224,450 | 61,337,185 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 2,071,240 | 4,224,308 | 61,337,135 |
 
 ## async-recover
 
@@ -617,6 +619,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 92,225 | 25,739 | 311,838 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 92,157 | 25,742 | 311,832 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 92,249 | 25,739 | 311,839 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 92,249 | 25,738 | 311,839 |
 
 ## async-resolve
 
@@ -823,6 +826,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 2,706,462 | 614,792 | 7,631,130 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 2,704,462 | 614,795 | 7,631,134 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 2,707,263 | 614,768 | 7,631,212 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 2,707,262 | 614,767 | 7,631,202 |
 
 ## batch
 
@@ -1029,6 +1033,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 30,026 | 1,724 | 13,934 | 7,007 | 3,591 | 19,693 | 115,933 | 67,375 | 178,910 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 30,026 | 1,624 | 13,934 | 7,005 | 3,591 | 19,694 | 115,933 | 67,375 | 178,910 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 30,027 | 1,624 | 13,934 | 7,004 | 3,591 | 19,696 | 115,933 | 67,375 | 178,805 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 30,027 | 1,624 | 13,934 | 7,006 | 3,591 | 19,696 | 115,933 | 67,375 | 178,804 |
 
 ## chain
 
@@ -1235,6 +1240,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,221 | 80,917 | 58,608 | 174,427 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,222 | 80,917 | 58,608 | 174,427 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,219 | 80,917 | 58,608 | 174,309 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,219 | 80,917 | 58,608 | 174,319 |
 
 ## chain-affinity
 
@@ -1441,6 +1447,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,240 | 1,985 | 1,447 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,240 | 1,985 | 1,447 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 1,240 | 1,985 | 1,447 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 1,240 | 1,985 | 1,447 |
 
 ## chain-map
 
@@ -1647,6 +1654,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 468 | 4,700 | 726 | 82,024 | 18,900 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 468 | 4,700 | 726 | 82,024 | 18,900 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 468 | 4,700 | 726 | 82,024 | 18,900 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 468 | 4,700 | 726 | 82,025 | 18,900 |
 
 ## chain-on
 
@@ -1853,6 +1861,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 2,021 | 4,449 | 85,379 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 2,021 | 4,449 | 85,379 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 2,021 | 4,449 | 85,379 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 2,021 | 4,449 | 85,379 |
 
 ## control
 
@@ -2059,6 +2068,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 74,682 | 475,560 | 2,269,582 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 74,682 | 475,591 | 2,269,545 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 74,681 | 468,477 | 2,266,652 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 74,681 | 468,502 | 2,266,797 |
 
 ## create
 
@@ -2265,6 +2275,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 13,440,108 | 2,840,177 | 1,575,936 | 9,400,336 | 5,350,263 | 2,075,718 | 1,661,978 | 3,970,007 | 33,406,419 | 33,522,027 | 44,664,809 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 13,456,019 | 2,840,176 | 1,581,937 | 9,400,336 | 5,350,261 | 2,075,383 | 1,662,048 | 3,971,758 | 33,406,187 | 33,522,927 | 44,664,823 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 13,443,123 | 2,840,111 | 1,578,925 | 9,401,330 | 5,369,260 | 2,075,419 | 1,662,068 | 3,962,662 | 33,405,938 | 33,521,276 | 44,664,972 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 13,475,049 | 2,840,174 | 1,578,926 | 9,401,330 | 5,337,264 | 2,075,475 | 1,662,035 | 3,964,520 | 33,406,330 | 33,522,172 | 44,664,624 |
 
 ## create-on
 
@@ -2471,6 +2482,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,882,382 | 2,001,700 | 39,083,131 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,888,382 | 2,001,740 | 39,082,104 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 1,884,371 | 2,001,956 | 39,081,868 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 1,884,372 | 2,001,764 | 39,081,668 |
 
 ## cutoff
 
@@ -2677,6 +2689,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
 
 ## derive-effect
 
@@ -2883,6 +2896,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 268 | 5,174 | 1,539 | 597 | 21,723 | 12,928 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 268 | 5,174 | 1,542 | 597 | 21,723 | 12,928 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 268 | 5,174 | 1,542 | 597 | 21,723 | 12,928 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 268 | 5,174 | 1,539 | 597 | 21,723 | 12,928 |
 
 ## derive-on
 
@@ -3089,6 +3103,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 9,933 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,520 | 29,881 | 13,663 | 67,257 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 9,933 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,522 | 29,881 | 13,663 | 67,256 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 9,934 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,521 | 29,881 | 13,663 | 67,243 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 9,934 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,522 | 29,881 | 13,663 | 67,248 |
 
 ## dispose
 
@@ -3295,6 +3310,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 2,705,982 | 806,290 | 284,345 | 75,676,523 | 2,556,540 | 479,834 | 856,869 | 522,670 | 11,184,445 | 7,329,260 | 6,828,302 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 2,705,984 | 806,290 | 284,345 | 75,676,522 | 2,556,542 | 480,003 | 856,872 | 522,733 | 11,184,313 | 7,329,006 | 6,828,360 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 2,705,325 | 806,291 | 284,345 | 75,676,523 | 2,556,548 | 479,618 | 856,934 | 522,221 | 11,184,004 | 7,328,780 | 6,828,259 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 2,705,985 | 806,291 | 284,345 | 75,676,524 | 2,556,542 | 479,809 | 856,954 | 522,690 | 11,184,481 | 7,329,129 | 6,828,360 |
 
 ## dispose-on
 
@@ -3501,6 +3517,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 284,345 | 856,767 | 7,329,320 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 284,345 | 856,954 | 7,329,158 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 284,345 | 856,873 | 7,329,035 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 284,345 | 856,879 | 7,329,165 |
 
 ## editable-edit
 
@@ -3707,6 +3724,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 73,409 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 73,609 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 73,609 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 73,609 |
 
 ## editable-upstream
 
@@ -3913,6 +3931,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 128,609 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 128,809 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 128,809 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 128,809 |
 
 ## fail-recompute
 
@@ -4119,6 +4138,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 54,242 | 723 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 54,434 | 725 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 54,501 | 725 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 54,501 | 725 |
 
 ## flight
 
@@ -4325,6 +4345,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 4,032 | 8,589 | 9,165 | 9,365 | 9,244 | 5,218 | 5,224 | 9,515 | 9,047 | 9,698 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 4,032 | 8,589 | 9,165 | 9,365 | 9,249 | 5,223 | 5,229 | 9,520 | 9,052 | 9,703 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 4,040 | 8,589 | 9,165 | 9,357 | 9,249 | 5,223 | 5,229 | 9,520 | 9,052 | 9,703 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 4,040 | 8,589 | 9,165 | 9,357 | 9,249 | 5,223 | 5,229 | 9,520 | 9,052 | 9,703 |
 
 ## keyed-insert
 
@@ -4531,6 +4552,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,503,199 | 13,063,799 | 1,112,468 | 26,215 | 26,819 | 2,116,683 | 469,356 | 476,836 | 5,055,897 | 36,832,028 | 2,602,106 | 2,620,402 | 51,609,626 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,503,205 | 13,063,785 | 1,114,474 | 26,216 | 26,825 | 2,116,665 | 469,040 | 476,830 | 5,055,986 | 36,832,038 | 2,602,061 | 2,620,441 | 51,609,662 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 1,503,292 | 13,064,754 | 1,114,493 | 26,216 | 26,843 | 2,138,094 | 469,598 | 477,089 | 5,055,915 | 36,821,417 | 2,602,695 | 2,620,383 | 51,609,495 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 1,503,300 | 13,064,754 | 1,114,478 | 26,211 | 26,825 | 2,145,052 | 469,565 | 477,049 | 5,055,937 | 36,825,858 | 2,602,669 | 2,620,370 | 51,609,476 |
 
 ## keyed-remove
 
@@ -4737,6 +4759,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,501,982 | 13,007,140 | 1,112,105 | 23,510 | 24,674 | 2,141,043 | 413,186 | 425,091 | 4,758,075 | 36,802,036 | 1,907,307 | 1,937,928 | 47,855,155 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,501,982 | 13,023,155 | 1,114,115 | 23,510 | 24,677 | 2,140,998 | 413,245 | 425,040 | 4,757,998 | 36,801,933 | 1,907,353 | 1,937,962 | 47,855,141 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 1,502,022 | 13,008,047 | 1,114,130 | 23,531 | 24,679 | 2,141,255 | 413,402 | 425,316 | 4,758,148 | 36,790,945 | 1,907,936 | 1,937,907 | 47,855,052 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 1,502,030 | 13,008,055 | 1,114,117 | 23,530 | 24,661 | 2,141,303 | 413,425 | 425,282 | 4,758,092 | 36,795,413 | 1,907,912 | 1,937,816 | 47,855,084 |
 
 ## keyed-swap
 
@@ -4943,6 +4966,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,463,756 | 1,584,680 | 1,092,749 | 30,624 | 31,004 | 2,690,800 | 366,659 | 91,633 | 5,548,642 | 37,455,003 | 690,952 | 704,088 | 49,798,159 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,463,756 | 1,584,691 | 1,094,752 | 30,624 | 31,004 | 2,690,707 | 366,642 | 91,699 | 5,548,563 | 37,459,348 | 690,967 | 704,060 | 49,798,228 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 1,463,804 | 1,584,691 | 1,094,775 | 30,620 | 31,020 | 2,690,536 | 366,601 | 91,665 | 5,548,639 | 37,459,317 | 690,990 | 704,024 | 49,798,091 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 1,463,804 | 1,584,702 | 1,094,764 | 30,620 | 31,004 | 2,690,546 | 366,609 | 91,715 | 5,548,615 | 37,459,300 | 690,966 | 704,074 | 49,798,079 |
 
 ## memotable-churn
 
@@ -5149,6 +5173,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | — | — | — |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | — | — | — |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 2,470 | 6,417 | 82,675 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 2,470 | 6,418 | 82,675 |
 
 ## memotable-evict-cutoff
 
@@ -5355,6 +5380,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | — | — | — | — | — | — |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | — | — | — | — | — | — |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 57,183 | 75,470 | 127,848 | 163,654 | 2,630,695 | 3,228,944 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 57,183 | 75,470 | 127,847 | 163,654 | 2,630,694 | 3,228,944 |
 
 ## memotable-hit
 
@@ -5561,6 +5587,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | — | — | — |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | — | — | — |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 205 | 273 | 5,316 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 205 | 273 | 5,316 |
 
 ## mvu-dispatch
 
@@ -5767,6 +5794,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 32,358 | 345 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 32,486 | 345 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 32,488 | 345 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 32,486 | 345 |
 
 ## persist-write
 
@@ -5973,6 +6001,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | — | — |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | — | — |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | — | — |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | — | — |
 
 ## project-chain
 
@@ -6179,6 +6208,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 58,749 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 58,708 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 58,714 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 58,708 |
 
 ## project-churn
 
@@ -6385,6 +6415,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 23,214 | 21,227 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 23,214 | 21,228 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 23,214 | 21,226 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 23,214 | 21,228 |
 
 ## project-edit
 
@@ -6591,6 +6622,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 22,472 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 22,474 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 22,474 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 22,474 |
 
 ## project-reorder
 
@@ -6797,6 +6829,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 239,666 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 239,666 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 239,674 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 239,674 |
 
 ## select
 
@@ -7003,6 +7036,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 11,064,897 | 3,808 | 272,512 | 5,030,110 | 786,374 | 29,352 | 462,045 | 3,559,589 | 70,956 | 15,525,720 | 103,152 | 10,030,276 | 35,021,392 | 239,580 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 11,064,897 | 3,810 | 274,514 | 5,030,110 | 786,386 | 29,352 | 462,090 | 3,559,509 | 70,937 | 15,525,723 | 103,138 | 10,030,259 | 35,021,438 | 239,615 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 11,065,868 | 3,810 | 274,514 | 5,030,112 | 786,413 | 29,317 | 461,928 | 3,559,491 | 70,923 | 15,525,623 | 103,139 | 10,030,254 | 35,021,345 | 239,486 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 11,218,259 | 3,810 | 274,514 | 5,030,176 | 786,423 | 29,314 | 461,942 | 3,559,616 | 70,935 | 15,525,623 | 103,126 | 10,030,259 | 35,021,176 | 239,614 |
 
 ## server-render
 
@@ -7209,6 +7243,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | — | — | — |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | — | — | — |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | — | — | — |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | — | — | — |
 
 ## shape-diamond
 
@@ -7415,6 +7450,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 434,651 | 45,940 | 8,013,850 | 142,629 | 82,554 | 492,072 | 2,406,088 | 1,544,581 | 4,805,215 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 434,651 | 44,476 | 8,013,850 | 142,630 | 82,554 | 492,263 | 2,406,089 | 1,544,581 | 4,805,218 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 436,248 | 44,476 | 8,013,048 | 142,629 | 82,554 | 492,073 | 2,406,030 | 1,544,580 | 4,805,353 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 434,648 | 44,476 | 8,013,046 | 142,629 | 82,554 | 492,071 | 2,406,027 | 1,544,580 | 4,805,286 |
 
 ## shape-dynamic
 
@@ -7621,6 +7657,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 992,401 | 95,651 | 44,340 | 670,191 | 226,661 | 86,817 | 650,746 | 2,850,778 | 1,604,709 | 5,598,555 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 992,401 | 95,651 | 44,640 | 670,191 | 226,654 | 86,817 | 650,657 | 2,850,778 | 1,604,709 | 5,598,536 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 992,500 | 95,651 | 44,640 | 670,291 | 226,658 | 86,821 | 650,635 | 2,850,786 | 1,604,707 | 5,599,294 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 992,500 | 95,651 | 44,640 | 673,491 | 226,653 | 86,821 | 650,641 | 2,850,790 | 1,604,706 | 5,600,191 |
 
 ## stream-burst-1
 
@@ -7827,6 +7864,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 188 | 1,192 | 823 | 1,692 | 183 | 12,417 | 4,337 | 12,601 | 35,054 | 33,256 | 43,789 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 188 | 1,194 | 825 | 1,694 | 183 | 12,417 | 4,337 | 12,601 | 35,054 | 33,255 | 43,789 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 188 | 1,194 | 825 | 1,694 | 183 | 12,417 | 4,336 | 12,602 | 35,054 | 33,256 | 43,788 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 188 | 1,194 | 825 | 1,694 | 183 | 12,417 | 4,337 | 12,600 | 35,054 | 33,256 | 43,789 |
 
 ## stream-burst-16
 
@@ -8033,6 +8071,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 2,723 | 2,452 | 12,958 | 3,282 | 2,643 | 13,477 | 26,618 | 13,645 | 81,474 | 521,628 | 77,761 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 2,723 | 2,454 | 12,990 | 3,284 | 2,643 | 13,477 | 26,618 | 13,645 | 81,475 | 521,628 | 77,761 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 2,723 | 2,454 | 12,990 | 3,284 | 2,643 | 13,477 | 26,618 | 13,646 | 81,474 | 521,628 | 77,761 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 2,723 | 2,454 | 12,990 | 3,284 | 2,643 | 13,477 | 26,618 | 13,645 | 81,474 | 521,628 | 77,760 |
 
 ## stream-burst-256
 
@@ -8239,6 +8278,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 43,283 | 22,589 | 207,118 | 28,701 | 42,003 | 83,803 | 410,551 | 57,672 | 821,860 | 8,331,782 | 620,684 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 43,283 | 22,591 | 207,630 | 28,703 | 42,003 | 83,803 | 410,551 | 57,672 | 821,848 | 8,331,767 | 620,680 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 43,283 | 22,591 | 207,630 | 28,703 | 42,003 | 83,803 | 410,559 | 57,650 | 821,855 | 8,331,777 | 620,684 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 43,283 | 22,591 | 207,630 | 28,703 | 42,003 | 83,803 | 410,559 | 57,632 | 821,844 | 8,331,780 | 620,619 |
 
 ## stream-restart
 
@@ -8445,6 +8485,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 3,175 | 3,504 | 17,064 | 14,809 | 39,953 | 66,906 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 3,177 | 3,508 | 17,064 | 14,809 | 39,956 | 66,903 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 3,177 | 3,508 | 17,065 | 14,810 | 39,954 | 66,900 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 3,177 | 3,508 | 17,063 | 14,811 | 39,955 | 66,903 |
 
 ## timed-admit-both
 
@@ -8651,6 +8692,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 34,759 | 83,107 | 112,717 | 2,282,493 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 34,759 | 83,107 | 112,716 | 2,282,493 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 34,759 | 83,107 | 112,717 | 2,282,569 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 34,759 | 83,107 | 112,700 | 2,282,543 |
 
 ## timed-admit-debounce
 
@@ -8857,6 +8899,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 35,207 | 82,595 | 183,864 | 110,361 | 2,256,601 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 35,207 | 82,595 | 183,863 | 110,363 | 2,256,601 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 35,207 | 82,595 | 183,735 | 110,350 | 2,256,640 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 35,207 | 82,595 | 183,736 | 110,363 | 2,256,640 |
 
 ## timed-admit-first
 
@@ -9063,6 +9106,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 34,695 | 45,668 | 62,482 | 1,407,798 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 34,695 | 45,668 | 62,484 | 1,407,798 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 34,695 | 45,668 | 62,484 | 1,407,798 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 34,695 | 45,668 | 62,484 | 1,407,798 |
 
 ## timed-admit-last
 
@@ -9269,6 +9313,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 34,951 | 82,851 | 111,709 | 2,266,649 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 34,951 | 82,851 | 111,694 | 2,266,675 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 34,951 | 82,851 | 111,706 | 2,266,662 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 34,951 | 82,851 | 111,705 | 2,266,662 |
 
 ## timed-capture-both
 
@@ -9475,6 +9520,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 12,655 | 25,291 | 40,067 | 749,179 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 12,655 | 25,291 | 40,070 | 749,161 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 12,655 | 25,291 | 40,061 | 749,092 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 12,655 | 25,291 | 40,062 | 749,092 |
 
 ## timed-capture-debounce
 
@@ -9681,6 +9727,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 18,927 | 24,971 | 85,525 | 38,607 | 734,800 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 18,927 | 24,971 | 85,526 | 38,607 | 734,800 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 18,927 | 24,971 | 85,398 | 38,607 | 734,801 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 18,927 | 24,971 | 85,398 | 38,606 | 734,801 |
 
 ## timed-capture-first
 
@@ -9887,6 +9934,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 12,399 | 24,075 | 34,446 | 677,904 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 12,399 | 24,075 | 34,446 | 677,904 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 12,399 | 24,075 | 34,446 | 677,904 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 12,399 | 24,075 | 34,446 | 677,904 |
 
 ## timed-capture-last
 
@@ -10093,6 +10141,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 12,655 | 25,035 | 38,670 | 732,432 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 12,655 | 25,035 | 38,671 | 732,432 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 12,655 | 25,035 | 38,671 | 732,432 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 12,655 | 25,035 | 38,671 | 732,432 |
 
 ## update
 
@@ -10299,6 +10348,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,087,297 | 38,805 | 28,306 | 567,380 | 66,005 | 209,941 | 71,299 | 846,317 | 2,872,710 | 1,334,504 | 7,039,519 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,087,297 | 38,805 | 28,506 | 567,370 | 66,005 | 209,968 | 71,299 | 846,228 | 2,872,688 | 1,334,504 | 7,042,667 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 1,087,397 | 38,805 | 28,506 | 567,364 | 66,005 | 210,204 | 71,299 | 846,246 | 2,872,706 | 1,334,488 | 7,037,492 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 1,087,397 | 38,805 | 28,506 | 567,380 | 66,005 | 210,080 | 71,299 | 846,271 | 2,872,723 | 1,334,501 | 7,037,597 |
 
 ## update-on
 
@@ -10505,6 +10555,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 35,406 | 82,599 | 1,633,643 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 35,606 | 82,599 | 1,633,640 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 35,606 | 82,599 | 1,633,636 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 35,606 | 82,599 | 1,633,640 |
 
 ## work-form
 
@@ -10711,6 +10762,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,928,662 | 87,492 | 79,896 | 1,014,210 | 1,141,350 | 720,572 | 648,770 | 255,162 | 269,257 | 1,507,276 | 1,569,295 | 10,378,156 | 9,432,169 | 3,956,607 | 4,028,347 | 12,439,230 | 11,834,597 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,930,662 | 79,637 | 72,041 | 1,014,209 | 1,141,350 | 720,609 | 648,392 | 255,162 | 269,239 | 1,507,254 | 1,569,332 | 10,378,155 | 9,432,184 | 3,956,629 | 4,028,344 | 12,439,263 | 11,823,560 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 1,928,787 | 79,637 | 72,041 | 1,014,208 | 1,141,350 | 720,579 | 648,746 | 255,162 | 269,245 | 1,507,580 | 1,569,310 | 10,378,117 | 9,432,165 | 3,956,513 | 4,028,340 | 12,393,358 | 11,772,990 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 1,928,787 | 79,637 | 72,041 | 1,014,208 | 1,141,350 | 720,609 | 648,776 | 255,162 | 269,279 | 1,507,517 | 1,569,306 | 10,378,134 | 9,432,145 | 3,956,525 | 4,028,285 | 12,393,496 | 11,765,389 |
 
 ## work-status
 
@@ -10917,6 +10969,7 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 996,627 | 25,204 | 51,429 | 31,785 | 481,831 | 542,278 | 253,483 | 288,999 | 181,583 | 79,642 | 946,727 | 3,233,330 | 2,602,066 | 1,594,515 | 1,389,415 | 7,055,794 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 996,627 | 25,204 | 51,629 | 31,985 | 481,832 | 542,278 | 253,482 | 288,997 | 181,619 | 79,578 | 946,718 | 3,233,326 | 2,602,057 | 1,594,535 | 1,389,222 | 7,063,649 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 996,999 | 25,204 | 51,630 | 31,985 | 481,832 | 542,278 | 253,455 | 288,951 | 181,516 | 79,600 | 947,008 | 3,233,304 | 2,602,036 | 1,594,495 | 1,389,419 | 7,039,930 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 996,727 | 25,204 | 51,629 | 31,985 | 481,832 | 542,278 | 253,468 | 288,934 | 181,581 | 79,604 | 947,008 | 3,233,328 | 2,602,073 | 1,594,510 | 1,389,415 | 7,039,356 |
 
 ## work-value
 
@@ -11123,4 +11176,5 @@
 | `d3b12cd` | 2026-11-27 | perf(core): post one dispatcher drain per burst of off-thread work (#404) | 1,026,494 | 57,642 | 58,543 | 65,843 | 1,008,376 | 550,551 | 412,316 | 289,209 | 181,761 | 198,178 | 947,055 | 4,595,720 | 2,586,646 | 1,579,210 | 1,877,081 | 7,045,018 |
 | `c92b4fd` | 2026-11-28 | perf(core): advance the source cursor inline on a read at slot 2 and up (#407) | 1,026,494 | 57,642 | 58,743 | 66,042 | 1,008,376 | 550,551 | 412,306 | 289,238 | 181,817 | 198,162 | 947,058 | 4,595,720 | 2,586,667 | 1,579,167 | 1,876,897 | 7,050,282 |
 | `ab22233` | 2026-11-28 | feat(core): add bounded reactive MemoTable, CE sugar, proofs, and bump to 0.2.5 (#409) | 1,026,594 | 57,643 | 58,743 | 66,043 | 1,008,376 | 550,551 | 412,355 | 289,230 | 181,791 | 198,130 | 947,362 | 4,595,696 | 2,586,629 | 1,579,157 | 1,876,906 | 7,024,473 |
+| `4afc940` | 2026-11-29 | perf(ce): eliminate inline dispatch wrapper allocations and document parallel topologies (#411) | 1,026,594 | 57,642 | 58,743 | 66,043 | 1,008,376 | 550,551 | 412,327 | 288,923 | 181,833 | 198,144 | 947,355 | 4,595,715 | 2,586,623 | 1,579,175 | 1,876,829 | 7,024,287 |
 
