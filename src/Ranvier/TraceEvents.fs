@@ -189,6 +189,36 @@ type TraceEventKind =
     /// latest <c>StreamStarted</c>.
     /// </summary>
     | StreamEnded = 62
+    /// <summary>
+    /// A <c>MemoTable</c> slot changed residency state. <c>Other</c>: the table id. <c>Arg</c>: a <c>TraceSlotState</c>.
+    /// <c>Flag</c>: 1 when oversized. <c>Payload</c>: the retained stamp, or null.
+    /// </summary>
+    | SlotState = 70
+    /// <summary>
+    /// A <c>SignalPort</c> posted inline on the owner thread. <c>Flag</c>: queued off-thread posts superseded.
+    /// <c>Payload</c>: the posted value.
+    /// </summary>
+    | PortPosted = 80
+    /// <summary>
+    /// A <c>SignalPort</c> drained queued off-thread posts onto its signal. <c>Arg</c>: posts coalesced into this drain.
+    /// <c>Payload</c>: the winning value.
+    /// </summary>
+    | PortDrained = 81
+    /// <summary>
+    /// A <c>bridge</c> node linked to its target signal. <c>Other</c>: the target signal id. <c>Arg</c>: the target
+    /// graph's runtime trace uid when cross-graph, else 0.
+    /// </summary>
+    | BridgeLink = 82
+    /// <summary>
+    /// A <c>bridge</c> run posted an output value to its target port. <c>Other</c>: the target signal id. <c>Arg</c>:
+    /// the target graph's runtime trace uid when cross-graph, else 0. <c>Payload</c>: the output value.
+    /// </summary>
+    | BridgePosted = 83
+    /// <summary>
+    /// A <c>bridge</c> run suppressed posting because its output equalled the previous output. <c>Other</c>: the target
+    /// signal id. <c>Arg</c>: the target graph's runtime trace uid when cross-graph, else 0. <c>Payload</c>: the output.
+    /// </summary>
+    | BridgeSuppressed = 84
 
 /// <summary>The node type a <c>NodeNew</c> event records.</summary>
 type TraceNodeKind =
@@ -218,6 +248,8 @@ type TraceNodeKind =
     | Binding = 12
     /// <summary>Streaming <c>StreamMemo&lt;'S&gt;</c> accumulator node.</summary>
     | Stream = 13
+    /// <summary>Bounded on-demand <c>MemoTable&lt;'K, 'V&gt;</c> host node.</summary>
+    | MemoTable = 14
 
 /// <summary>The captured and published state of a timed node at the query or recorded event.</summary>
 type TraceTiming =
@@ -317,6 +349,17 @@ type TraceStreamEnd =
     /// <summary>The owning <c>StreamMemo</c> or enclosing scope was disposed.</summary>
     | Disposed = 3
 
+/// <summary>Residency state of a <c>MemoTable</c> slot, in <c>SlotState.Arg</c>.</summary>
+type TraceSlotState =
+    /// <summary>Slot holds neither a resident payload nor an evicted stamp.</summary>
+    | Empty = 0
+    /// <summary>Slot holds a resident payload in the weighted LRU ring.</summary>
+    | Resident = 1
+    /// <summary>Slot's payload was evicted without a retained stamp.</summary>
+    | Evicted = 2
+    /// <summary>Slot's payload was evicted while retaining its <c>'Stamp</c> for dirty cutoff.</summary>
+    | StampEvicted = 3
+
 /// <summary>The case names of the trace enums, on .NET and under Fable. A value outside the cases gives its number.</summary>
 module internal TraceNames =
     /// <summary>The run-status case name, or its number for an unknown value.</summary>
@@ -374,6 +417,12 @@ module internal TraceNames =
         | TraceEventKind.StreamStarted -> "StreamStarted"
         | TraceEventKind.StreamPublished -> "StreamPublished"
         | TraceEventKind.StreamEnded -> "StreamEnded"
+        | TraceEventKind.SlotState -> "SlotState"
+        | TraceEventKind.PortPosted -> "PortPosted"
+        | TraceEventKind.PortDrained -> "PortDrained"
+        | TraceEventKind.BridgeLink -> "BridgeLink"
+        | TraceEventKind.BridgePosted -> "BridgePosted"
+        | TraceEventKind.BridgeSuppressed -> "BridgeSuppressed"
         | other -> string (int other)
 #else
         string value
@@ -395,6 +444,7 @@ module internal TraceNames =
         | TraceNodeKind.Timed -> "Timed"
         | TraceNodeKind.Binding -> "Binding"
         | TraceNodeKind.Stream -> "Stream"
+        | TraceNodeKind.MemoTable -> "MemoTable"
         | other -> string (int other)
 #else
         string value

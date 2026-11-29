@@ -39,19 +39,23 @@ module Replay =
                 try
                     active (fun () -> scenario graph)
                 with ex ->
+                    PeerGraphs.dispose graph
                     invalidOp ($"{location}: setup: {ex.Message}")
 
-            do! Async.Sleep 1
-            graph.Pump () |> ignore
+            try
+                do! Async.Sleep 1
+                PeerGraphs.pumpAll graph
 
-            for control in controls do
-                for step in control.Steps do
-                    try
-                        active step.Run
-                        do! Async.Sleep 1
-                        graph.Pump () |> ignore
-                        active (fun () -> untrack (fun () -> Controls.check step))
-                    with ex ->
-                        return invalidOp ($"{location}: {control.Label}: {ex.Message}")
+                for control in controls do
+                    for step in control.Steps do
+                        try
+                            active step.Run
+                            do! Async.Sleep 1
+                            PeerGraphs.pumpAll graph
+                            active (fun () -> untrack (fun () -> Controls.check step))
+                        with ex ->
+                            return invalidOp ($"{location}: {control.Label}: {ex.Message}")
+            finally
+                PeerGraphs.dispose graph
         }
 #endif

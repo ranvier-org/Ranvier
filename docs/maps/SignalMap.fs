@@ -258,6 +258,7 @@ type internal NodeItem = { Look: NodeLook; Actions: MapActions }
 type internal EdgeItem =
     {
         Key: string
+        Bridge: bool
         Path: string
         Actions: MapActions
     }
@@ -293,18 +294,23 @@ module internal MapLook =
         | TraceNodeKind.Timed -> "timed"
         | TraceNodeKind.Binding -> "binding"
         | TraceNodeKind.Stream -> "stream"
+        | TraceNodeKind.MemoTable -> "memo table"
         | _ -> "node"
 
-    let shapeOf (kind: TraceNodeKind) =
-        match kind with
-        | TraceNodeKind.Signal -> "signal"
-        | TraceNodeKind.Effect
-        | TraceNodeKind.Binding -> "effect"
-        | TraceNodeKind.Timed -> "timed"
-        | TraceNodeKind.AsyncMemo
-        | TraceNodeKind.AsyncSource -> "async"
-        | TraceNodeKind.Stream -> "stream"
-        | _ -> "memo"
+    let shapeOf (scene: Scene) (id: int) (kind: TraceNodeKind) =
+        if scene.Bridges.ContainsKey id then
+            "bridge"
+        else
+            match kind with
+            | TraceNodeKind.Signal -> "signal"
+            | TraceNodeKind.Effect
+            | TraceNodeKind.Binding -> "effect"
+            | TraceNodeKind.Timed -> "timed"
+            | TraceNodeKind.AsyncMemo
+            | TraceNodeKind.AsyncSource -> "async"
+            | TraceNodeKind.Stream -> "stream"
+            | TraceNodeKind.MemoTable -> "memotable"
+            | _ -> "memo"
 
     let statusName (status: TraceNodeStatus) =
         match status with
@@ -324,13 +330,40 @@ module internal MapLook =
 
     /// <summary>A node's path, kind, state, value, runs, stream, wait, error and timing, as its hover label reads.</summary>
     let describe (scene: Scene) (n: TraceSnapshotNode) =
+        let tableSlots () =
+            let liveSlots =
+                scene.Parts
+                |> Map.toList
+                |> List.choose (fun (slotId, p) ->
+                    if p.Host = n.Id then
+                        match scene.Snapshot.Nodes.TryFind slotId with
+                        | Some sn when sn.Status <> TraceNodeStatus.Disposed -> Some slotId
+                        | _ -> None
+                    else
+                        None)
+
+            let mutable resident = 0
+            let mutable evicted = 0
+
+            for slotId in liveSlots do
+                match scene.SlotStates.TryFind slotId with
+                | Some (TraceSlotState.Resident, _) -> resident <- resident + 1
+                | Some ((TraceSlotState.Evicted | TraceSlotState.StampEvicted), _) -> evicted <- evicted + 1
+                | _ -> ()
+
+            $"%d{resident} resident · %d{evicted} evicted"
+
         let parts =
             [
                 TraceModel.pathOf scene.Snapshot n.Id
-                kindName n.Kind
+                if scene.Bridges.ContainsKey n.Id then
+                    "bridge"
+                else
+                    kindName n.Kind
                 match n.Status with
                 | _ when MapModel.pending scene n.Id -> "pending"
                 | _ when scene.Errors.ContainsKey n.Id -> "failed"
+                | _ when n.Kind = TraceNodeKind.MemoTable -> tableSlots ()
                 | _ when
                     n.Kind = TraceNodeKind.Signal
                     || n.Kind = TraceNodeKind.AsyncSource
@@ -338,10 +371,21 @@ module internal MapLook =
                     "source"
                 | TraceNodeStatus.Ended RunStatus.Pending -> "settled"
                 | status -> statusName status
-                match n.Value with
-                | Some v -> "= " + v
+                match scene.SlotStates.TryFind n.Id with
+                | Some (TraceSlotState.StampEvicted, Some s) -> $"stamp-evicted (stamp = %s{s})"
+                | Some (TraceSlotState.StampEvicted, None) -> "stamp-evicted"
+                | Some (TraceSlotState.Evicted, _) -> "evicted"
+                | Some (TraceSlotState.Resident, Some s) -> $"resident (stamp = %s{s})"
+                | _ -> ()
+                match scene.Bridges.TryFind n.Id with
+                | Some (targetId, _) -> "-> " + TraceModel.pathOf scene.Snapshot targetId
                 | None -> ()
-                $"runs {n.Runs}"
+                match n.Value, scene.SlotStates.TryFind n.Id with
+                | _, Some ((TraceSlotState.Evicted | TraceSlotState.StampEvicted), _) -> ()
+                | Some v, _ -> "= " + v
+                | None, _ -> ()
+                if n.Kind <> TraceNodeKind.MemoTable then
+                    $"runs {n.Runs}"
                 match scene.Generations.TryFind n.Id with
                 | Some generation ->
                     $"stream {generation}"
@@ -383,6 +427,9 @@ module internal MapLook =
             | Some TraceNodeKind.AsyncSource ->
                 MapModel.name scene id
                 + " is a source: it changes when written or settled, and never runs."
+            | Some TraceNodeKind.MemoTable ->
+                MapModel.name scene id
+                + " is a memo table: click one of its key rows for why that slot last ran."
             | _ -> MapModel.name scene id + " has not run."
 
     let private rounded (x: float) (y: float) (width: float) (height: float) (r: float) =
@@ -394,7 +441,7 @@ module internal MapLook =
     /// <summary>The look of a drawn node in <c>scene</c>.</summary>
     let node (scene: Scene) (drawn: SceneView.Node) : NodeLook =
         let n = scene.Snapshot.Nodes[drawn.Id]
-        let shape = shapeOf n.Kind
+        let shape = shapeOf scene drawn.Id n.Kind
 
         let role =
             match drawn.Place with
@@ -404,11 +451,18 @@ module internal MapLook =
 
         let small = role <> ""
         let timing = scene.Timing.TryFind drawn.Id
+        let slotState = scene.SlotStates.TryFind drawn.Id
 
         let states =
             [
                 if timing |> Option.exists _.WindowOpen then
                     "is-timing"
+                match slotState with
+                | Some (TraceSlotState.StampEvicted, _) ->
+                    "is-evicted"
+                    "is-stamped"
+                | Some (TraceSlotState.Evicted, _) -> "is-evicted"
+                | _ -> ()
                 if n.Status = TraceNodeStatus.Running then
                     "is-running"
                 if MapModel.pending scene drawn.Id then
@@ -417,6 +471,7 @@ module internal MapLook =
                     n.Status = TraceNodeStatus.Fresh
                     && n.Kind <> TraceNodeKind.Signal
                     && n.Kind <> TraceNodeKind.AsyncSource
+                    && n.Kind <> TraceNodeKind.MemoTable
                 then
                     "is-fresh"
                 if scene.Flights.ContainsKey drawn.Id then
@@ -434,8 +489,8 @@ module internal MapLook =
             | Row _, _ -> rounded -38.0 -12.0 76.0 24.0 12.0
             | _, "signal" -> disc (if small then 11.0 else 16.0)
             | _, "async" -> disc (if small then 12.0 else 17.0)
-            | _, "effect" when small -> "M0 -13 L13 0 L0 13 L-13 0 Z"
-            | _, "effect" -> "M0 -19 L19 0 L0 19 L-19 0 Z"
+            | _, ("effect" | "bridge") when small -> "M0 -13 L13 0 L0 13 L-13 0 Z"
+            | _, ("effect" | "bridge") -> "M0 -19 L19 0 L0 19 L-19 0 Z"
             | _ when small -> rounded -14.0 -10.0 28.0 20.0 6.0
             | _ -> rounded -23.0 -15.0 46.0 30.0 9.0
 
@@ -443,6 +498,16 @@ module internal MapLook =
             match drawn.Place with
             | Row _ -> badgeTo 6
             | _ -> badgeTo 16
+
+        let shownValue =
+            match slotState with
+            | Some (TraceSlotState.StampEvicted, Some s) -> "⌗" + badgeTo 5 s
+            | Some (TraceSlotState.StampEvicted, None) -> "⌗"
+            | Some (TraceSlotState.Evicted, _) -> "–"
+            | _ ->
+                n.Value
+                |> Option.map badge
+                |> Option.defaultValue ""
 
         {
             Id = drawn.Id
@@ -469,10 +534,7 @@ module internal MapLook =
                 | Row _ -> "30", "4", "end"
                 | _ -> "0", "-26", "middle"
             Caption = drawn.Caption
-            Value =
-                n.Value
-                |> Option.map badge
-                |> Option.defaultValue ""
+            Value = shownValue
             Timing =
                 match timing with
                 | Some state when state.WindowOpen ->
@@ -549,8 +611,7 @@ type internal MapMachine(settings: MapSettings) as this =
     let mutable timer = 0.0
     let mutable frame = 0.0
     let mutable tail = start
-    // The seq of the last trace event drawn.
-    let mutable read = 0
+    let mergedCursor = PeerGraphs.Cursor ()
     let mutable graph: Graph option = None
     let mutable run = 0
     let mutable mounted = false
@@ -830,7 +891,7 @@ type internal MapMachine(settings: MapSettings) as this =
         captions.Clear ()
         refreshers.Clear ()
         tail <- start
-        read <- 0
+        mergedCursor.Reset ()
         unlightAll ()
 
         batch (fun () ->
@@ -849,11 +910,7 @@ type internal MapMachine(settings: MapSettings) as this =
 
     // Takes the frames recorded so far as setup: drawn at once, logged, and left off the timeline.
     let baseline (g: Graph) =
-        let events = Trace.eventsSince g 0
-
-        if events.Length > 0 then
-            read <- events[events.Length - 1].Seq
-
+        let events = mergedCursor.Drain g
         let frames = MapModel.frames start events
         history.AddRange frames
         tail <- MapModel.stateAt start frames (frames.Length - 1)
@@ -871,10 +928,9 @@ type internal MapMachine(settings: MapSettings) as this =
         refresh ()
 
     let drain (g: Graph) =
-        let fresh = Trace.eventsSince g read
+        let fresh = mergedCursor.Drain g
 
         if fresh.Length > 0 then
-            read <- fresh[fresh.Length - 1].Seq
             append (MapModel.frames tail fresh)
 
     let current (g: Graph) (generation: int) =
@@ -950,7 +1006,9 @@ type internal MapMachine(settings: MapSettings) as this =
         let generation = run
 
         graph
-        |> Option.iter (fun g -> (g :> IDisposable).Dispose())
+        |> Option.iter (fun g ->
+            PeerGraphs.dispose g
+            (g :> IDisposable).Dispose())
 
         let g =
             new Graph (
@@ -1169,6 +1227,7 @@ type internal MapMachine(settings: MapSettings) as this =
         |> List.map (fun e ->
             {
                 Key = $"{e.Source}>{e.Target}"
+                Bridge = e.Bridge
                 Path = e.Path
                 Actions = this.Actions
             })
@@ -1195,7 +1254,9 @@ type internal MapMachine(settings: MapSettings) as this =
             unlightAll ()
 
             graph
-            |> Option.iter (fun g -> (g :> IDisposable).Dispose())
+            |> Option.iter (fun g ->
+                PeerGraphs.dispose g
+                (g :> IDisposable).Dispose())
 
             graph <- None
 
@@ -1385,7 +1446,11 @@ module internal MapView =
 
     let private edgeRow: TemplateView<unit -> EdgeItem> =
         path (
-            path.className "rv-map-edge",
+            path.className (fun (e: unit -> EdgeItem) ->
+                if (e ()).Bridge then
+                    "rv-map-edge rv-map-edge--bridge"
+                else
+                    "rv-map-edge"),
             path.attribute ("d", (fun (e: unit -> EdgeItem) -> Some (e ()).Path)),
             path.mounted (fun (e: unit -> EdgeItem) element ->
                 let item = e ()

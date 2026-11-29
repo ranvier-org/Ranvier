@@ -198,5 +198,32 @@ let cases () : (string * string * obj) list =
                 RemainingMilliseconds = 12.
                 WinningCapture = 3
             }
+        "memotable origin",
+        "{ Seq = 7\n  Node = 8\n  Kind = MemoTable\n  Label = Some \"cache\"\n  Owner = 1\n  Owners = [1]\n  Path = \"/cache\"\n  Run = 0\n  Site = null }",
+        box
+            {
+                Seq = 7
+                Node = 8
+                Kind = TraceNodeKind.MemoTable
+                Label = Some "cache"
+                Owner = 1
+                Owners = [ 1 ]
+                Path = "/cache"
+                Run = 0
+                Site = null
+            }
+        "slot state event",
+        "{ Seq = 9\n  Kind = SlotState\n  Node = 10\n  Other = 8\n  Arg = 3\n  Flag = 0\n  Cause = 0\n  Payload = 5 }",
+        box
+            {
+                Seq = 9
+                Kind = TraceEventKind.SlotState
+                Node = 10
+                Other = 8
+                Arg = int TraceSlotState.StampEvicted
+                Flag = 0
+                Cause = 0
+                Payload = box 5
+            }
     ]
 #endif

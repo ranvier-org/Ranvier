@@ -144,15 +144,18 @@ module MapFence =
     let private binding =
         Regex (@"^let\s+(?:mutable\s+)?(?<name>[A-Za-z_][\w']*)\s*(?::[^=]*)?=\s*(?<rest>.*)$", RegexOptions.Compiled)
 
-    // Lookups and editable values are labelled during creation.
+    // Lookups, memo tables and editable values are labelled during creation.
     let private node =
         Regex (
-            @"^(?:create(?!Effect\b|Root\b|Lookup\b|Selector\b|Editable\b|Draft\b)\w*|debounce(?:With)?|throttle(?:First|Last)?(?:With)?)\b",
+            @"^(?:create(?!Effect\b|Root\b|Lookup\b|Selector\b|Editable\b|Draft\b|MemoTable\w*\b)\w*|debounce(?:With)?|debounced(?:With)?|throttle(?:First|Last)?(?:With)?|throttled(?:First|Last)?(?:With)?|signal|memo(?!Table\b)|asyncMemo|stream|boundary|effect|bridge)\b",
             RegexOptions.Compiled
         )
 
     let private named =
-        Regex (@"^create(?:Lookup|Selector|Editable|Draft)\b", RegexOptions.Compiled)
+        Regex (
+            @"^(?:create(?:Lookup|Selector|Editable|Draft|MemoTable\w*)|MemoTable\.(?:Create\w*|create\w*)|Lookup\.create\w*|editable|draft|memoTable)\b",
+            RegexOptions.Compiled
+        )
 
     let private controls = Regex (@"^controls\b", RegexOptions.Compiled)
 
@@ -448,6 +451,7 @@ module MapFence =
 
             pinned $"module %s{moduleName cellId} ="
             pinned "    open Ranvier"
+            pinned "    open Ranvier.CE"
             pinned "    open Ranvier.Docs.Maps"
             pinned ""
             pinned "    let scenario (graph': Graph) : Control list ="

@@ -41,6 +41,7 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .rv-map-edge { fill: none; stroke: var(--rv-border-strong); stroke-width: 1.5; }
+.rv-map-edge--bridge { stroke: var(--rv-contour); stroke-dasharray: 5 4; }
 .rv-map-dot { fill: var(--rv-contour); }
 .rv-map-dot--bright { fill: var(--rv-violet); filter: drop-shadow(0 0 4px var(--rv-violet)); }
 
@@ -50,6 +51,7 @@
   transform-box: fill-box; transform-origin: center;
   transition: fill .2s ease-out, stroke .2s ease-out, opacity .2s ease-out; }
 .rv-map-node--memo .rv-map-node__shape { stroke: var(--rv-violet); }
+.rv-map-node--memotable .rv-map-node__shape { stroke: var(--rv-violet); stroke-width: 2.25; }
 .rv-map-node--timed .rv-map-node__shape { stroke: var(--rv-violet); stroke-width: 2.5; }
 .rv-map-node__timing { fill: var(--nacara-text-muted); font-size: 8px; }
 .rv-map-node.is-timing .rv-map-node__shape { stroke-dasharray: 6 2; }
@@ -59,6 +61,9 @@
 .rv-map-node__open { fill: none; stroke: var(--rv-pending); stroke-width: 1.75; opacity: 0; transition: opacity .2s ease-out; }
 .rv-map-node.is-open .rv-map-node__open { opacity: 1; }
 .rv-map-node--effect .rv-map-node__shape { stroke: var(--rv-accent-text); }
+.rv-map-node--bridge .rv-map-node__shape { stroke: var(--rv-contour); stroke-width: 2.25; }
+.rv-map-node.is-evicted .rv-map-node__shape { stroke-dasharray: 4 3; opacity: .75; }
+.rv-map-node.is-stamped .rv-map-node__value { fill: var(--rv-violet); }
 .rv-map-node__flight {
   fill: none; stroke: var(--rv-pending); stroke-width: 1.5; stroke-dasharray: 3 5; opacity: 0;
   transform-box: fill-box; transform-origin: center; }

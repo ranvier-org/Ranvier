@@ -3852,6 +3852,13 @@ type Graph(options: GraphOptions) =
     let mutable batchDepth = 0
     // The physical thread running the flush, or zero when idle. Fable uses one for its single thread.
     let mutable flushingThread = 0
+#if RANVIER_TRACE
+    let traceGraphUid = Tracer.NextGraphUid ()
+    let mutable simulatingOffThread = false
+#if FABLE_COMPILER
+    let fableInbox = Queue<unit -> unit>()
+#endif
+#endif
 
     /// <summary>The recorder of <c>options.Journal</c>, or null when the graph has no journal.</summary>
     let journal =
@@ -4522,6 +4529,25 @@ type Graph(options: GraphOptions) =
 #endif
 
     member internal _.IsRootDisposed = root.IsDisposed
+#if RANVIER_TRACE
+    member internal _.TraceGraphUid = traceGraphUid
+
+    member internal _.SimulatingOffThread = simulatingOffThread
+
+    member internal _.RunSimulatedOffThread(work: unit -> unit) =
+        let prev = simulatingOffThread
+        simulatingOffThread <- true
+
+        try
+            work ()
+        finally
+            simulatingOffThread <- prev
+
+#if FABLE_COMPILER
+    member internal _.EnqueueFableInbox(work: unit -> unit) =
+        fableInbox.Enqueue work
+#endif
+#endif
 
     /// <summary>
     /// True when the calling thread is the graph's owner thread; under <c>Serialised</c>, when the calling thread is
@@ -4529,9 +4555,19 @@ type Graph(options: GraphOptions) =
     /// </summary>
     member _.IsOnGraphThread =
 #if FABLE_COMPILER
+#if RANVIER_TRACE
+        not simulatingOffThread
+#else
         true
+#endif
+#else
+#if RANVIER_TRACE
+        if simulatingOffThread then
+            false
+        elif serialised then
 #else
         if serialised then
+#endif
             Volatile.Read &holder = Platform.currentThreadId ()
         else
             Platform.currentThreadId () = ownerThread
@@ -4558,7 +4594,14 @@ type Graph(options: GraphOptions) =
 
     member internal this.Post(work: unit -> unit) =
 #if FABLE_COMPILER
+#if RANVIER_TRACE
+        if simulatingOffThread then
+            fableInbox.Enqueue work
+        else
+            work ()
+#else
         work ()
+#endif
 #else
         if this.IsOnGraphThread then
             work ()
@@ -4594,7 +4637,13 @@ type Graph(options: GraphOptions) =
     /// dispatcher's <c>Post</c> throws, the next call posts again.
     /// </summary>
     member internal this.PostDrainOnce() =
+#if RANVIER_TRACE
+        if simulatingOffThread then
+            ()
+        elif serialised then
+#else
         if serialised then
+#endif
             this.PostDrain ()
         elif Interlocked.CompareExchange (&drainPosted, 1, 0) = 0 then
             try
@@ -4789,7 +4838,11 @@ type Graph(options: GraphOptions) =
     /// </summary>
     member _.PendingWork =
 #if FABLE_COMPILER
+#if RANVIER_TRACE
+        fableInbox.Count
+#else
         0
+#endif
 #else
         inbox.Count
 #endif
@@ -4803,7 +4856,25 @@ type Graph(options: GraphOptions) =
 
     member private this.Drain() =
 #if FABLE_COMPILER
+#if RANVIER_TRACE
+        let mutable ran = 0
+
+        while fableInbox.Count > 0 do
+            let work = fableInbox.Dequeue ()
+            ran <- ran + 1
+
+            try
+                work ()
+            with ex ->
+                root.RecordError ex
+
+        if ran > 0 then
+            this.RequestFlushFromEntered ()
+
+        ran
+#else
         0
+#endif
 #else
         let mutable ran = 0
         let mutable draining = true
@@ -11693,10 +11764,15 @@ and [<Struct; NoEquality; NoComparison>] ReadOnlySignal<'T> =
 /// </remarks>
 and [<Sealed>] SignalPort<'T> internal (signal: Signal<'T>) =
     let graph = signal.Graph
-#if !FABLE_COMPILER
+#if !FABLE_COMPILER || RANVIER_TRACE
     let mutable inInbox = false
     let mutable hasPending = false
     let mutable pendingValue = Unchecked.defaultof<'T>
+#endif
+#if RANVIER_TRACE
+    let mutable pendingPosts = 0
+#endif
+#if !FABLE_COMPILER
     let mutable pendingAttributed: obj = null
     let mutable drainFn: unit -> unit = Unchecked.defaultof<_>
 
@@ -11726,12 +11802,35 @@ and [<Sealed>] SignalPort<'T> internal (signal: Signal<'T>) =
     /// <summary>The graph that owns <see cref="P:Ranvier.SignalPort`1.Signal"/>.</summary>
     member _.Graph: Graph = graph
 
+#if FABLE_COMPILER && RANVIER_TRACE
+    member private _.DrainFable() : unit =
+        if inInbox then
+            let take = hasPending
+            let v = pendingValue
+            let coalesced = pendingPosts
+            inInbox <- false
+            hasPending <- false
+            pendingPosts <- 0
+            pendingValue <- Unchecked.defaultof<'T>
+
+            if take && not graph.IsRootDisposed then
+                Tracer.PortDrained (graph, (signal :> INode).Id, coalesced, box v)
+                signal.SetFromEntered v
+#endif
+
 #if !FABLE_COMPILER
     member internal this.PostInline(v: 'T) : unit =
+#if RANVIER_TRACE
+        let mutable superseded = 0
+#endif
         Monitor.Enter this
 
         try
             if hasPending then
+#if RANVIER_TRACE
+                superseded <- pendingPosts
+                pendingPosts <- 0
+#endif
                 hasPending <- false
                 pendingValue <- Unchecked.defaultof<'T>
                 pendingAttributed <- null
@@ -11739,6 +11838,9 @@ and [<Sealed>] SignalPort<'T> internal (signal: Signal<'T>) =
             Monitor.Exit this
 
         if not graph.IsRootDisposed then
+#if RANVIER_TRACE
+            Tracer.PortPosted (graph, (signal :> INode).Id, superseded, box v)
+#endif
             signal.Value <- v
 
     [<System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)>]
@@ -11752,6 +11854,9 @@ and [<Sealed>] SignalPort<'T> internal (signal: Signal<'T>) =
                 pendingValue <- v
                 pendingAttributed <- attr
                 hasPending <- true
+#if RANVIER_TRACE
+                pendingPosts <- pendingPosts + 1
+#endif
 
                 if not inInbox then
                     inInbox <- true
@@ -11774,6 +11879,9 @@ and [<Sealed>] SignalPort<'T> internal (signal: Signal<'T>) =
         let mutable take = false
         let mutable v = Unchecked.defaultof<'T>
         let mutable attr: obj = null
+#if RANVIER_TRACE
+        let mutable coalesced = 0
+#endif
         Monitor.Enter this
 
         try
@@ -11781,6 +11889,10 @@ and [<Sealed>] SignalPort<'T> internal (signal: Signal<'T>) =
                 take <- hasPending
                 v <- pendingValue
                 attr <- pendingAttributed
+#if RANVIER_TRACE
+                coalesced <- pendingPosts
+                pendingPosts <- 0
+#endif
                 inInbox <- false
                 hasPending <- false
                 pendingValue <- Unchecked.defaultof<'T>
@@ -11789,6 +11901,9 @@ and [<Sealed>] SignalPort<'T> internal (signal: Signal<'T>) =
             Monitor.Exit this
 
         if take && not graph.IsRootDisposed then
+#if RANVIER_TRACE
+            Tracer.PortDrained (graph, (signal :> INode).Id, coalesced, box v)
+#endif
             if obj.ReferenceEquals (attr, null) then
                 signal.SetFromEntered v
             else
@@ -11805,8 +11920,29 @@ and [<Sealed>] SignalPort<'T> internal (signal: Signal<'T>) =
     /// </remarks>
     member this.Post(value: 'T) : unit =
 #if FABLE_COMPILER
+#if RANVIER_TRACE
+        if graph.SimulatingOffThread then
+            if not graph.IsRootDisposed then
+                pendingValue <- value
+                hasPending <- true
+                pendingPosts <- pendingPosts + 1
+
+                if not inInbox then
+                    inInbox <- true
+                    graph.EnqueueFableInbox this.DrainFable
+        else
+            let superseded = pendingPosts
+            pendingPosts <- 0
+            hasPending <- false
+            pendingValue <- Unchecked.defaultof<'T>
+
+            if not graph.IsRootDisposed then
+                Tracer.PortPosted (graph, (signal :> INode).Id, superseded, box value)
+                signal.Value <- value
+#else
         if not graph.IsRootDisposed then
             signal.Value <- value
+#endif
 #else
         if graph.IsOnGraphThread then
             this.PostInline value

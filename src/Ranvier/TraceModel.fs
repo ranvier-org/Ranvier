@@ -1232,6 +1232,9 @@ module TraceModel =
                         Value = Some (valueText e.Payload)
                     })
             | TraceEventKind.Moved when not (Platform.isNull e.Payload) -> updateNode e.Node (fun n -> { n with Value = valueOf e.Payload })
+            | TraceEventKind.BridgePosted
+            | TraceEventKind.BridgeSuppressed when not (Platform.isNull e.Payload) ->
+                updateNode e.Node (fun n -> { n with Value = valueOf e.Payload })
             | TraceEventKind.Moved ->
                 updateNode e.Node (fun n ->
                     match n.Kind with
@@ -1569,6 +1572,7 @@ module TraceModel =
         | TraceNodeKind.RowWatch -> "row watches"
         | TraceNodeKind.LookupCell -> "lookup cells"
         | TraceNodeKind.Binding -> "bindings"
+        | TraceNodeKind.MemoTable -> "memo tables"
         | _ -> "nodes"
 
     let private eventLine (snapshot: TraceSnapshot) (e: TraceEvent) =
@@ -1582,7 +1586,11 @@ module TraceModel =
             | TraceEventKind.ObserverRemove
             | TraceEventKind.RunStart
             | TraceEventKind.Write
+            | TraceEventKind.SlotState
             | TraceEventKind.CheckResolved when e.Other <> 0 -> " <- " + pathOf snapshot e.Other
+            | TraceEventKind.BridgeLink
+            | TraceEventKind.BridgePosted
+            | TraceEventKind.BridgeSuppressed when e.Other <> 0 && e.Arg = 0 -> " -> " + pathOf snapshot e.Other
             | _ -> ""
 
         let node = if e.Node = 0 then "" else " " + pathOf snapshot e.Node

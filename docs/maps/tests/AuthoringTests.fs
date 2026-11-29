@@ -459,4 +459,46 @@ let tests =
                     Expect.stringContains output.Render "[| (\"qty\", 1, 1); (\"total\", 2, 2) |] true " "bindings and timeline"
                 | Error problems -> failtestf "rejected: %A" problems
             }
+
+            test "CE node and named bindings receive automatic labels and open Ranvier.CE" {
+                let ce =
+                    String.concat
+                        "\n"
+                        [
+                            "let count = signal { return 1 }"
+                            "let doubled = memo {"
+                            "    let! c = count"
+                            "    return c * 2"
+                            "}"
+                            "let cache = memoTable {"
+                            "    maxEntries 2"
+                            "    let! k = memoTable.key"
+                            "    let! c = count"
+                            "    return k + c"
+                            "}"
+                            "let form = draft {"
+                            "    let! d = doubled"
+                            "    return d"
+                            "}"
+                            "let gate = bridge (count.CreatePort ()) {"
+                            "    node"
+                            "    let! d = doubled"
+                            "    return d"
+                            "}"
+                            "controls []"
+                        ]
+
+                let code, _, bindings = scenario ce
+                Expect.stringContains code "    open Ranvier.CE" "scenarios open Ranvier.CE automatically"
+                Expect.stringContains code "Trace.label (graph', count, \"count\")" "signal CE is labelled"
+                Expect.stringContains code "Trace.label (graph', doubled, \"doubled\")" "memo CE is labelled"
+                Expect.stringContains code "let cache = Trace.named \"cache\" (fun () ->" "memoTable CE is named"
+                Expect.stringContains code "let form = Trace.named \"form\" (fun () ->" "draft CE is named"
+                Expect.stringContains code "Trace.label (graph', gate, \"gate\")" "bridge node CE is labelled"
+
+                Expect.equal
+                    (bindings |> List.map (fun (n, _, _) -> n))
+                    [ "count"; "doubled"; "cache"; "form"; "gate" ]
+                    "every CE binding is registered for line highlighting"
+            }
         ]

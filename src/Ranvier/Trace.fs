@@ -17,6 +17,20 @@ module internal RerunGuard =
     [<Literal>]
     let CycleLimit = 100000
 
+module internal TraceGraphIds =
+#if FABLE_COMPILER
+    let mutable counter = 0
+
+    let next () =
+        counter <- counter + 1
+        counter
+#else
+    let mutable counter = 0
+
+    let next () =
+        System.Threading.Interlocked.Increment &counter
+#endif
+
 /// <summary>A node's live observer set or source list, or a binding's single source edge, read by edge reconciliation.</summary>
 type internal ITracedEdges =
     /// <summary>The owning node id.</summary>
@@ -197,6 +211,7 @@ type internal TraceLog(locked: bool) =
         | TraceNodeKind.Timed -> "timed node"
         | TraceNodeKind.Binding -> "binding"
         | TraceNodeKind.Stream -> "stream memo"
+        | TraceNodeKind.MemoTable -> "memo table"
         | _ -> "node"
 
     // The description state of a node after event `e`: kind, site, label and the `NodeNew` seq, -2 before one.
@@ -1038,6 +1053,13 @@ type internal Tracer =
         ()
 #endif
 
+    static member NextGraphUid() : int =
+#if RANVIER_TRACE
+        TraceGraphIds.next ()
+#else
+        0
+#endif
+
     /// <summary>
     /// Binds <c>set</c>, a node's <c>ObserverSet</c> or <c>SourceList</c> or a <c>Binding</c>, to <c>graph</c>'s log and node <c>id</c>.
     /// </summary>
@@ -1479,6 +1501,91 @@ type internal Tracer =
     static member StreamNew(graph: obj, id: int, owner: obj) =
 #if RANVIER_TRACE
         Tracer.Node (graph, id, TraceNodeKind.Stream, owner)
+#else
+        ()
+#endif
+
+    /// <summary>Records <c>NodeNew</c> for a <c>MemoTable</c> attached to <c>owner</c>.</summary>
+    [<Conditional("RANVIER_TRACE")>]
+    static member MemoTableNew(graph: obj, id: int, owner: obj) =
+#if RANVIER_TRACE
+        Tracer.Node (graph, id, TraceNodeKind.MemoTable, owner)
+#else
+        ()
+#endif
+
+    /// <summary>Records <c>SlotState</c> for a <c>MemoTable</c> slot.</summary>
+    [<Conditional("RANVIER_TRACE")>]
+    static member SlotState(graph: obj, slotId: int, tableId: int, state: int, oversized: bool, stamp: obj) =
+#if RANVIER_TRACE
+        let log = Tracer.LogOf graph
+
+        log.Append (TraceEventKind.SlotState, slotId, tableId, state, (if oversized then 1 else 0), log.OpenRun slotId, stamp)
+        |> ignore
+#else
+        ()
+#endif
+
+    /// <summary>Records <c>PortPosted</c> for an inline <c>SignalPort</c> write.</summary>
+    [<Conditional("RANVIER_TRACE")>]
+    static member PortPosted(graph: obj, signalId: int, superseded: int, value: obj) =
+#if RANVIER_TRACE
+        let log = Tracer.LogOf graph
+        let current = log.Current
+        let cause = if current = 0 then 0 else log.OpenRun current
+
+        log.Append (TraceEventKind.PortPosted, signalId, 0, 0, superseded, cause, value)
+        |> ignore
+#else
+        ()
+#endif
+
+    /// <summary>Records <c>PortDrained</c> when queued <c>SignalPort</c> posts drain on the owner thread.</summary>
+    [<Conditional("RANVIER_TRACE")>]
+    static member PortDrained(graph: obj, signalId: int, coalesced: int, value: obj) =
+#if RANVIER_TRACE
+        let log = Tracer.LogOf graph
+
+        log.Append (TraceEventKind.PortDrained, signalId, 0, coalesced, 0, 0, value)
+        |> ignore
+#else
+        ()
+#endif
+
+    /// <summary>Records <c>BridgeLink</c> connecting <c>bridgeId</c> to <c>targetSignalId</c>.</summary>
+    [<Conditional("RANVIER_TRACE")>]
+    static member BridgeLink(graph: obj, bridgeId: int, targetSignalId: int, crossGraphUid: int) =
+#if RANVIER_TRACE
+        let log = Tracer.LogOf graph
+
+        log.Append (TraceEventKind.BridgeLink, bridgeId, targetSignalId, crossGraphUid, 0, 0, null)
+        |> ignore
+#else
+        ()
+#endif
+
+    /// <summary>Records <c>BridgePosted</c> when <c>bridgeId</c> posts an output value to <c>targetSignalId</c>.</summary>
+    [<Conditional("RANVIER_TRACE")>]
+    static member BridgePosted(graph: obj, bridgeId: int, targetSignalId: int, crossGraphUid: int, value: obj) =
+#if RANVIER_TRACE
+        let log = Tracer.LogOf graph
+        let id = if bridgeId <> 0 then bridgeId else log.Current
+
+        log.Append (TraceEventKind.BridgePosted, id, targetSignalId, crossGraphUid, 0, log.OpenRun id, value)
+        |> ignore
+#else
+        ()
+#endif
+
+    /// <summary>Records <c>BridgeSuppressed</c> when <c>bridgeId</c>'s output equals its previous output.</summary>
+    [<Conditional("RANVIER_TRACE")>]
+    static member BridgeSuppressed(graph: obj, bridgeId: int, targetSignalId: int, crossGraphUid: int, value: obj) =
+#if RANVIER_TRACE
+        let log = Tracer.LogOf graph
+        let id = if bridgeId <> 0 then bridgeId else log.Current
+
+        log.Append (TraceEventKind.BridgeSuppressed, id, targetSignalId, crossGraphUid, 0, log.OpenRun id, value)
+        |> ignore
 #else
         ()
 #endif

@@ -24,6 +24,7 @@ module SceneView =
         {
             Source: int
             Target: int
+            Bridge: bool
             /// <summary>The SVG path data, from the source's port to the observer's.</summary>
             Path: string
         }
@@ -341,6 +342,7 @@ module SceneView =
                     {
                         Source = s
                         Target = o
+                        Bridge = MapModel.isBridgeEdge scene (s, o)
                         Path = edgePath at[port] (half (MapModel.placeOf scene port)) at[o] (half (MapModel.placeOf scene o))
                     }
             ]

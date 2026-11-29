@@ -284,6 +284,9 @@ type internal TableSlot<'K, 'V>(key: 'K, initialNode: MemoNode) =
 
     abstract RunDirtyFromNode: MemoNode -> unit
     abstract ClearStampField: unit -> unit
+#if RANVIER_TRACE
+    abstract BoxedStamp: obj
+#endif
 
 #if FABLE_COMPILER && !RANVIER_TRACE
     override this.Execute
@@ -348,6 +351,9 @@ type MemoTable<'K, 'V when 'K: equality>
             invalidArg "maxDormantNodes" "maxDormantNodes must be non-negative."
 
     let scope = new Owner (graph.Root)
+#if RANVIER_TRACE
+    let tableTraceId = graph.NextId ()
+#endif
     let mutable link: OwnerLink = null
     let mutable disposed = false
     let mutable maxWeight = initialMaxWeight
@@ -420,10 +426,16 @@ type MemoTable<'K, 'V when 'K: equality>
     member internal this.AttachToEnclosingOwner() =
         ops <- box this :?> IMemoTableOps<'K, 'V>
         let owner = graph.CurrentOwner
+#if RANVIER_TRACE
+        Tracer.MemoTableNew (graph, tableTraceId, owner)
+#endif
         Tracer.OwnerAdopt (owner, scope, false)
         link <- owner.AttachLinked this
 
     member internal _.Graph = graph
+#if RANVIER_TRACE
+    member internal _.TableTraceId = tableTraceId
+#endif
     member internal _.TableScope = scope
     member internal _.ComputeFn = compute
     member internal _.WeighOpt = weighOpt
@@ -580,6 +592,15 @@ type MemoTable<'K, 'V when 'K: equality>
             if slot.Node.ObserverCount = 0 then
                 this.PushDormant slot
 
+#if RANVIER_TRACE
+            let evictState =
+                if (slot.SlotFlags &&& SlotBits.HasStamp) <> 0 then
+                    int TraceSlotState.StampEvicted
+                else
+                    int TraceSlotState.Evicted
+
+            Tracer.SlotState (graph, slot.Node.NodeId, tableTraceId, evictState, false, slot.BoxedStamp)
+#endif
             true
 
     member internal this.TrimLru() =
@@ -638,6 +659,9 @@ type MemoTable<'K, 'V when 'K: equality>
         let n = MemoNode (graph, ScopeMode.Pure, false, MemoTable<'K, 'V>.SlotCb)
         let slot = ops.CreateTypedSlot (key, n)
         n.OwnerMemo <- box slot
+#if RANVIER_COUNTERS
+        Counters.MemoCreated ()
+#endif
         Tracer.Bind (n.Observers, graph, n.NodeId)
         Tracer.Bind (n.SourcesField, graph, n.NodeId)
         Tracer.MemoNew (graph, n.NodeId, scope)
@@ -666,9 +690,13 @@ type MemoTable<'K, 'V when 'K: equality>
 #endif
         let slot = ops.CreateTypedSlot (key, n)
         n.OwnerMemo <- box slot
+#if RANVIER_COUNTERS
+        Counters.MemoCreated ()
+#endif
         Tracer.Bind (n.Observers, graph, n.NodeId)
         Tracer.Bind (n.SourcesField, graph, n.NodeId)
         Tracer.MemoNew (graph, n.NodeId, scope)
+        Tracer.Part (graph, n.NodeId, tableTraceId, box key)
         scope.AttachLink n
         this.PushDormant slot
         slots.Set (key, slot)
@@ -1230,6 +1258,9 @@ type MemoTable<'K, 'V when 'K: equality>
             dormantHead <- Unchecked.defaultof<_>
             dormantTail <- Unchecked.defaultof<_>
             dormantCount <- 0
+#if RANVIER_TRACE
+            Tracer.NodeDispose (graph, tableTraceId)
+#endif
             scope.Dispose ()
 
     interface IDisposable with
@@ -1384,6 +1415,10 @@ module internal TableSlotExec =
             slot.SlotFlags
             &&& ~~~(SlotBits.TagMask ||| SlotBits.HasStamp)
 
+#if RANVIER_TRACE
+        Tracer.SlotState (g, n.NodeId, table.TableTraceId, int TraceSlotState.Empty, false, null)
+#endif
+
         if isViolated n then
             clearViolated n
             n.FailureField <- g.FailureOf (ScopeMessages.failure ScopeMode.Pure ex, slot :> INode, previousFailure)
@@ -1443,6 +1478,9 @@ type internal ValueTableSlot<'K, 'V when 'K: equality>(table: ValueMemoTable<'K,
     inherit TableSlot<'K, 'V>(key, node)
 
     override _.ClearStampField() = ()
+#if RANVIER_TRACE
+    override _.BoxedStamp = null
+#endif
 
     override this.RunDirtyFromNode(n: MemoNode) =
         table.ExecuteDirtyValueSlot (this, n, true)
@@ -1497,6 +1535,9 @@ and [<Sealed>] internal ValueMemoTable<'K, 'V when 'K: equality>
             else
                 slot.Value <- Unchecked.defaultof<'V>
                 slot.Weight <- 0L
+#if RANVIER_TRACE
+            Tracer.SlotState (slot.Node.Graph, slot.Node.NodeId, this.TableTraceId, int TraceSlotState.Evicted, true, null)
+#endif
         else
             slot.Value <- nextVal
 
@@ -1506,6 +1547,9 @@ and [<Sealed>] internal ValueMemoTable<'K, 'V when 'K: equality>
                 ||| SlotBits.TagResident
 
             this.PushOrUpdateLru (slot, w)
+#if RANVIER_TRACE
+            Tracer.SlotState (slot.Node.Graph, slot.Node.NodeId, this.TableTraceId, int TraceSlotState.Resident, false, null)
+#endif
             this.TrimLru ()
 
     member internal this.ExecuteDirtyValueSlot(slot: ValueTableSlot<'K, 'V>, n: MemoNode, fullWrapper: bool) : bool =
@@ -1655,6 +1699,9 @@ and [<Sealed>] internal ValueMemoTable<'K, 'V when 'K: equality>
 
         // Preserve Unannounced across Clean refill (#302, Theorem T7, Witness W7)!
         slot.SlotFlags <- slot.SlotFlags ||| SlotBits.Refilling
+#if RANVIER_COUNTERS
+        Counters.MemoRecomputed ()
+#endif
         Tracer.RunStart (g, n.NodeId, 0)
         n.SourcesField.BeginRun ()
         let mutable nextVal = Unchecked.defaultof<'V>
@@ -1700,6 +1747,14 @@ type internal StampTableSlot<'K, 'V, 'Stamp when 'K: equality>(table: StampMemoT
 
     override this.ClearStampField() =
         this.Stamp <- Unchecked.defaultof<'Stamp>
+
+#if RANVIER_TRACE
+    override this.BoxedStamp =
+        if (this.SlotFlags &&& SlotBits.HasStamp) <> 0 then
+            box this.Stamp
+        else
+            null
+#endif
 
     override this.RunDirtyFromNode(n: MemoNode) =
         table.ExecuteDirtyStampSlot (this, n, true)
@@ -1757,6 +1812,9 @@ and [<Sealed>] internal StampMemoTable<'K, 'V, 'Stamp when 'K: equality>
             else
                 slot.Value <- Unchecked.defaultof<'V>
                 slot.Weight <- 0L
+#if RANVIER_TRACE
+            Tracer.SlotState (slot.Node.Graph, slot.Node.NodeId, this.TableTraceId, int TraceSlotState.StampEvicted, true, box nextStamp)
+#endif
         else
             slot.Value <- nextVal
 
@@ -1766,6 +1824,9 @@ and [<Sealed>] internal StampMemoTable<'K, 'V, 'Stamp when 'K: equality>
                 ||| SlotBits.HasStamp
 
             this.PushOrUpdateLru (slot, w)
+#if RANVIER_TRACE
+            Tracer.SlotState (slot.Node.Graph, slot.Node.NodeId, this.TableTraceId, int TraceSlotState.Resident, false, box nextStamp)
+#endif
             this.TrimLru ()
 
     member internal this.ExecuteDirtyStampSlot(slot: StampTableSlot<'K, 'V, 'Stamp>, n: MemoNode, fullWrapper: bool) : bool =
@@ -1911,6 +1972,9 @@ and [<Sealed>] internal StampMemoTable<'K, 'V, 'Stamp when 'K: equality>
         let prevStamp = slot.Stamp
 
         slot.SlotFlags <- slot.SlotFlags ||| SlotBits.Refilling
+#if RANVIER_COUNTERS
+        Counters.MemoRecomputed ()
+#endif
         Tracer.RunStart (g, n.NodeId, 0)
         n.SourcesField.BeginRun ()
         let mutable nextVal = Unchecked.defaultof<'V>

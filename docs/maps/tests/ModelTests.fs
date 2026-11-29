@@ -4,6 +4,7 @@ open Expecto
 
 #if RANVIER_TRACE
 open Ranvier
+open Ranvier.CE
 open Ranvier.Docs.Maps
 
 type private Line =
@@ -703,6 +704,187 @@ let tests =
                 Expect.equal placed[4] (1, 0) "the observer of the first source comes first"
                 Expect.equal placed[3] (1, 1) "then the observer of the second"
                 Expect.equal (Layout.place [ 4; 3; 2; 1 ] sources) placed "the order of the input does not matter"
+            }
+
+            test "MemoTable slots join their named table box and surface stamp-evicted cutoff state" {
+                use g = new Graph ()
+                use _ = g.Activate ()
+                let suffix = signal { return "alpha" }
+                Trace.label (g, suffix, "suffix")
+
+                let cache =
+                    Trace.named "cache" (fun () ->
+                        memoTable {
+                            maxEntries 2
+                            stamp (fun (s: string) -> s.Length)
+                            let! k = memoTable.key
+                            let! s = suffix
+                            return $"{k}:{s}"
+                        })
+
+                let mutable runsA = 0
+
+                effect {
+                    let! _ = MemoTable.at "a" cache
+                    runsA <- runsA + 1
+                }
+
+                cache.Get "b" |> ignore
+                cache.Get "c" |> ignore
+
+                let frames = MapModel.frames MapModel.start (Trace.events g)
+                let scene = (Array.last frames).After
+
+                let tableId =
+                    scene.Snapshot.Nodes.Values
+                    |> Seq.find (fun n -> n.Kind = TraceNodeKind.MemoTable)
+                    |> _.Id
+
+                Expect.equal (MapModel.name scene tableId) "cache" "table takes Trace.named label"
+                let rows = MapModel.rows scene tableId
+                Expect.equal rows.Length 3 "three live key rows in the table box"
+                let rowA = fst rows[0]
+
+                Expect.equal
+                    scene.SlotStates[rowA]
+                    (TraceSlotState.StampEvicted, Some "7")
+                    "key a was evicted by maxEntries 2 while retaining stamp 7"
+
+                Expect.isTrue
+                    (frames
+                     |> Array.exists (fun f -> f.Log = "evict cache[a] (stamp 7)" && f.Cue = Said))
+                    "stamp eviction is logged explicitly"
+
+                // Equal-length suffix ("bravo", length 5 -> "a:bravo" length 7) cuts off downstream effect even while evicted!
+                suffix.Value <- "bravo"
+                Expect.equal runsA 1 "stamp cutoff prevented downstream effect rerun across eviction"
+            }
+
+            test "SignalPort off-thread burst coalesces into one PortDrained frame vs FIFO dispatch" {
+                use g = new Graph ()
+                use _ = g.Activate ()
+                let worker = OffThread ()
+                let ticks = signal { return 0 }
+                Trace.label (g, ticks, "ticks")
+                let port = ticks.CreatePort ()
+                let mutable runs = 0
+
+                let view =
+                    memo {
+                        let! n = ticks
+                        runs <- runs + 1
+                        return n * 10
+                    }
+
+                effect {
+                    let! _ = view
+                    ()
+                }
+
+                let beforeSeq = Trace.lastSeq g
+
+                worker.Run (fun () ->
+                    port.Post 1
+                    port.Post 2
+                    port.Post 3)
+
+                let portFrames = MapModel.frames (sceneOf g) (Trace.eventsSince g beforeSeq)
+
+                Expect.equal runs 2 "port burst coalesced 3 posts into 1 recomputation"
+
+                Expect.isTrue
+                    (portFrames
+                     |> Array.exists (fun f ->
+                         f.Log = "drain ticks = 3 (coalesced 3 posts)"
+                         && f.Cue = Flash (ticks :> INode).Id))
+                    "coalesced port drain flashes and logs coalesced count"
+
+                worker.Run (fun () ->
+                    dispatch g { ticks.Value <- 4 }
+                    dispatch g { ticks.Value <- 5 }
+                    dispatch g { ticks.Value <- 6 })
+
+                Expect.equal runs 5 "FIFO dispatch ran all 3 writes without coalescing"
+            }
+
+            test "peerGraph and bridge merge cross-graph nodes, bridge edges, surges, and output suppression" {
+                use g = new Graph ()
+                use _ = g.Activate ()
+                let worker = peerGraph "worker"
+
+                let rawTick =
+                    use _ = worker.Activate ()
+                    let s = signal { return 10 }
+                    Trace.label (worker, s, "rawTick")
+                    s
+
+                let uiTick = signal { return 0 }
+                Trace.label (g, uiTick, "uiTick")
+                let uiPort = uiTick.CreatePort ()
+
+                let gate =
+                    bridge uiPort {
+                        node
+                        let! x = rawTick
+                        return x / 10
+                    }
+
+                Trace.label (g, gate, "gate")
+
+                let label =
+                    memo {
+                        let! b = uiTick
+                        return $"Bucket {b}"
+                    }
+
+                Trace.label (g, label, "label")
+
+                effect {
+                    let! _ = label
+                    ()
+                }
+
+                let cursor = PeerGraphs.Cursor ()
+                let setupEvents = cursor.Drain g
+                let setupFrames = MapModel.frames MapModel.start setupEvents
+                let mutable scene = (Array.last setupFrames).After
+
+                let gateMappedId = gate.Id + PeerGraphs.Stride
+                let rawMappedId = (rawTick :> INode).Id + PeerGraphs.Stride
+                let uiId = (uiTick :> INode).Id
+
+                Expect.equal (MapModel.caption scene rawMappedId) "worker · rawTick" "peer graph caption prefix"
+                Expect.equal (MapModel.caption scene gateMappedId) "worker · gate" "peer bridge caption prefix"
+                Expect.contains (MapModel.edges scene) (gateMappedId, uiId) "cross-graph bridge edge is present"
+                Expect.isTrue (MapModel.isBridgeEdge scene (gateMappedId, uiId)) "marked as bridge edge"
+
+                rawTick.Value <- 14
+                let suppressedFrames = MapModel.frames scene (cursor.Drain g)
+                scene <- (Array.last suppressedFrames).After
+
+                Expect.isTrue
+                    (suppressedFrames
+                     |> Array.exists (fun f ->
+                         f.Log = "suppress gate = 1 (equal output)"
+                         && f.Cue = Said))
+                    "equal Phase-2 output logs bridge suppression"
+
+                Expect.isFalse
+                    (suppressedFrames
+                     |> Array.exists (fun f -> f.Cue = Surge (gateMappedId, [ uiId ])))
+                    "suppressed output sends no dot across the bridge"
+
+                rawTick.Value <- 20
+                let postedFrames = MapModel.frames scene (cursor.Drain g)
+
+                Expect.isTrue
+                    (postedFrames
+                     |> Array.exists (fun f ->
+                         f.Log = "bridge gate -> uiTick = 2"
+                         && f.Cue = Surge (gateMappedId, [ uiId ])))
+                    "changed output surges across the cross-graph bridge edge"
+
+                PeerGraphs.dispose g
             }
         ]
 #else
