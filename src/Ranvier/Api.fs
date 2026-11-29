@@ -311,35 +311,17 @@ type Editable<'T> internal (graph: Graph, seed: 'T voption -> 'T, draft: bool) =
             this.TryValue
 
 /// <summary>
-/// The functions most code should use. Every node type can be constructed
-/// directly against an explicit <c>Graph</c> — that is what the tests and the
-/// benchmarks do, because they run several graphs in one process — but ordinary
-/// code has exactly one graph per thread and should not thread it through every
-/// call.
+/// Direct function-based reactive node factories, scope controls, and collection constructors resolving <c>Graph.Current</c>.
 /// </summary>
 /// <remarks>
-/// <para>
-/// These resolve <c>Graph.Current</c>, so they throw outside an active graph rather
-/// than silently creating one nobody disposes.
-/// </para>
-/// <para>
-/// Two departures from Solid's names, both because F# can express what
-/// JavaScript could not:
-/// </para>
-/// <para>
-/// - <c>createSignal</c> hands back the signal itself, not a getter/setter pair.
-///   <c>count.Value</c> reads and <c>count.Value &lt;- 2</c> writes, which is the same two
-///   operations without the two closures, and it keeps <c>Peek</c>, <c>TryValue</c> and
-///   <c>Status</c> reachable.
-/// - <c>createEffect</c> returns unit. The effect attaches itself to the enclosing
-///   scope and is disposed with it, so the handle is noise at the call site.
-///   Construct <c>Effect</c> directly on the rare occasion you want to dispose one
-///   early.
-/// </para>
+/// Prefer <c>open Ranvier.CE</c> (<c>signal</c>, <c>memo</c>, <c>memoTable</c>, <c>effect</c>, <c>bridge</c>, <c>dispatch</c>,
+/// <c>row</c>, <c>asyncMemo</c>, <c>stream</c>, <c>editable</c>, <c>draft</c>, <c>boundary</c>, <c>root</c>, <c>batched</c>,
+/// <c>untracked</c>, <c>cleanup</c>) in F# for fused Phase-1 <c>let! ... and! ...</c> nodes and untracked Phase-2 bodies.
 /// </remarks>
 [<AutoOpen>]
 module Api =
     /// <summary>An empty editable collection with insertion order and reactive rows.</summary>
+    /// <remarks>Mutations (<c>AddOrUpdate</c>, <c>Remove</c>) and row lookups are <c>O(1)</c> amortized; space is <c>O(N)</c>.</remarks>
     let createKeyedCollection (keyOf: 'V -> 'K) : KeyedCollection<'K, 'V> =
         if Platform.isNull (box keyOf) then
             nullArg "keyOf"
@@ -350,34 +332,23 @@ module Api =
         if Platform.isNull comparer then
             nullArg "comparer"
 
-    /// <summary>
-    /// A settable source.
-    /// </summary>
+    /// <summary>Creates a writable <see cref="T:Ranvier.Signal`1"/> on <c>Graph.Current</c>.</summary>
+    /// <remarks>Time: <c>O(1)</c> creation and read, <c>O(observers)</c> write. See also <c>Ranvier.CE.signal</c>.</remarks>
     let createSignal (initial: 'T) =
         Signal (Graph.Current, initial)
 
     /// <summary>A settable source whose write cutoff uses <c>comparer</c> instead of the graph's equality policy.</summary>
+    /// <remarks>Time: <c>O(1)</c> creation and read. See also <c>Ranvier.CE.signal</c> with <c>comparer</c>.</remarks>
     /// <exception cref="T:System.ArgumentNullException"><c>comparer</c> is null.</exception>
     let createSignalWithComparer (comparer: IEqualityComparer<'T>) (initial: 'T) =
         requireComparer comparer
         Signal.CreateWithComparer (Graph.Current, initial, comparer)
 
-    /// <summary>
-    /// A derived value, recomputed on read once something it read has changed.
-    /// </summary>
+    /// <summary>A pure derived value, recomputed on demand once an input it read has changed.</summary>
     /// <remarks>
-    /// <para>
-    /// <c>compute</c> is a pure derivation. Creating an owned node in it (a memo,
-    /// effect, async value, boundary, root, projection, lookup or <c>onCleanup</c>),
-    /// <c>untrack</c> blocks included, raises <c>InvalidOperationException</c>, and the
-    /// run fails even when <c>compute</c> catches the exception. A memo that creates
-    /// nodes is <c>createMemoWith</c>.
-    /// </para>
-    /// <para>
-    /// <c>compute</c> receives the value last published, <c>ValueNone</c> before the first. After a run that suspends or
-    /// fails, the next run receives the same value. While the memo holds a value, returning the value inside
-    /// <c>prev</c> keeps dependents clean.
-    /// </para>
+    /// <c>compute</c> is pure (creating owned nodes or cleanups fails with <c>InvalidOperationException</c>; use
+    /// <c>createMemoWith</c> instead) and receives the last published value (<c>ValueNone</c> initially). Prefer
+    /// <c>Ranvier.CE.memo</c> for static Phase-1 <c>let! ... and! ...</c> fusion and untracked Phase-2 bodies.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">
@@ -388,26 +359,20 @@ module Api =
         Memo.Create (Graph.Current, compute, ScopeMode.Pure)
 
     /// <summary>A pure memo whose value cutoff uses <c>comparer</c> instead of the graph's equality policy.</summary>
-    /// <remarks>Pending and failed state changes still propagate. The purity and previous-value rules of <c>createMemo</c> apply.</remarks>
+    /// <remarks>Pending and failed transitions still propagate; see also <c>Ranvier.CE.memo</c> with <c>comparer</c>.</remarks>
     /// <exception cref="T:System.ArgumentNullException"><c>comparer</c> is null.</exception>
     let createMemoWithComparer (comparer: IEqualityComparer<'T>) (compute: 'T voption -> 'T) =
         requireComparer comparer
         Memo.CreateWithComparer (Graph.Current, compute, ScopeMode.Pure, comparer)
 
     /// <summary>
-    /// A derived value that owns the nodes and cleanups <c>compute</c> creates. A run's nodes and cleanups are disposed
-    /// before the next run and with the memo; the cleanups run untracked, and <c>compute</c> runs once per discharge.
+    /// A derived value that owns the nodes and cleanups <c>compute</c> creates, discharging them before the next run and at
+    /// disposal.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// A read of the memo from one of its cleanups returns the previous value, unless the cleanup first wrote a source of
-    /// the memo: that read re-runs <c>compute</c> and its result replaces the pending run. An async value created and read
-    /// in <c>compute</c> restarts its flight on every settle and never settles: create it outside and read it in <c>compute</c>.
-    /// </para>
-    /// <para>
-    /// <c>compute</c> receives the value last published, <c>ValueNone</c> before the first. Nodes created by the previous
-    /// run are disposed before <c>compute</c> runs, including any held in that value.
-    /// </para>
+    /// <c>compute</c> receives the last published value (<c>ValueNone</c> initially); cleanups run untracked before re-run.
+    /// Create async nodes outside <c>compute</c> so flights do not restart on settle; see also <c>Ranvier.CE.memo</c> with
+    /// <c>owning</c>.
     /// </remarks>
     let createMemoWith (compute: 'T voption -> 'T) =
         Memo.Create (Graph.Current, compute, ScopeMode.Owning)
@@ -432,9 +397,8 @@ module Api =
     /// <c>read</c> settles on an unequal key.
     /// </summary>
     /// <remarks>
-    /// A pending or failed <c>read</c> surfaces on the memo while preserving the last settled key and cached
-    /// <c>compute</c> outcome; reading a pending source inside <c>compute</c> fails the memo with
-    /// <c>InvalidOperationException</c>.
+    /// Pending or failed <c>read</c> states surface while preserving the last settled key and cached <c>compute</c> outcome.
+    /// <c>Ranvier.CE.memo</c> compiles Phase-1 <c>let! ... and! ...</c> binds directly to this split form.
     /// </remarks>
     /// <exception cref="T:System.ArgumentNullException"><c>read</c> or <c>compute</c> is null.</exception>
     let createMemoOn (read: unit -> 'T) (compute: 'T -> 'U) : Memo<'U> =
@@ -479,14 +443,14 @@ module Api =
     /// A side effect, run once now and again whenever something it read changes. Disposed with the enclosing scope.
     /// </summary>
     /// <remarks>
-    /// Its cleanups run untracked with the effect's scope as the owner, before a re-run and at disposal; a node created by a
-    /// cleanup belongs to that scope, including when a pure memo disposes the effect. An async value created and read in
-    /// <c>body</c> restarts its flight on every settle and the effect never runs past the read: create it outside.
+    /// Cleanups run untracked before re-run and at disposal; create async sources outside <c>body</c> so flights do not
+    /// restart on settle. Prefer <c>Ranvier.CE.effect</c> to split tracked Phase-1 reads from an untracked Phase-2 action.
     /// </remarks>
     let createEffect (body: unit -> unit) =
         Effect.Create (Graph.Current, body) |> ignore
 
     /// <summary>An effect, as <c>createEffect</c> makes, returned as its node so its <c>Status</c> can be read.</summary>
+    /// <remarks>See also <c>Ranvier.CE.effect</c> with the <c>node</c> header operation.</remarks>
     let createEffectNode (body: unit -> unit) : INode =
         Effect.Create (Graph.Current, body) :> INode
 
@@ -495,9 +459,8 @@ module Api =
     /// result. Disposed with the enclosing scope.
     /// </summary>
     /// <remarks>
-    /// <c>compute</c> is a pure derivation, as <c>createMemo</c>'s is. <c>act</c> runs untracked, owns its cleanups, and
-    /// runs only once <c>compute</c> has settled on a value unequal to the last value acted on; a pending read or a
-    /// failure in <c>compute</c> leaves the previous action in place.
+    /// <c>compute</c> is pure; <c>act</c> runs untracked in an owning scope only when <c>compute</c> settles on an unequal
+    /// value. <c>Ranvier.CE.effect</c> compiles Phase-1 <c>let! ... and! ...</c> binds directly to this split form.
     /// </remarks>
     let createEffectOn (compute: unit -> 'T) (act: 'T -> unit) =
         EffectOn<'T>.Create(Graph.Current, compute, act)
@@ -517,9 +480,8 @@ module Api =
     /// scope.
     /// </summary>
     /// <remarks>
-    /// The signal is the only dependency; reads in <c>write</c> are untracked. <c>write</c> runs in the flush and must
-    /// not create reactive nodes. A throwing <c>write</c> leaves other queued work running, and the next change writes
-    /// again.
+    /// Fixed single-edge binding (<c>O(1)</c> per flush write); <c>write</c> runs untracked and must not create nodes. For
+    /// signal or port targets across graphs, see <c>bindSignalTo</c> and <c>Ranvier.CE.bridge</c>.
     /// </remarks>
     let bindSignal (source: Signal<'T>) (target: 'Target) (write: 'Target -> 'T -> unit) =
         Binding<'Target, 'T>.OfSignal(Graph.Current, source, target, write)
@@ -530,10 +492,8 @@ module Api =
     /// scope.
     /// </summary>
     /// <remarks>
-    /// The memo is the only dependency; reads in <c>write</c> are untracked, and a recomputation to an equal value
-    /// writes nothing. While the memo is pending or failed, <c>target</c> keeps its last value. <c>write</c> runs in
-    /// the flush and must not create reactive nodes. A throwing <c>write</c> leaves other queued work running, and the
-    /// next change writes again.
+    /// Fixed single-edge binding (<c>O(1)</c> per unequal settled flush); pending, failed, or equal recomputations leave
+    /// <c>target</c> unchanged, and <c>write</c> runs untracked. See also <c>bindMemoTo</c> and <c>Ranvier.CE.bridge</c>.
     /// </remarks>
     let bindMemo (source: Memo<'T>) (target: 'Target) (write: 'Target -> 'T -> unit) =
         Binding<'Target, 'T>.OfMemo(Graph.Current, source, target, write)
@@ -545,8 +505,8 @@ module Api =
     /// owner.
     /// </summary>
     /// <remarks>
-    /// Resolves <c>source.Graph</c> directly without requiring <c>source.Graph.Activate ()</c>. Off-thread bursts coalesce
-    /// in place with <c>0 B</c> steady-state allocation and become silent no-ops once <c>target</c>'s graph is disposed.
+    /// Resolves <c>source.Graph</c> directly without <c>Activate ()</c>; off-thread bursts coalesce in <c>O(1)</c> with
+    /// <c>0 B</c> steady-state allocation. For projected or multi-source bridges, prefer <c>Ranvier.CE.bridge</c>.
     /// </remarks>
     /// <exception cref="T:System.ArgumentNullException"><c>source</c> or <c>target</c> is null.</exception>
     /// <exception cref="T:System.InvalidOperationException">Called inside a pure body or off <c>source.Graph</c>'s thread.</exception>
@@ -576,8 +536,8 @@ module Api =
     /// <c>source.Graph</c>'s current owner.
     /// </summary>
     /// <remarks>
-    /// Resolves <c>source.Graph</c> directly without requiring <c>source.Graph.Activate ()</c>. While <c>source</c> is
-    /// pending or failed, or recomputes to an equal value, nothing is posted and <c>target</c> keeps its last value.
+    /// Resolves <c>source.Graph</c> directly without <c>Activate ()</c> (<c>O(1)</c> / <c>0 B</c> off-thread coalescing);
+    /// pending, failed, or equal values post nothing. See also <c>Ranvier.CE.bridge</c>.
     /// </remarks>
     /// <exception cref="T:System.ArgumentNullException"><c>source</c> or <c>target</c> is null.</exception>
     /// <exception cref="T:System.InvalidOperationException">Called inside a pure body or off <c>source.Graph</c>'s thread.</exception>
@@ -599,20 +559,12 @@ module Api =
         )
 
     /// <summary>
-    /// A derived value computed asynchronously. Reads of it raise <c>NotReadyException</c>, which a boundary catches, until
-    /// the first result arrives; a change to something it read starts a new run.
+    /// A derived value computed asynchronously. Reads raise <c>NotReadyException</c> until the first result settles, and input
+    /// changes start a new flight.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// <c>compute</c> is a pure derivation, as <c>createMemo</c>'s is; an async value that creates nodes is
-    /// <c>createAsyncWith</c>. The purity check covers <c>compute</c> up to its first <c>await</c> that suspends; an
-    /// <c>await</c> on an already-completed task does not suspend.
-    /// </para>
-    /// <para>
-    /// <c>compute</c> receives the value last published as a <c>Previous</c>. Read every input, then await
-    /// <c>Settled</c>: tracking stops at the first <c>await</c> that suspends, and under <c>FlightPolicy.Queue</c>
-    /// awaiting <c>Settled</c> suspends until the flight started before it is applied.
-    /// </para>
+    /// <c>compute</c> is pure up to its first suspending <c>await</c> (use <c>createAsyncWith</c> for owned nodes); read all
+    /// reactive inputs before awaiting <c>Settled</c>. Prefer <c>Ranvier.CE.asyncMemo</c> for static Phase-1 binds.
     /// </remarks>
     let createAsync (compute: Previous<'T> -> CancellationToken -> Task<'T>) =
         AsyncMemo<'T>.Create(Graph.Current, compute, ScopeMode.PureAsync)
@@ -768,17 +720,16 @@ module Api =
     /// <c>start</c> cancels the stream and starts a new one.
     /// </summary>
     /// <remarks>
-    /// Starts on its first read. A stream that completes without an item fails with <c>InvalidOperationException</c>.
-    /// Items delivered off the graph thread publish once per inbox drain; items on the graph thread publish each,
-    /// or once per <c>batch</c>.
+    /// Starts on first read; completing empty fails with <c>InvalidOperationException</c>. Off-thread items publish once per
+    /// inbox drain; prefer <c>Ranvier.CE.stream</c> for static Phase-1 reactive key binds.
     /// </remarks>
     let createStream (start: CancellationToken -> StreamSource<'T>) =
         StreamMemo<'T>.Create(Graph.Current, Unchecked.defaultof<'T>, (fun _ item -> item), start, true)
 
     /// <summary>The fold of the stream's items into <c>seed</c>. Pending until the first item or the stream's completion.</summary>
     /// <remarks>
-    /// <c>fold</c> runs on the delivering thread and must be pure. A stream that completes without an item publishes
-    /// <c>seed</c>. A restart begins again from <c>seed</c>.
+    /// <c>fold</c> runs on the delivering thread and must be pure; completing empty publishes <c>seed</c>, and restarts begin
+    /// from <c>seed</c>. Prefer <c>Ranvier.CE.stream</c> with <c>fold</c>.
     /// </remarks>
     let createStreamFold (seed: 'S) (fold: 'S -> 'T -> 'S) (start: CancellationToken -> StreamSource<'T>) =
         StreamMemo<'S>.Create(Graph.Current, seed, fold, start, false)
@@ -856,9 +807,8 @@ module Api =
 
     /// <summary>Substitutes <c>fallback last</c> while <c>body</c> is suspended and <c>recover ex last</c> when it throws.</summary>
     /// <remarks>
-    /// <c>last</c> is the boundary's last value, <c>ValueNone</c> before its first. Owns the nodes <c>body</c> creates
-    /// and replaces them on every re-run. An async value created and read in <c>body</c> never settles: create it
-    /// outside and read it in <c>body</c>.
+    /// <c>last</c> is the boundary's last value (<c>ValueNone</c> initially); owns nodes created in <c>body</c> and replaces
+    /// them on re-run. Create async sources outside <c>body</c>; see also <c>Ranvier.CE.boundary</c>.
     /// </remarks>
     let createBoundary (fallback: 'T voption -> 'T) (recover: exn -> 'T voption -> 'T) (body: unit -> 'T) =
         Boundary<'T>.Create(Graph.Current, body, ValueSome fallback, ValueSome recover)
@@ -875,30 +825,23 @@ module Api =
         requireComparer comparer
         Boundary<'T>.CreateWithComparer(Graph.Current, body, ValueSome fallback, ValueSome recover, comparer)
 
-    /// <summary>
-    /// Runs <c>body</c> without recording anything it reads.
-    /// </summary>
+    /// <summary>Runs <c>body</c> without recording reactive dependencies.</summary>
+    /// <remarks>Enter/restore overhead is <c>O(1)</c>. See also <c>Ranvier.CE.untracked</c>.</remarks>
     let untrack (body: unit -> 'T) =
         Graph.Current.RunUntracked body
 
-    /// <summary>
-    /// Runs <c>body</c> with effects deferred, so a group of writes produces one run
-    /// of each effect rather than one per write.
-    /// </summary>
+    /// <summary>Runs <c>body</c> with effects deferred until the outermost batch exits.</summary>
+    /// <remarks>Enter overhead is <c>O(1)</c>. See also <c>Ranvier.CE.batched</c>.</remarks>
     let batch (body: unit -> 'T) =
         Graph.Current.RunBatch body
 
     /// <summary>
-    /// Registers a cleanup with the innermost enclosing scope. Inside the body
-    /// of an effect, owning memo, owning async value or boundary that is the
-    /// computation's own scope, so it runs before the next re-run as well as at
-    /// disposal. On a disposed scope the cleanup runs immediately, untracked
-    /// and with effects deferred until it returns.
+    /// Registers a LIFO cleanup with the innermost enclosing scope, running before re-run and at disposal (or immediately
+    /// untracked on an already-disposed scope).
     /// </summary>
     /// <remarks>
-    /// Raises <c>InvalidOperationException</c> inside a pure body: <c>createMemo</c>,
-    /// <c>createAsync</c>, a projection row's reader and a lookup's <c>f</c> or
-    /// <c>affected</c>.
+    /// Registration is <c>O(1)</c>; raises <c>InvalidOperationException</c> inside pure bodies (<c>createMemo</c>,
+    /// <c>createAsync</c>, row readers, <c>Lookup</c>). See also <c>Ranvier.CE.cleanup</c>.
     /// </remarks>
     let onCleanup (f: unit -> unit) =
         Graph.Current.AddCleanup f
@@ -923,13 +866,12 @@ module Api =
         Graph.Current.TryCurrentOwner
 
     /// <summary>
-    /// Runs <c>body</c> with <c>owner</c> as the scope new nodes and cleanups attach to.
-    /// Tracking is unchanged. A node created under a disposed owner is disposed
-    /// as it attaches.
+    /// Runs <c>body</c> with <c>owner</c> as the scope new nodes and cleanups attach to, leaving dependency tracking
+    /// unchanged.
     /// </summary>
     /// <remarks>
-    /// Must run on the graph's thread. Raises <c>InvalidOperationException</c>
-    /// inside a pure body, as <c>onCleanup</c> does.
+    /// Must run on the graph's thread; raises <c>InvalidOperationException</c> inside a pure body. See also <c>owner { ... }</c>
+    /// under <c>open Ranvier.CE</c>.
     /// </remarks>
     let runWithOwner (owner: Owner) (body: unit -> 'T) : 'T =
         if Platform.isNull (box owner) then
@@ -944,64 +886,26 @@ module Api =
                 graph.RunOwned (owner, body)
         )
 
-    /// <summary>
-    /// Creates a nested scope and runs <c>body</c> in it, handing back the owner so
-    /// the whole subtree can be disposed at once.
-    /// </summary>
+    /// <summary>Creates a nested disposable <c>Owner</c> scope and runs <c>body</c> inside it.</summary>
+    /// <remarks>Scope allocation is <c>O(1)</c>. See also <c>Ranvier.CE.root</c>.</remarks>
     let createRoot (body: Owner -> 'T) =
         Graph.Current.RunRoot body
 
-    /// <summary>
-    /// Runs the effects already queued on the current graph, including inside a batch.
-    /// </summary>
+    /// <summary>Runs the effects already queued on the current graph, including inside a batch.</summary>
     /// <remarks>
-    /// Work posted from another thread stays in the inbox; <see cref="M:Ranvier.Graph.Pump"/>
-    /// applies it and then flushes.
+    /// Off-thread inbox work waits for <see cref="M:Ranvier.Graph.Pump"/> (or marshal commands via <c>Graph.Dispatch</c> /
+    /// <c>Ranvier.CE.dispatch</c>).
     /// </remarks>
     let flush () =
         Graph.Current.Flush ()
 
     /// <summary>
-    /// A keyed collection derived from a source collection: a key set, and one
-    /// row per key, separately observable.
+    /// A keyed collection derived from <c>source</c>: an ordered key array and one lazy reactive row per live key.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// <c>keyOf</c> chooses identity. By id gives keyed reuse; by reference gives
-    /// Solid's unkeyed semantics. Duplicate keys fail the pass.
-    /// </para>
-    /// <para>
-    /// <c>keyOf</c> must return equal keys for equal items, under the graph's equality policy (by default, the same
-    /// reference for records and classes). A pass may skip <c>keyOf</c> for an item equal to the item at the same index
-    /// of the previous pass, or at the same offset from its end. An item whose key field is mutated in place and
-    /// republished may keep its old key and row; replace the item instead. A <c>keyOf</c> that reads a tracked
-    /// source, creates a node or registers a cleanup runs for every item of every later pass. <c>source</c> is
-    /// enumerated in full before the first <c>keyOf</c> call of a pass.
-    /// </para>
-    /// <para>
-    /// The order in which a pass retires its removed keys is unspecified, and a duplicate-key failure reports one of the
-    /// duplicated keys.
-    /// </para>
-    /// <para>
-    /// <c>factory</c> runs once per key, untracked, when the key enters, inside a
-    /// scope that lives until the key is removed. It receives an accessor for
-    /// the key's latest item and returns the row's reader. The row's value is
-    /// the reader's result. The reader runs when the row is read and is stale;
-    /// it re-runs when the key's item changes or a value it read changes.
-    /// </para>
-    /// <para>
-    /// A survivor wakes its readers only when its item changes under the
-    /// graph's equality policy. A reader that creates an owned node (a memo, effect,
-    /// async value, boundary, root, projection, lookup or <c>onCleanup</c>) raises
-    /// <c>InvalidOperationException</c>, and the exception becomes the row's error.
-    /// Create such nodes in the factory body. A node created inside an owning
-    /// memo, owning async value or boundary read by the reader belongs to that
-    /// node's scope.
-    /// </para>
-    /// <para>
-    /// The pass that evaluates <c>source</c> and <c>keyOf</c> owns the nodes they
-    /// create: they are disposed before the next pass and with the projection.
-    /// </para>
+    /// <c>keyOf</c> must be pure and duplicate-free (equal items yield equal keys). <c>factory</c> runs once per added key
+    /// untracked in a per-key owning scope and returns a pure row reader (compose readers with <c>Ranvier.CE.row</c>). Passes
+    /// scan <c>source</c> in <c>O(N)</c> with prefix/suffix trim and <c>O(M)</c> middle-window diffing (<c>O(N)</c> space).
     /// </remarks>
     let createProjectionWith (keyOf: 'T -> 'K) (factory: (unit -> 'T) -> (unit -> 'V)) (source: unit -> 'T seq) : Projection<'K, 'V> =
         new KeyedProjection<'T, 'K, 'V> (Graph.Current, keyOf, Unchecked.defaultof<'T -> 'V>, factory, source) :> Projection<'K, 'V>
@@ -1082,36 +986,24 @@ module Api =
         new IndexProjection<'T, 'V> (Graph.Current, map, Unchecked.defaultof<_>, source) :> Projection<int, 'V>
 
     /// <summary>
-    /// A pointwise derived collection over an open key domain: a cell is built
-    /// for each key read, and a source change recomputes only the keys
-    /// returned by <c>affected</c>.
+    /// A pointwise push-invalidated index over an open key domain: cells exist only while observed, and source transitions
+    /// recompute only keys named by <c>affected</c>.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// <c>affected prev next</c> must name every key whose value can differ between
-    /// the two states. A key left out keeps its stale value; an extra key costs
-    /// one recomputation.
-    /// </para>
-    /// <para>
-    /// <c>f</c> is pure: a key whose <c>f</c> creates an owned node fails with
-    /// <c>InvalidOperationException</c>. <c>affected</c> is pure too: a node it creates
-    /// fails every live key. <c>source</c> owns the nodes it creates, as
-    /// <c>createMemoWith</c> does. Effects woken while a read computes keys run
-    /// after the read returns.
-    /// </para>
+    /// <c>affected prev next</c> must yield every key whose value can differ (<c>O(affected)</c> per transition,
+    /// <c>O(observed keys)</c> space, <c>0</c> unobserved retention). <c>f</c> and <c>affected</c> are pure; <c>source</c> is
+    /// owning.
     /// </remarks>
     let createLookup (f: 'S -> 'K -> 'V) (affected: 'S -> 'S -> 'K seq) (source: unit -> 'S) : Lookup<'K, 'V> =
         (new LookupOf<'S, 'K, 'V> (Graph.Current, f, affected, source)).Init()
 
     /// <summary>
-    /// Membership in a single-valued selection: <c>selector.Get k</c> is true for
-    /// the selected key and false for every other. A selection change wakes
-    /// the readers of the previous and the next key only.
+    /// Pointwise membership in a single-valued selection: <c>selector.Get k</c> is <c>true</c> for the selected key and
+    /// <c>false</c> for every other.
     /// </summary>
     /// <remarks>
-    /// Solid's <c>createSelector</c>: <c>createLookup</c> with
-    /// <c>affected = fun prev next -> [ prev; next ]</c>. Keys compare structurally,
-    /// as the lookup's cell map does.
+    /// Time: <c>O(1)</c> per selection change, waking at most <c>{prev, next}</c> with zero intermediate allocations; space:
+    /// <c>O(observed keys)</c> (<c>0</c> unobserved retention). Keys compare structurally.
     /// </remarks>
     let createSelector (source: unit -> 'K) : Lookup<'K, bool> =
         (new SelectorLookup<'K> (Graph.Current, source)).Init()
@@ -1180,6 +1072,7 @@ module Api =
     /// A bounded reactive memoization table holding at most <c>maxEntries</c> resident values under the graph's
     /// equality policy. Evicted keys keep lightweight reactive slots for live observers and refill on demand.
     /// </summary>
+    /// <remarks>Time: <c>O(1)</c> amortized hit/LRU update; space: bounded by <c>maxEntries</c>. See also <c>Ranvier.CE.memoTable</c>.</remarks>
     let createMemoTable<'K, 'V when 'K: equality> (maxEntries: int) (compute: 'K -> 'V) : MemoTable<'K, 'V> =
         if maxEntries < 0 then
             invalidArg (nameof maxEntries) "maxEntries must be non-negative."
@@ -1286,8 +1179,8 @@ module Api =
     /// A value seeded by <c>seed</c> that accepts local edits. An edit is dropped once the seed publishes an unequal value.
     /// </summary>
     /// <remarks>
-    /// <c>seed</c> is a pure derivation, as <c>createMemo</c>'s is, and receives the seed's own last published value,
-    /// <c>ValueNone</c> before the first. Costs one signal and two memos.
+    /// <c>seed</c> is pure and receives its own last published value (<c>ValueNone</c> initially). Costs one signal and two
+    /// memos (<c>O(1)</c>); see also <c>Ranvier.CE.editable</c>.
     /// </remarks>
     /// <exception cref="T:System.InvalidOperationException">Called inside a pure body, such as a <c>createMemo</c> body.</exception>
     /// <example>
@@ -1305,8 +1198,8 @@ module Api =
     /// seed publishes.
     /// </summary>
     /// <remarks>
-    /// <c>seed</c> is a pure derivation, as <c>createMemo</c>'s is, and receives the seed's own last published value,
-    /// <c>ValueNone</c> before the first. <c>Upstream</c> reads the seed while an edit is in force.
+    /// <c>seed</c> is pure and receives its own last published value (<c>ValueNone</c> initially); <c>Upstream</c> reads the
+    /// live seed while edited. Costs one signal and two memos (<c>O(1)</c>); see also <c>Ranvier.CE.draft</c>.
     /// </remarks>
     /// <exception cref="T:System.InvalidOperationException">Called inside a pure body, such as a <c>createMemo</c> body.</exception>
     /// <example>
@@ -1342,6 +1235,10 @@ type internal StreamMemoAdapter<'T>(src: StreamMemo<'T>) =
     override _.Failure = src.Failure
 
 /// <summary>Updates and derived combinators over <see cref="T:Ranvier.Signal`1"/>.</summary>
+/// <remarks>
+/// Combinators allocate one static node in <c>O(1)</c> without <c>graph.Activate ()</c>; <c>post</c> and <c>createPort</c>
+/// coalesce off-thread writes in <c>O(1)</c> time and <c>0 B</c> steady-state space. See also <c>Ranvier.CE.memo</c>.
+/// </remarks>
 [<RequireQualifiedAccess>]
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module Signal =
@@ -1349,7 +1246,9 @@ module Signal =
     /// Writes <c>f signal.Peek</c> to <c>signal</c>. Readers wake only when the result differs from the current value
     /// under the signal's cutoff comparer.
     /// </summary>
-    /// <remarks>The read is untracked; <c>signal</c> is placed last for pipeline composition (<c>store |&gt; Signal.update f</c>).</remarks>
+    /// <remarks>
+    /// Untracked <c>O(1)</c> peek plus <c>O(observers)</c> mark on unequal value (<c>store |&gt; Signal.update f</c>).
+    /// </remarks>
     /// <exception cref="T:System.InvalidOperationException">Called off the graph's thread under a guarded graph.</exception>
     /// <example>
     /// <code lang="fsharp">
@@ -1364,9 +1263,9 @@ module Signal =
     /// operations across an API boundary.
     /// </summary>
     /// <remarks>
-    /// <c>ReadOnlySignal&lt;'T&gt;</c> provides no performance optimisation over <c>Signal&lt;'T&gt;</c>—in fact, it adds
-    /// wrapper indirection and unwrapping overhead. Use it strictly to enforce read-only contracts as a cheaper
-    /// (<c>0 B</c> node) alternative to an identity <c>Memo&lt;'T&gt;</c> (<c>Signal.map id</c>).
+    /// <c>ReadOnlySignal&lt;'T&gt;</c> provides no performance optimisation over <c>Signal&lt;'T&gt;</c> (in fact, it adds
+    /// wrapper indirection and unwrapping cost) and is only used to establish stricter read-only interfaces as a cheaper
+    /// (<c>0 B</c> node, <c>O(1)</c>) wrapper than an identity <c>Memo&lt;'T&gt;</c> (<c>Signal.map id</c>).
     /// </remarks>
     /// <exception cref="T:System.ArgumentNullException"><c>signal</c> is null.</exception>
     let readOnly (signal: Signal<'T>) : ReadOnlySignal<'T> =
@@ -1375,9 +1274,8 @@ module Signal =
 
         signal.AsReadOnly ()
 
-    /// <summary>
-    /// Returns the canonical coalescing <see cref="T:Ranvier.SignalPort`1"/> for <c>signal</c>.
-    /// </summary>
+    /// <summary>Returns the canonical coalescing <see cref="T:Ranvier.SignalPort`1"/> for <c>signal</c>.</summary>
+    /// <remarks>Time: <c>O(1)</c>; steady-state post allocation: <c>0 B</c>.</remarks>
     /// <exception cref="T:System.ArgumentNullException"><c>signal</c> is null.</exception>
     let createPort (signal: Signal<'T>) : SignalPort<'T> =
         if Platform.isNull (box signal) then
@@ -1389,6 +1287,7 @@ module Signal =
     /// Posts <c>value</c> to <c>signal</c> from any thread, coalescing off-thread bursts until <c>signal</c>'s graph
     /// drains its inbox. Silent no-op when the target graph is disposed.
     /// </summary>
+    /// <remarks>Time: <c>O(1)</c>; steady-state space: <c>0 B</c> single-slot inbox coalescing.</remarks>
     /// <exception cref="T:System.ArgumentNullException"><c>signal</c> is null.</exception>
     let post (value: 'T) (signal: Signal<'T>) : unit =
         if Platform.isNull (box signal) then
@@ -1534,6 +1433,10 @@ module ReadOnlySignal =
         CombinatorMemos.createSignalBind binder (requireUnderlying source)
 
 /// <summary>Operations and cross-graph bindings over <see cref="T:Ranvier.SignalPort`1"/>.</summary>
+/// <remarks>
+/// Off-thread <c>post</c> coalesces in <c>O(1)</c> time and <c>0 B</c> steady-state space; see <c>Ranvier.CE.bridge</c> for
+/// projected or multi-source cross-graph bindings.
+/// </remarks>
 [<RequireQualifiedAccess>]
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module SignalPort =
@@ -1603,6 +1506,10 @@ module SignalPort =
         )
 
 /// <summary>Derived combinators over <see cref="T:Ranvier.Memo`1"/>.</summary>
+/// <remarks>
+/// Allocates one static combinator node in <c>O(1)</c> without <c>graph.Activate ()</c> (<c>O(1)</c> overhead per transition);
+/// prefer <c>Ranvier.CE.memo</c> when combining multiple sources or heterogeneous <c>IReactive</c> inputs.
+/// </remarks>
 [<RequireQualifiedAccess>]
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module Memo =
@@ -1655,6 +1562,10 @@ module Memo =
         CombinatorMemos.createMemoBind binder source
 
 /// <summary>Derived combinators and chained flights over <see cref="T:Ranvier.AsyncMemo`1"/>.</summary>
+/// <remarks>
+/// Allocates one static node in <c>O(1)</c> without <c>graph.Activate ()</c> (<c>O(1)</c> overhead per transition); see also
+/// <c>Ranvier.CE.memo</c> and <c>Ranvier.CE.asyncMemo</c>.
+/// </remarks>
 [<RequireQualifiedAccess>]
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module AsyncMemo =
@@ -1755,6 +1666,10 @@ module AsyncMemo =
         )
 
 /// <summary>Derived combinators and chained flights over <see cref="T:Ranvier.AsyncSource`1"/>.</summary>
+/// <remarks>
+/// Allocates one static node in <c>O(1)</c> without <c>graph.Activate ()</c> (<c>O(1)</c> overhead per transition); see also
+/// <c>Ranvier.CE.memo</c> and <c>Ranvier.CE.asyncMemo</c>.
+/// </remarks>
 [<RequireQualifiedAccess>]
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module AsyncSource =
@@ -1831,6 +1746,10 @@ module AsyncSource =
         )
 
 /// <summary>Derived combinators and chained streams over <see cref="T:Ranvier.StreamMemo`1"/>.</summary>
+/// <remarks>
+/// Allocates one static node in <c>O(1)</c> without <c>graph.Activate ()</c> (<c>O(1)</c> overhead per item/transition); see
+/// also <c>Ranvier.CE.memo</c> and <c>Ranvier.CE.stream</c>.
+/// </remarks>
 [<RequireQualifiedAccess>]
 [<CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module StreamMemo =
@@ -2015,8 +1934,8 @@ module List =
     /// otherwise a new list whose tail after the match is the tail of <c>xs</c>.
     /// </returns>
     /// <remarks>
-    /// Keys compare under <c>HashIdentity.Structural</c>, the comparer of projection row identity. Allocates one cell
-    /// per element up to and including the match, plus a scratch array of the prefix.
+    /// Keys compare under <c>HashIdentity.Structural</c>. Time: <c>O(N)</c> scan; space: <c>O(index)</c> prefix list cells and
+    /// scratch array on change, or <c>0 B</c> when absent or unchanged.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">
@@ -2063,7 +1982,10 @@ module Array =
     /// <c>xs</c> itself when no key matches or <c>f x</c> is <c>x</c> (an equal value for a value type or a string, NaN included);
     /// otherwise a copy of <c>xs</c>.
     /// </returns>
-    /// <remarks>Keys compare under <c>HashIdentity.Structural</c>, the comparer of projection row identity.</remarks>
+    /// <remarks>
+    /// Keys compare under <c>HashIdentity.Structural</c>. Time: <c>O(N)</c> scan (plus <c>O(N)</c> copy on change); space:
+    /// <c>O(N)</c> array copy on change, or <c>0 B</c> when absent or unchanged.
+    /// </remarks>
     /// <example>
     /// <code lang="fsharp">
     /// todos |> Array.updateBy (fun t -> t.Id) 3 (fun t -> { t with Title = "three" })
@@ -2171,6 +2093,10 @@ type MemoTableTryAt<'K, 'V when 'K: equality> =
 #endif
 
 /// <summary>Configurable factories and functional helpers over <see cref="T:Ranvier.MemoTable`2"/>.</summary>
+/// <remarks>
+/// Pointwise <c>get</c>, <c>tryGet</c>, <c>tryRead</c>, and <c>evict</c> run in <c>O(1)</c> amortized time (<c>trim</c> is
+/// <c>O(evicted)</c>); resident space is bounded by <c>maxEntries</c> or <c>maxWeight</c>. See also <c>Ranvier.CE.memoTable</c>.
+/// </remarks>
 [<AbstractClass; Sealed>]
 type MemoTable private () =
     static member private UnwrapOpt(o: 'A option) =
@@ -2448,17 +2374,15 @@ type MemoTable private () =
 
         MemoTableTryAt<'K, 'V>(key, table)
 
+/// <summary>Ambient activation extension methods on <see cref="T:Ranvier.Graph"/>.</summary>
 [<AutoOpen>]
 module GraphExtensions =
     type Graph with
 
-        /// <summary>
-        /// Activates the graph, runs <c>body</c>, and restores the previous ambient
-        /// graph — the whole of the common case in one call.
-        /// </summary>
+        /// <summary>Activates the graph, runs <c>body</c>, and restores the previous ambient graph.</summary>
         /// <remarks>
-        /// The graph is not disposed afterwards: it outlives the call, which is
-        /// what makes the effects created inside <c>body</c> keep running.
+        /// Enter and restore run in <c>O(1)</c> (<c>0 B</c> scope struct); prefer <c>graph { ... }</c> under
+        /// <c>open Ranvier.CE</c>. The graph outlives the call so effects created inside <c>body</c> keep running.
         /// </remarks>
         member this.Run(body: unit -> 'T) : 'T =
             use _ = this.Activate ()

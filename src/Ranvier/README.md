@@ -2,22 +2,31 @@
 
 Fine-grained reactive computation for .NET and Fable.
 
-> **Preview.** Ranvier is pre-release. Its APIs may change before the first release.
-
 Ranvier connects signals, memos and effects in a reactive graph. Signals hold writable state;
 memos derive values and recompute on demand after their inputs change; effects run side effects
 after changes. Async sources carry an explicit Pending state, and boundaries handle pending or failed reads.
 
 ```fsharp
 open Ranvier
+open Ranvier.CE
 
 use graph = new Graph ()
 
-graph.Run (fun () ->
-    let count = createSignal 1
-    let doubled = createMemo (fun _ -> count.Value * 2)
-    createEffect (fun () -> printfn "doubled = %d" doubled.Value)
-    count.Value <- 5)
+graph {
+    let count = signal { return 1 }
+
+    let doubled = memo {
+        let! c = count
+        return c * 2
+    }
+
+    effect {
+        let! d = doubled
+        printfn "doubled = %d" d
+    }
+
+    count.Value <- 5
+}
 ```
 
 C# projects reference [Ranvier.CSharp](https://www.nuget.org/packages/Ranvier.CSharp), which adds delegate-based
@@ -30,6 +39,54 @@ factories and extension methods.
 Package builds from this source include F# sources for Fable's JavaScript target. The same core APIs support
 signals, memos, effects, bindings and collections on both targets; see the
 [Fable guide](https://ranvier-org.github.io/Ranvier/fable/).
+
+## Choosing the right API
+
+### 1. Ergonomic `Ranvier.CE` builders and two-phase compilation
+
+Open `Ranvier.CE` alongside `Ranvier` in F# for the computation-expression surface (`signal`, `memo`, `memoTable`,
+`effect`, `bridge`, `dispatch`, `row`, `asyncMemo`, `stream`, `editable`, `draft`, `boundary`, `root`, `batched`,
+`untracked`, `cleanup`, plus implicit `graph { ... }` and `owner { ... }` blocks).
+
+Reactive builders (`memo`, `effect`, `bridge`, `asyncMemo`, `stream`) use **two-phase static compilation**:
+Phase-1 `let! ... and! ...` binds compile directly to fused static combinator nodes (`SignalMap`, `CreateOn`,
+`EffectOn`, `SplitBind`) in `O(1)` without requiring `graph.Activate ()`, while the Phase-2 body runs untracked so
+helper calls cannot accidentally register stray dependencies. Direct `create*` functions in `Ranvier.Api` remain
+available for dynamic or higher-order wiring.
+
+### 2. Read/write capability narrowing
+
+- **`SignalPort<'T>`** (`signal.CreatePort ()` / `Signal.createPort`): write-only capability handle that coalesces
+  off-thread `Post` bursts into a single `0 B` steady-state inbox slot (`O(1)`).
+- **`ReadOnlySignal<'T>`** (`signal.AsReadOnly ()` / `Signal.readOnly`): read-only capability wrapper hiding `.Value <-`
+  and `.Post` across module boundaries. **`ReadOnlySignal<'T>` provides no performance optimisation over `Signal<'T>`**
+  (in fact, it adds wrapper indirection and unwrapping cost); use it strictly to enforce read-only API contracts as a
+  cheaper (`0 B` node) wrapper than an identity `Memo<'T>` (`Signal.map id`).
+
+### 3. Cross-thread and cross-graph communication
+
+- **Latest-state propagation (`O(1)` time, `0 B` steady-state space)**: use `signal.Post` / `SignalPort<'T>` for raw
+  off-thread values, or `bridge target { let! x = src ... return f x }` (`bindSignalTo` / `bindMemoTo`) to project
+  reactive state across graphs with two-level input and output cutoff.
+- **Ordered commands, multi-signal transactions, or results (`O(queued)` space)**: use `dispatch graph { ... }`
+  (`Graph.Dispatch` for fire-and-forget `unit` work, `Graph.DispatchAsync` returning `Task<'T>` when `return` or
+  `cancellation` is used) when every enqueued step must execute in FIFO order inside one consistency domain.
+
+### 4. Keyed state, collections, and companion packages
+
+| Primitive | When to use | Cost profile |
+| --- | --- | --- |
+| `createSelector` | Single active key (`selectedId = rowId`) | `O(1)` per change (wakes at most `{prev, next}`), `O(observed keys)` space, `0` unobserved retention |
+| `Lookup<'K, 'V>` | Open-domain push index with known `affected prev next` keys | `O(affected)` per transition, `O(1)` cell read & auto-eviction, `O(observed keys)` space |
+| `MemoTable<'K, 'V>` (`memoTable`) | Large, open, or recursive pull-memoized key spaces under an LRU/weight budget | `O(1)` amortized hit, bounded `maxEntries`/`maxWeight`, optional `stamp` for eviction-invariant cutoff |
+| `KeyedCollection<'K, 'V>` | Mutable finite keyed entity store with insertion order and change readers | `O(1)` amortized `AddOrUpdate` / `Remove` / `Get`, `O(N)` space |
+| `Projection<'K, 'V>` + `row` | Ordered reactive views (`map`, `mapWith`, `filter`, `sortBy`, `groupBy`) and incremental aggregates (`sumBy`, `countBy`) | `O(1)` lazy per-row read (`0` extra nodes with `row { ... }`), `O(log N)` Fenwick/sort/tournament updates, `O(1)` invertible row folds |
+| `Editable<'T>` (`editable` vs `draft`) | Locally overridable value seeded from upstream | `editable` drops its edit on unequal upstream seed; `draft` retains form edits across reloads until `Reset ()` |
+
+For architectural layers built on top of the core graph:
+- **[Ranvier.Elmish](https://www.nuget.org/packages/Ranvier.Elmish)** (`Mvu`): immutable Elmish `Model`/`Msg` loops projected through selectors and keyed row views.
+- **[Ranvier.Query](https://www.nuget.org/packages/Ranvier.Query)**: shared keyed remote queries, stale-while-revalidate refresh, and batched mutation reconciliation.
+- **[Ranvier.Dag](https://github.com/ranvier-org/Ranvier.Dag)**: standalone multi-core, content-addressed incremental build/compiler task graphs without per-node UI observer tracking.
 
 ## Fixed-dependency bindings and ownership
 
@@ -87,11 +144,22 @@ rules, and generational cache eviction) without per-node UI observer tracking, s
 ## Editable collections and change readers
 
 ```fsharp
+open Ranvier
+open Ranvier.CE
+
+let prefix = signal { return "#" }
 let items = createKeyedCollection (fun (id, _) -> id)
 items.Edit(fun edit ->
     edit.AddOrUpdate(1, "write")
     edit.AddOrUpdate(2, "test"))
-let titles = items.Rows |> Projection.map snd
+let titles =
+    items.Rows
+    |> Projection.mapWith (fun id item ->
+        row {
+            let! (_, text) = item
+            and! p = prefix
+            return $"{p}{id}: {text}"
+        })
 use reader = titles.NewValueReader ()
 reader.Read () |> ignore // initial reset
 items.AddOrUpdate(2, "retest")

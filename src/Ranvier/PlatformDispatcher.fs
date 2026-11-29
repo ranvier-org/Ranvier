@@ -7,14 +7,14 @@ open System.Threading
 
 #if !FABLE_COMPILER
 /// <summary>
-/// Posts the drain to a captured synchronisation context.
+/// Posts inbox drains to a captured <see cref="T:System.Threading.SynchronizationContext"/>.
 /// </summary>
 /// <remarks>
-/// This is the case that needs no thought from the caller: on WPF, WinForms,
-/// Avalonia or a browser, the context is the thread that owns the graph, and
-/// settles marshal back to it the same way any other UI work does.
+/// Selected automatically by <c>GraphOptions.Default</c> when <c>SynchronizationContext.Current</c> is non-null at graph
+/// construction (WPF, WinForms, Avalonia, MAUI, Blazor).
 /// </remarks>
 type SynchronizationContextDispatcher(context: SynchronizationContext) =
+    /// <summary>The synchronisation context to which inbox drains are posted.</summary>
     member _.Context = context
 
     interface IGraphDispatcher with

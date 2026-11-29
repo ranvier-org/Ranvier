@@ -13,9 +13,13 @@ open System.Collections.Generic
 /// </remarks>
 type JournalCodec<'T> =
     {
+        /// <summary>Stable codec identifier recorded on each encoded entry and matched during replay.</summary>
         Name: string
+        /// <summary>Codec schema version recorded on each entry and checked before decoding.</summary>
         Version: int
+        /// <summary>Serializes a value of <c>'T</c> to its recorded text representation.</summary>
         Encode: 'T -> string
+        /// <summary>Deserializes recorded text back to <c>Ok value</c>, or <c>Error reason</c> on invalid input.</summary>
         Decode: string -> Result<'T, string>
     }
 
@@ -23,15 +27,10 @@ type JournalCodec<'T> =
 type JournalReplayedFailure(message: string) =
     inherit Exception(message)
 
-/// <summary>A journal entry that a replay cannot apply to its target graph.</summary>
+/// <summary>Raised when a journal replay cannot apply an entry to its target graph before mutating the failing batch.</summary>
 /// <remarks>
-/// On a <c>Setup</c> entry, <c>Reason</c> names the recorded setup work and the setup work found on the target, which
-/// either does not begin with it or matches a setup work that made a recorded input at more than one position, or
-/// names the recorded setup work when it made a recorded input and the target recorded an entry before the replay.
-/// On the first <c>Produced</c> entry of setup work, when the entries hold no <c>Setup</c> entry, <c>Reason</c> states
-/// that the entries hold an input of setup work and no <c>Setup</c> entry, and that a tail replay needs the journal's
-/// <c>Setup</c> entry.
-/// The replay then applies no entry.
+/// Reports <c>Setup</c> mismatches (missing prefix, ambiguous unnamed setup work, missing <c>Setup</c> entry for tail replay of
+/// setup inputs, or pre-existing target entries), unregistered keys, codec/version mismatches, and decode errors.
 /// </remarks>
 type JournalReplayException(seq: int, key: string option, payloadType: string, reason: string) =
     inherit
@@ -97,14 +96,15 @@ type JournalWork internal (graph: Graph, attribution: JournalAttribution) =
     member internal _.Graph = graph
     member internal _.Attribution = attribution
 
-/// <summary>An input journal that keeps its entries in memory, in recording order.</summary>
+/// <summary>In-memory <see cref="T:Ranvier.IInputJournal"/> retaining recorded entries in arrival order (<c>O(E)</c> space).</summary>
+/// <remarks>Appends each entry via <c>IInputJournal.Record</c> in <c>O(1)</c> amortized time on the graph thread.</remarks>
 type MemoryJournal(stream: string) =
     let entries = List<JournalEntry>()
 
-    /// <summary>The entries recorded so far, oldest first.</summary>
+    /// <summary>Returns a snapshot copy of all <c>E</c> recorded entries, oldest first, in <c>O(E)</c> time and space.</summary>
     member _.Entries: JournalEntry list = List.ofSeq entries
 
-    /// <summary>Removes every recorded entry.</summary>
+    /// <summary>Removes every recorded entry in <c>O(E)</c>.</summary>
     member _.Clear() =
         entries.Clear ()
 
@@ -150,22 +150,15 @@ module Journal =
 #endif
 
     /// <summary>
-    /// Registers <c>signal</c> on its graph's journal under the application key <c>key</c>, so its external writes
-    /// record values encoded by <c>codec</c>, and returns <c>signal</c>. Does nothing when the graph has no journal.
+    /// Registers <c>signal</c> on its graph's journal under <c>key</c> in <c>O(1)</c>, encoding external writes with <c>codec</c>,
+    /// and returns <c>signal</c>. No-op when the graph has no journal.
     /// </summary>
     /// <remarks>
-    /// The key is the node's stable name across runs. The registration belongs to the innermost enclosing scope: when
-    /// that scope is disposed or its computation re-runs, the key is free for another node. The traced build also labels
-    /// an unlabelled node with the key.
+    /// Owned by the innermost enclosing scope: disposing or discharging that scope frees <c>key</c>. In the traced build, also
+    /// labels an unlabelled node with <c>key</c>.
     /// </remarks>
-    /// <exception cref="T:System.InvalidOperationException">
-    /// The graph has a journal, and the call runs off the graph's thread or in the body of a pure computation, such as
-    /// a <c>createMemo</c> memo, as <c>onCleanup</c> does.
-    /// </exception>
-    /// <exception cref="T:System.ArgumentException">
-    /// <c>key</c> is null or empty, the graph already has a node registered under <c>key</c>, or <c>signal</c> is
-    /// already registered under a key.
-    /// </exception>
+    /// <exception cref="T:System.InvalidOperationException">Called off the graph thread or in a pure body on a journaled graph.</exception>
+    /// <exception cref="T:System.ArgumentException"><c>key</c> is null/empty, or <c>key</c> or <c>signal</c> is already registered.</exception>
     let key (key: string) (codec: JournalCodec<'T>) (signal: Signal<'T>) : Signal<'T> =
         register signal.Graph signal key (fun () ->
             CodecBinding<'T>(key, codec, [ JournalEntryKind.Write ], (fun value -> signal.Value <- value), ignore))
@@ -282,23 +275,13 @@ module Journal =
                 recorder.LeaveDerived ()
 
     /// <summary>
-    /// Runs <c>input</c> on the graph's thread as an input of <c>work</c>: its writes, settles, failures and messages
-    /// record <c>Produced</c> entries carrying the work's identity. Called off the graph's thread, it is queued, as
-    /// <c>Graph.Dispatch</c> queues work.
+    /// Runs <c>input</c> on the graph thread attributed to <c>work</c> (<c>O(1)</c> overhead on-thread, or <c>O(1)</c> dispatch
+    /// enqueue off-thread), recording its inputs as <c>Produced</c> entries.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// Each call that makes an input is one call of <c>work</c>, numbered in the work's <c>Produced</c> origin.
-    /// <c>Reenact</c> skips the <c>Produced</c> entries, and the re-run work produces them again. Under
-    /// <c>Diagnostic</c>, an input of the call is dropped while the replayed entries hold an unmatched
-    /// <c>Produced</c> entry of the same work and call, and <c>input</c> still runs.
-    /// </para>
-    /// <para>
-    /// Inside a computation, a flush or another derived section, <c>input</c>'s inputs are unrecorded, and applied
-    /// unless a replayed entry of the same call stands for them.
-    /// On .NET, the continuations of an effect's body need no <c>produce</c>: their inputs are attributed to the
-    /// effect's run. Under Fable, which has no async context, pass them through <c>produce</c>.
-    /// </para>
+    /// <c>Reenact</c> skips <c>Produced</c> entries so re-run work reproduces them; <c>Diagnostic</c> drops <c>input</c>'s writes while
+    /// an unmatched <c>Produced</c> entry for the same work and call remains. On .NET, effect continuations attribute automatically;
+    /// under Fable (which lacks async context), wrap async effect writes in <c>produce</c>.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">
@@ -543,61 +526,17 @@ module Journal =
                 | Error error -> failWith ("decode error: " + error)
 
     /// <summary>
-    /// Applies <c>entries</c> to <c>graph</c> in <c>Seq</c> order: the entries between two <c>Flush</c> entries in one
-    /// batch, and a flush at each <c>Flush</c> entry, so the replay schedules effects as the recorded run did.
+    /// Applies <c>entries</c> to <c>graph</c> in <c>Seq</c> order, batching multi-entry segments between <c>Flush</c> entries
+    /// and flushing at each <c>Flush</c> boundary.
     /// </summary>
     /// <remarks>
-    /// <para>
-    /// A segment of one entry runs unbatched, as an unbatched write in the recorded run did, so a traced replay of a
-    /// run whose batches each end in a flush records the recorded run's trace events.
-    /// </para>
-    /// <para>
-    /// The keys are resolved on <c>graph</c>'s journal, so the target graph needs a journal and the inputs registered
-    /// under the recorded keys. The replay's own inputs are recorded on that journal.
-    /// </para>
-    /// <para>
-    /// The target must match the recorded graph: its setup work, the works it started before its first entry, must
-    /// begin with the setup work of the <c>Setup</c> entry, and each setup work that made a recorded input must match
-    /// the target's setup work at its own position alone. When the entries hold an input of setup work, they must
-    /// also hold the <c>Setup</c> entry, and the target must have recorded no entry before the replay. A setup work is
-    /// described by its kind and its <c>name</c>, so unnamed setup works of one kind have equal descriptions. A target
-    /// built by the code that built the recorded graph, with no other work started before that code and every later
-    /// work described apart from the producing setup work, matches. Before applying any entry, a replay in either mode
-    /// raises <c>JournalReplayException</c> on a target that does not match. Entries with no <c>Setup</c> entry and no
-    /// input of setup work match every target; a tail replay of entries that hold an input of setup work needs the
-    /// journal's <c>Setup</c> entry.
-    /// </para>
-    /// <para>
-    /// <c>Diagnostic</c> applies every entry, and settles and fails async sources with the recorded outcomes; a failure
-    /// arrives as a <c>JournalReplayedFailure</c> with the recorded message. The application's async work runs again,
-    /// and each of its inputs is dropped while the replayed entries hold an unmatched <c>Produced</c> entry of the same
-    /// work and call, during the replay or after it returns; its other inputs, such as a synchronous dispatch the
-    /// recorded run left unrecorded, are live. A work started during the replay is identified by the replayed entry
-    /// applied before it and its position after that entry, whatever the target ran before the replay. Setup work is
-    /// matched by its position among the target's setup work; other work started outside the replay is live.
-    /// <c>Reenact</c> applies the <c>External</c> entries and skips the <c>Produced</c> entries, and the re-run work
-    /// produces its inputs. In both modes, on a matching target, each recorded input reaches the graph once when every
-    /// input of the re-run work is attributed: on .NET, the inputs of an <c>Mvu</c> command, of a continuation of an
-    /// effect's body, and those passed to <c>produce</c>; under Fable, the inputs of an <c>Mvu</c> command and those
-    /// passed to <c>produce</c>. An unattributed input of re-run work is recorded as <c>External</c> and is applied
-    /// twice. An applied entry records an entry of the same origin. <c>replaying</c> returns the mode while the replay
-    /// runs.
-    /// </para>
-    /// <para>
-    /// The entries of a batch are checked and decoded before the batch runs, so a failing entry leaves the preceding
-    /// batches applied and its own batch unapplied.
-    /// </para>
+    /// Validates <c>Setup</c> alignment up front, pre-decodes each batch segment, and exposes <c>Some mode</c> via <c>replaying</c>.
+    /// <c>Diagnostic</c> applies all entries and suppresses matched <c>Produced</c> re-runs; <c>Reenact</c> applies <c>External</c> only.
+    /// Costs <c>O(E log E)</c> sort by <c>Seq</c> plus <c>O(E)</c> replay dispatches and flushes in <c>O(E)</c> space.
     /// </remarks>
-    /// <exception cref="T:System.InvalidOperationException">
-    /// <c>graph</c> has no journal, or the call runs off the graph's thread.
-    /// </exception>
+    /// <exception cref="T:System.InvalidOperationException"><c>graph</c> has no journal, or called off the graph thread.</exception>
     /// <exception cref="T:Ranvier.JournalReplayException">
-    /// <c>graph</c>'s setup work does not begin with the setup work of the <c>Setup</c> entry or matches a producing
-    /// setup work at more than one position, the entries hold an input of setup work and no <c>Setup</c> entry, the
-    /// entries hold an input of setup work and <c>graph</c> recorded an entry before the replay, an entry is
-    /// non-replayable, has no key or an empty payload, its key is not registered on <c>graph</c>, the input registered
-    /// under its key takes no entry of its kind, its codec name or version differs from the key's codec, or its payload
-    /// fails to decode.
+    /// Setup work mismatches, a key or codec is missing or incompatible, or an entry is non-replayable or fails to decode.
     /// </exception>
     let replay (mode: ReplayMode) (graph: Graph) (entries: JournalEntry seq) : unit =
         let recorder = graph.Journal

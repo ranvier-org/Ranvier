@@ -296,8 +296,15 @@ type internal CollectionProjection<'K, 'V when 'K: equality> private (graph: Gra
                     if this.Runs = mine then
                         this.Visit (key, item.Signal)
 
-/// <summary>An editable collection with insertion order and separately observable rows.</summary>
-/// <remarks>Owned by the creating scope. Updates use the graph's value equality policy; keys use structural equality.</remarks>
+/// <summary>
+/// Ranvier's imperatively mutated per-key signal map, preserving insertion order with separately observable rows in
+/// <c>O(N)</c> space (one row signal per live key).
+/// </summary>
+/// <remarks>
+/// Owned by the creating scope; keys compare structurally and row updates use the graph's equality policy. Prefer
+/// sequence-backed <c>Projection</c> to diff an upstream signal, <c>Lookup</c> for <c>affected</c>-driven state views,
+/// and <c>MemoTable</c> for bounded on-demand key memoization.
+/// </remarks>
 type KeyedCollection<'K, 'V when 'K: equality> internal (graph: Graph, keyOf: 'V -> 'K) =
     let rows = CollectionProjection<'K, 'V>.Create graph
 
@@ -321,13 +328,20 @@ type KeyedCollection<'K, 'V when 'K: equality> internal (graph: Graph, keyOf: 'V
             edit.Invoke self) with get
 #endif
 
-    /// <summary>The reactive view used by collection operators and readers.</summary>
+    /// <summary>
+    /// Reactive <see cref="T:Ranvier.Projection`2"/> view supporting <c>Projection</c> combinators, delta readers, and
+    /// <c>O(1)</c> pointwise reads (<c>Get</c>, <c>TryGet</c>, <c>TryRead</c>).
+    /// </summary>
     member _.Rows = rows :> Projection<'K, 'V>
 
     member internal _.CheckLive() =
         rows.CheckLive ()
 
-    /// <summary>Adds a new key at the end, or updates its existing row without changing its position.</summary>
+    /// <summary>Appends a new key at the tail, or updates its existing row signal in place without changing order.</summary>
+    /// <remarks>
+    /// <c>O(1)</c> for an existing key; for a new key, <c>O(1)</c> amortized inside <c>Edit</c> with one <c>O(N)</c> <c>Keys</c>
+    /// publish on exit, or <c>O(N)</c> <c>Keys</c> publish per new key when <c>Keys</c> is observed outside <c>Edit</c>.
+    /// </remarks>
     member _.AddOrUpdate(value: 'V) =
 #if RANVIER_TRACE
         rows.EditWith (upsert, value)
@@ -350,16 +364,23 @@ type KeyedCollection<'K, 'V when 'K: equality> internal (graph: Graph, keyOf: 'V
 #endif
 #endif
 
-    /// <summary>Removes the key. Returns false when it is absent.</summary>
+    /// <summary>Removes <c>key</c> and retires its row; returns <c>false</c> when absent.</summary>
+    /// <remarks>
+    /// <c>O(1)</c> intrusive unlink, plus an <c>O(N)</c> <c>Keys</c> publish when observed outside <c>Edit</c> (coalesced to one
+    /// <c>O(N)</c> publish on batch exit inside <c>Edit</c>).
+    /// </remarks>
     member _.Remove(key: 'K) =
         rows.Remove key
 
-    /// <summary>Removes every key.</summary>
+    /// <summary>Removes every key and retires all live rows in <c>O(N)</c>.</summary>
     member _.Clear() =
         rows.Clear ()
 
-    /// <summary>Batches the synchronous edits made by the callback.</summary>
-    /// <remarks>Applied edits survive a throwing callback. This operation does not roll back or span asynchronous work.</remarks>
+    /// <summary>Executes synchronous mutations in <c>edit</c> inside a single graph batch.</summary>
+    /// <remarks>
+    /// Runs in <c>O(edits)</c> for value-only updates, or <c>O(edits + N)</c> when membership changes publish <c>Keys</c>.
+    /// Applied edits survive a throwing callback; does not roll back or span asynchronous continuations.
+    /// </remarks>
     member this.Edit(edit: Action<KeyedCollection<'K, 'V>>) =
         if Platform.isNull edit then
             nullArg "edit"
@@ -382,7 +403,7 @@ type KeyedCollection<'K, 'V when 'K: equality> internal (graph: Graph, keyOf: 'V
         rows.EditWith (KeyedCollection<'K, 'V>.EditBody, struct (this, edit))
 #endif
 
-    /// <summary>Disposes the rows and resets existing readers to empty. Idempotent.</summary>
+    /// <summary>Disposes all <c>N</c> rows and resets attached delta readers to empty in <c>O(N)</c>. Idempotent.</summary>
     member _.Dispose() =
         rows.Dispose ()
 

@@ -4,13 +4,17 @@ open System
 open System.Collections.Generic
 
 /// <summary>
-/// Pending channel flag axis.
+/// Pending, error, initialization, and staleness bitflags of a reactive node.
 /// </summary>
 [<Flags>]
 type Status =
+    /// <summary>Ready and clean: neither pending, failed, uninitialized, nor stale.</summary>
     | None = 0uy
+    /// <summary>Waiting on an asynchronous flight, stream, or upstream pending source.</summary>
     | Pending = (1uy <<< 0)
+    /// <summary>Failed with an unhandled exception.</summary>
     | Error = (1uy <<< 1)
+    /// <summary>Created and not yet evaluated or settled to a value.</summary>
     | Uninitialized = (1uy <<< 2)
     /// <summary>
     /// A computation whose sources changed after its last run: it re-runs, or confirms its value, on its next read or
@@ -23,6 +27,7 @@ type Status =
 /// </summary>
 [<Flags>]
 type ProjectionOptions =
+    /// <summary>Default pass behaviour without transactional pre-creation of added rows.</summary>
     | None = 0
     /// <summary>
     /// A pass creates its added rows before it retires its removed rows. A factory failure fails the pass, and every
@@ -34,19 +39,10 @@ type ProjectionOptions =
 /// Whether the graph checks that mutation happens on the thread that owns it.
 /// </summary>
 type ThreadAffinity =
-    /// <summary>
-    /// Off-thread mutation raises.
-    /// </summary>
-    /// <remarks>
-    /// <para>The check is a thread-id comparison against a field. Cheap.</para>
-    /// <para>Converts the worst failure (two threads interleaving in an observer
-    /// set, silently) into an exception that names it.</para>
-    /// </remarks>
+    /// <summary>Off-thread mutation raises <c>InvalidOperationException</c>.</summary>
+    /// <remarks>Compares the caller's thread token against the owning thread at graph entry in <c>O(1)</c>.</remarks>
     | Guarded
-    /// <summary>
-    /// No check. For Fable, where there is one thread, and for a caller who has
-    /// proven affinity some other way.
-    /// </summary>
+    /// <summary>Skips thread-ownership checks; the caller guarantees single-threaded graph access (default under Fable).</summary>
     | Unchecked
     /// <summary>
     /// Any thread may enter the graph, one at a time, on the synchronisation context current at construction. An entry
@@ -69,16 +65,13 @@ type ThreadAffinity =
 /// <summary>What an async memo does when a source changes while a flight is in progress.</summary>
 type FlightPolicy =
     /// <summary>
-    /// <para>Cancel superseded flight's token</para>
-    /// <para>Discard superseded result</para>
-    /// <para>Memo is pending until newest flight settles.</para>
+    /// Cancels the superseded flight's token, discards its result, and stays pending until the newest flight settles.
     /// </summary>
     | CancelPrevious
     /// <summary>
-    /// <para>Discard superseded result</para>
-    /// <para>Memo is pending until newest flight settles.</para>
+    /// Discards the superseded flight's result and stays pending until the newest flight settles.
     /// </summary>
-    /// <remarks>Does not cancel discarded flight</remarks>
+    /// <remarks>Leaves the superseded flight's cancellation token uncancelled.</remarks>
     | KeepLatest
     /// <summary>
     /// Applies every flight's outcome, Ready or Failed, in start order, while later flights may still be in progress.
@@ -93,10 +86,9 @@ type FlightPolicy =
     /// the flight folds into that one trailing run.
     /// </summary>
     /// <remarks>
-    /// A change during a flight runs no body and starts no flight. When the flight settles with a change owed, a Ready
-    /// outcome becomes the <c>Peek</c> value and the next <c>Previous</c>, a Failed outcome is discarded, and the memo
-    /// stays Pending until the trailing flight settles. The trailing run starts at the memo's next read. A flight that
-    /// settles with no change owed applies as under <c>KeepLatest</c>.
+    /// When a flight settles with a change owed, a <c>Ready</c> outcome updates <c>Peek</c> and <c>Previous</c>, a <c>Failed</c>
+    /// outcome is discarded, and the memo stays <c>Pending</c> until the trailing run starts on its next read and settles.
+    /// Without a change owed, outcomes apply as under <c>KeepLatest</c>.
     /// </remarks>
     | FinishCurrent
     /// <summary>
@@ -104,10 +96,8 @@ type FlightPolicy =
     /// <c>KeepLatest</c>, and the first change after it settles starts a flight.
     /// </summary>
     /// <remarks>
-    /// A discarded change leaves the memo current: the settled value stays the memo's value until a source changes
-    /// again, though the inputs it was computed from have since moved. The settle brings the memo's sources current, so
-    /// a memo source stale from a discarded change recomputes and an async memo source starts its flight. That source's
-    /// own settle is a change after the memo's settle, and runs the memo.
+    /// Discarded changes leave the settled value current until a source changes again. Settling refreshes the memo's sources,
+    /// so a stale memo source recomputes and an async source starts its flight, whose later settle triggers a new run.
     /// </remarks>
     | Drop
     /// <summary>
@@ -133,45 +123,33 @@ type FlightPolicy =
         | DropWhilePending -> "DropWhilePending"
 
 /// <summary>
-/// Supplies the cutoff comparer for a node's value type.
+/// Supplies typed cutoff comparers resolved once per node at construction.
 /// </summary>
 /// <remarks>
-/// <para>
-/// A policy rather than a comparer, because the comparer has to be typed. An
-/// <c>IEqualityComparer&lt;obj></c> boxes on every write — 24 bytes of garbage per <c>int</c>
-/// written, on the hottest path in the library, and a heap allocation where a
-/// register comparison belongs. The generic member lets each node resolve its
-/// own <c>IEqualityComparer&lt;'T></c> once, at construction.
-/// </para>
-/// <para>
-/// A comparer that throws inside a computed node's cutoff fails the node with the comparer's exception, as a throwing body
-/// would: a memo, boundary, projection row, fold row or lookup cell keeps its previous value, and its readers wake to
-/// the failure. A boundary's <c>recover</c> does not see it. An effect split by <c>createEffectOn</c> records it and
-/// skips <c>act</c>. A signal write raises it to the writer and leaves the value unchanged.
-/// </para>
+/// A comparer that throws during a computed node's cutoff fails the node with that exception (preserving its previous value
+/// and bypassing a boundary's <c>recover</c>; <c>createEffectOn</c> records the error and skips <c>act</c>). A throwing
+/// comparer on a signal write raises to the writer and leaves the signal's value unchanged.
 /// </remarks>
 type IEqualityPolicy =
+    /// <summary>Returns the cutoff equality comparer for values of type <c>'T</c>, resolved once per node at construction.</summary>
     abstract Comparer<'T> : unit -> IEqualityComparer<'T>
 
 /// <summary>
 /// A participant in the dependency graph.
 /// </summary>
 type INode =
+    /// <summary>Graph-local identifier assigned monotonically at node construction.</summary>
     abstract Id: int
+    /// <summary>Current status flags, including <c>Stale</c>, read without running computations or recording dependencies.</summary>
     abstract Status: Status
 
 // ~20% can be gained by using a preallocated exception which the CLR specially treats
 // by injecting 0 frames. Unfortunately, we cannot register our own preallocated exception,
 // and using a known preallocated exception is poor API.
 /// <summary>
-/// Thrown by a transparent read of a pending source, to abort the reading
-/// computation non-locally — including from inside helpers that know nothing
-/// about reactivity. Carries the source so the consumer can record it.
+/// Raised by a tracked read of a pending source to unwind the reading computation and record <c>source</c> as its dependency.
 /// </summary>
-/// <remarks>
-/// Deliberately NOT cached. Caching the exception object saves nothing on .NET:
-/// fresh throws measured cheaper than cached ones on .NET 9, 10 and 11 alike.
-/// </remarks>
+/// <remarks>Allocated per throw and caught by enclosing memos, effects, and suspense boundaries.</remarks>
 exception NotReadyException of source: INode with
     // Does not prevent CLR from evaluating stack
     // override this.StackTrace = null
@@ -186,24 +164,20 @@ exception NotReadyException of source: INode with
 /// Wakes the graph when work arrives from another thread: <c>Post</c> receives a request to drain the graph's inbox.
 /// </summary>
 /// <remarks>
-/// The work stays in the inbox, the dispatcher chooses the thread the drain runs on, and work queued before a posted drain
-/// starts joins it without another <c>Post</c>. Under <c>Guarded</c>, a drain off the owning thread raises
-/// <c>InvalidOperationException</c> to the <c>Graph.Dispatch</c> caller and the work stays queued. Under <c>Unchecked</c>,
-/// a dispatcher that drains off-thread, such as <c>ImmediateDispatcher</c>, runs graph code there. Under <c>Serialised</c>,
-/// every queued item posts, and a drain that finds another thread inside the graph leaves the work for that thread's exit.
+/// Work queued before a posted drain starts joins that drain without a second <c>Post</c>. Under <c>Guarded</c>, draining off
+/// the owning thread raises <c>InvalidOperationException</c> and leaves work queued; under <c>Serialised</c>, every queued
+/// item posts and a drain contended by another thread inside the graph defers to that thread's exit.
 /// </remarks>
 type IGraphDispatcher =
+    /// <summary>Schedules <c>drain</c> to run on the graph's owning thread or synchronisation context.</summary>
     abstract Post: drain: Action -> unit
 
 /// <summary>
-/// Drains the inbox on the thread that posted to it.
+/// Drains the graph's inbox synchronously on the calling thread inside <c>Post</c>.
 /// </summary>
 /// <remarks>
-/// UNSAFE unless every write already arrives on one thread. It was the default
-/// and quietly let a task completing on the thread pool mutate the graph
-/// underneath the thread that owns it. Keep it for Fable, where there is one
-/// thread and the question does not arise, and for tests that have arranged
-/// single-threaded settling themselves.
+/// Safe only when every caller already runs on one thread (such as Fable, or single-threaded test harnesses using
+/// <c>ThreadAffinity.Unchecked</c>). Off-thread posts under <c>ThreadAffinity.Guarded</c> raise immediately.
 /// </remarks>
 type ImmediateDispatcher() =
     interface IGraphDispatcher with
@@ -211,15 +185,11 @@ type ImmediateDispatcher() =
             drain.Invoke ()
 
 /// <summary>
-/// Does nothing. The inbox fills, and is drained when the owning thread calls
-/// <c>Graph.Pump()</c>.
+/// Queues off-thread work in the graph's inbox without scheduling automatic drains.
 /// </summary>
 /// <remarks>
-/// The right default for a console app, a server, or a test: there is no
-/// ambient loop to post to, and inventing a thread to run one is a bigger
-/// decision than a reactive library gets to make on its caller's behalf. The
-/// cost is that off-thread work is visible only after a pump — a stall, which
-/// is diagnosable, rather than a race, which is not.
+/// Default on .NET threads without a <c>SynchronizationContext</c>. Queued settles, posts, and dispatches take effect when
+/// the owning thread calls <c>Graph.Pump()</c>.
 /// </remarks>
 type ManualDispatcher() =
     interface IGraphDispatcher with
@@ -247,17 +217,9 @@ type internal ReferenceComparer<'T>() =
         member _.GetHashCode(x) =
             LanguagePrimitives.PhysicalHash (box x)
 
-/// <summary>
-/// IEEE equality for <c>float</c>, which is what <c>===</c> does and what
-/// <c>EqualityComparer&lt;float>.Default</c> does not.
-/// </summary>
+/// <summary>IEEE 754 <c>float</c> equality (<c>=</c>) matching JavaScript <c>===</c>.</summary>
 /// <remarks>
-/// <c>Double.Equals</c> says nan equals nan, so under it a nan write is cut off and
-/// the update silently lost — on .NET only, since Fable's <c>===</c> propagates it.
-/// That is the one primitive where the default comparer disagrees with
-/// JavaScript, and it disagrees inside the policy whose whole contract is to be
-/// <c>===</c>. <c>-0.0 = 0.0</c> is true either way, so the sign of zero stays
-/// unobservable through the cutoff, exactly as it is in Solid.
+/// Propagates <c>nan</c> writes (<c>nan = nan</c> is false) and equates <c>-0.0</c> with <c>0.0</c> on both targets.
 /// </remarks>
 type internal DoubleIeeeComparer() =
     interface IEqualityComparer<float> with
@@ -324,10 +286,11 @@ type internal JsComparer<'T>() =
     static member val Instance: IEqualityComparer<'T> = ComparerResolution.resolve<'T>()
 
 /// <summary>
-/// Equality matching JavaScript <c>===</c>, Solid's default cutoff: primitives compare by value, everything else by reference.
+/// Cutoff equality matching JavaScript <c>===</c>: primitives and strings compare by value (IEEE 754 for floats),
+/// and reference types compare by reference.
 /// </summary>
 /// <remarks>
-/// On .NET every value type compares by value; under Fable a value type that compiles to an object compares by reference.
+/// On .NET every value type compares by value; under Fable a value type compiled as a JavaScript object compares by reference.
 /// </remarks>
 type JsIdentityPolicy() =
     interface IEqualityPolicy with
@@ -335,11 +298,10 @@ type JsIdentityPolicy() =
             JsComparer<'T>.Instance
 
 /// <summary>
-/// Structural equality everywhere; two records with equal contents cut off.
+/// Structural cutoff equality using <c>EqualityComparer&lt;'T&gt;.Default</c> for all types.
 /// </summary>
 /// <remarks>
-/// Costs deep comparison on every write and is wrong for types whose <c>Equals</c>
-/// is expensive or surprising. Cuts off nan over nan on .NET and propagates it under Fable.
+/// Compares records, unions, and collections deeply on every write. Cuts off <c>nan</c> over <c>nan</c> on .NET and propagates it under Fable.
 /// </remarks>
 type StructuralPolicy() =
     interface IEqualityPolicy with
@@ -414,17 +376,13 @@ type JournalOrigin =
     /// <summary>From outside the graph's computations and the application's attributed async work.</summary>
     | External
     /// <summary>
-    /// From the application's own async work: a message an <c>Mvu</c> command dispatches after its synchronous part, an
-    /// input passed to <c>Journal.produce</c>, or, on .NET, an input made in a continuation of an effect's body. A re-run
-    /// of that work produces the input again.
+    /// From the application's own async work: an <c>Mvu</c> command dispatch after its synchronous part, an input passed to
+    /// <c>Journal.produce</c>, or, on .NET, an input in a continuation of an effect's body.
     /// </summary>
     /// <remarks>
-    /// The work is identified by <c>started</c>, the <c>Seq</c> of the last non-<c>Flush</c> entry recorded before the
-    /// work started (0 before the first entry), and <c>index</c>, the work's 0-based position among the works started
-    /// after that entry. A work re-run after the same entry carries the same pair, whatever the graph ran before.
-    /// <c>call</c> is the 0-based position of the input's call among the work's calls: each <c>Journal.produce</c>
-    /// call or <c>Mvu</c> command dispatch that made an input, recorded or not, and, on .NET, each input made in a
-    /// continuation of an effect's body outside its synchronous part.
+    /// <c>started</c> is the <c>Seq</c> of the last non-<c>Flush</c> entry before the work started (0 before the first entry),
+    /// and <c>index</c> is its 0-based position among works started after <c>started</c>. <c>call</c> is the 0-based index among
+    /// that work's <c>Journal.produce</c> calls, <c>Mvu</c> command dispatches, or (.NET) async effect-continuation inputs.
     /// </remarks>
     | Produced of started: int * index: int * call: int
 
@@ -457,6 +415,7 @@ type JournalEntry =
         /// </summary>
         Seq: int
 
+        /// <summary>The input site or boundary recorded by this entry.</summary>
         Kind: JournalEntryKind
 
         /// <summary>
@@ -467,6 +426,7 @@ type JournalEntry =
         /// <summary>The runtime type name of the value; empty for <c>Flush</c>, and <c>setup</c> for <c>Setup</c>.</summary>
         PayloadType: string
 
+        /// <summary>The encoded value, empty marker, or non-replayable type record carried by this entry.</summary>
         Payload: JournalPayload
 
         /// <summary><c>External</c> for <c>Flush</c> and <c>Setup</c>.</summary>
@@ -504,14 +464,13 @@ type ReplayMode =
         | ReplayMode.Reenact -> "Reenact"
 
 /// <summary>
-/// Construction-time policy/configuration.
+/// Construction-time configuration for a <see cref="T:Ranvier.Graph"/>.
 /// </summary>
-/// <remarks>
-/// Contains target-divergent concerns rather than filling core with <c>#if FABLE_COMPILER</c>
-/// directives. Native builds may want structural equality.
-/// </remarks>
 type GraphOptions =
     {
+        /// <summary>
+        /// Cutoff equality policy used by signals, memos, and row derivations unless overridden per node.
+        /// </summary>
         Equality: IEqualityPolicy
 
         /// <summary>
@@ -539,8 +498,8 @@ type GraphOptions =
     }
 
     /// <summary>
-    /// <c>===</c> equality, cancel-previous, thread-guarded, no journal.
-    /// The semantics a Solid user would expect, plus the one .NET has to add
+    /// Default options: <c>JsIdentityPolicy</c>, <c>FlightPolicy.CancelPrevious</c>, <c>ThreadAffinity.Guarded</c>,
+    /// ambient dispatcher, and no journal.
     /// </summary>
     static member Default =
         {
@@ -604,17 +563,19 @@ type GraphOptions =
         + " }"
 
 /// <summary>
-/// Engine's internal read path and user's opt-in escape hatch.
+/// Non-throwing result of reading a reactive node: ready value, pending state, or captured exception.
 /// </summary>
 [<Struct; NoComparison>]
 type Reading<'T> =
+    /// <summary>The node holds a settled value.</summary>
     | Ready of value: 'T
+    /// <summary>The node is waiting on an asynchronous source, flight, or stream.</summary>
     | Pending
     /// <summary>The node failed. <c>error</c> is a non-null exception on both targets.</summary>
     | Failed of error: exn
 
     // AoT compat
-    /// <summary>The case name and its payload</summary>
+    /// <summary>The case name and its payload.</summary>
     override this.ToString() =
         let text (value: obj) =
             match value with

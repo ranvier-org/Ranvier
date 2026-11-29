@@ -7,9 +7,13 @@ namespace Ranvier
 /// </remarks>
 type TraceCodec =
     {
+        /// <summary>Stable codec identifier written into encoded payloads and matched on decode.</summary>
         Name: string
+        /// <summary>Codec schema version written into encoded payloads and matched on decode.</summary>
         Version: int
+        /// <summary>Returns <c>Some data</c> when this codec claims the boxed value, or <c>None</c> otherwise.</summary>
         Encode: obj -> string option
+        /// <summary>Reconstructs the boxed value from <c>data</c> produced at the same <c>Version</c>.</summary>
         Decode: string -> obj
     }
 
@@ -42,10 +46,8 @@ module TraceCodecs =
     /// codec that claims it, else <c>Lossy</c> of its <c>valueText</c>.
     /// </summary>
     /// <remarks>
-    /// Under Fable an <c>int</c> and a <c>float</c> share one runtime representation: a number with an integral
-    /// value in the 32-bit signed range encodes as <c>Int</c>, and every other number, NaN and the infinities
-    /// included, encodes as <c>Float</c>. A <c>float</c> such as <c>2.0</c> therefore encodes as <c>Int 2</c> on Fable
-    /// and as <c>Float 2.0</c> on .NET.
+    /// Under Fable, numbers with an integral 32-bit signed value encode as <c>Int</c> and all other numbers (<c>NaN</c> and
+    /// infinities included) encode as <c>Float</c>, so <c>2.0</c> encodes as <c>Int 2</c> under Fable and <c>Float 2.0</c> on .NET.
     /// </remarks>
     /// <exception cref="T:Ranvier.TraceCodecException">The list is strict and no codec claims <c>value</c>.</exception>
     let encode (codecs: TraceCodecs) (value: obj) : TracePayload =
@@ -130,7 +132,9 @@ type TraceNodeRef =
         Node: int
         /// <summary>The identity path, with its <c>@k</c> suffix when more than one node has held the path.</summary>
         Path: string
+        /// <summary>Whether <c>Path</c> relies purely on labels and kinds (<c>Named</c>) or includes source sites (<c>Located</c>).</summary>
         Stability: TracePathStability
+        /// <summary>Explicit label assigned via <c>Trace.named</c> or <c>Trace.label</c>, if any.</summary>
         Label: string option
     }
 
@@ -162,7 +166,9 @@ type TraceLookup =
 /// <summary>A node in a <c>TraceGraphState</c>.</summary>
 type TraceNodeState =
     {
+        /// <summary>Identity handle (id, path, stability, and label) of the node.</summary>
         Ref: TraceNodeRef
+        /// <summary>Reactive node kind recorded at creation.</summary>
         Kind: TraceNodeKind
         /// <summary>The owner id recorded by the node's <c>NodeNew</c>, or 0.</summary>
         Owner: int
@@ -174,15 +180,16 @@ type TraceNodeState =
         LastRun: int
         /// <summary>The first dirty <c>Mark</c> seq since the last <c>RunStart</c>, or 0.</summary>
         PendingMark: int
+        /// <summary>Folded lifecycle and latest-run state at the snapshot seq.</summary>
         Status: TraceNodeStatus
         /// <summary>
-        /// The latest value or exception recorded by a moving <c>Write</c>, a <c>Moved</c>, or an async source's
-        /// <c>Settle</c> or <c>Fail</c>, or <c>None</c>. A value folded into the checkpoint is <c>Lossy</c>.
-        /// A memo, async memo, boundary or timed node that moved to a null value, and an async source settled to
-        /// null, give <c>Null</c>; a projection's
-        /// <c>Moved</c> carries no value and gives <c>None</c>; a lookup cell's null <c>Moved</c>, which records
-        /// a null value or a suspension, gives <c>Lossy "null"</c>.
+        /// Latest value or exception recorded by a moving <c>Write</c>, <c>Moved</c>, <c>Settle</c>, or <c>Fail</c>, or <c>None</c>.
         /// </summary>
+        /// <remarks>
+        /// Values folded into a checkpoint are <c>Lossy</c>. Null moves on memos, async memos, boundaries, timed nodes, and async
+        /// sources give <c>Null</c>; a projection's <c>Moved</c> gives <c>None</c>; a lookup cell's null <c>Moved</c> gives
+        /// <c>Lossy "null"</c>.
+        /// </remarks>
         Value: TracePayload option
     }
 
@@ -199,7 +206,9 @@ type TraceGraphState =
         Checkpoint: string option
         /// <summary>The seq of the first retained event.</summary>
         SeqFrom: int
+        /// <summary>Folded node states keyed by graph-local node id.</summary>
         Nodes: Map<int, TraceNodeState>
+        /// <summary>Folded owner scopes keyed by log-local owner id.</summary>
         Owners: Map<int, TraceSnapshotOwner>
         /// <summary>Each computation's sources, in slot order. Empty lists are left out.</summary>
         Sources: Map<int, int list>
@@ -232,9 +241,13 @@ type TraceRunState =
 [<RequireQualifiedAccess>]
 type TraceWhyStep =
     {
+        /// <summary>The <c>Seq</c> of this causal event.</summary>
         Seq: int
+        /// <summary>The kind of trace event at <c>Seq</c>.</summary>
         Kind: TraceEventKind
+        /// <summary>Primary node id recorded on the event.</summary>
         Node: int
+        /// <summary>Secondary node id (such as source or puller), or 0.</summary>
         Other: int
         /// <summary>The value or exception recorded by a <c>Write</c>, <c>Moved</c>, <c>Settle</c> or <c>Fail</c>.</summary>
         Value: TracePayload option
@@ -244,6 +257,7 @@ type TraceWhyStep =
 [<RequireQualifiedAccess>]
 type TraceWhy =
     {
+        /// <summary>Graph-local id of the node whose run is explained.</summary>
         Node: int
         /// <summary>The run number explained.</summary>
         Run: int
@@ -502,17 +516,15 @@ type TraceDocument<'T> =
         Kind: string
         /// <summary>The seq the document was read at.</summary>
         Seq: int
+        /// <summary>Decoded contract payload corresponding to <c>Kind</c>.</summary>
         Body: 'T
     }
 
-/// <summary>JSON text of the trace contract documents.</summary>
+/// <summary>Deterministic JSON serialization and parsing of schema 3 trace contract documents.</summary>
 /// <remarks>
-/// A document is <c>{"schema":3,"kind":K,"seq":S,"body":B}</c>, where <c>seq</c> is the read point. In a body a
-/// record is an object with camel-case field names; a union case is <c>{"case":"Name",...}</c> with its named fields;
-/// an enum is its case name; an option is <c>null</c> or its value; a list is an array; <c>nodes</c> and
-/// <c>owners</c> are arrays of objects in id order; <c>sources</c> and <c>observers</c> are arrays of
-/// <c>[id,[ids]]</c> pairs in id order. A float NaN or infinity is the string <c>"NaN"</c>, <c>"Infinity"</c> or
-/// <c>"-Infinity"</c>. The same value gives the same text.
+/// Envelopes are <c>{"schema":3,"kind":K,"seq":S,"body":B}</c> with camel-case records, <c>{"case":"Name",...}</c> unions,
+/// case-name enums, id-ordered <c>nodes</c>/<c>owners</c>, id-ordered <c>[id,[ids]]</c> edge maps, and stringified non-finite
+/// floats (<c>"NaN"</c>, <c>"Infinity"</c>, <c>"-Infinity"</c>).
 /// </remarks>
 [<RequireQualifiedAccess>]
 module TraceJson =

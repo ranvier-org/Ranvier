@@ -192,18 +192,31 @@ type TraceEventKind =
 
 /// <summary>The node type a <c>NodeNew</c> event records.</summary>
 type TraceNodeKind =
+    /// <summary>Mutable <c>Signal&lt;'T&gt;</c> input node.</summary>
     | Signal = 1
+    /// <summary>Externally settled <c>AsyncSource&lt;'T&gt;</c> input node.</summary>
     | AsyncSource = 2
+    /// <summary>Derived <c>Memo&lt;'T&gt;</c> or <c>MemoTable</c> slot node.</summary>
     | Memo = 3
+    /// <summary>Scheduled <c>Effect</c> or <c>EffectOn</c> side-effect node.</summary>
     | Effect = 4
+    /// <summary>Asynchronous derived <c>AsyncMemo&lt;'T&gt;</c> node.</summary>
     | AsyncMemo = 5
+    /// <summary>Suspense or error <c>Boundary&lt;'T&gt;</c> node.</summary>
     | Boundary = 6
+    /// <summary>Keyed or indexed <c>Projection&lt;'K, 'V&gt;</c> pass node.</summary>
     | Projection = 7
+    /// <summary>Key-set or pending-keys beacon node owned by a projection.</summary>
     | ProjectionBeacon = 8
+    /// <summary>Internal per-row watcher node observing settled projection row changes.</summary>
     | RowWatch = 9
+    /// <summary>Per-key cell node owned by a <c>Lookup&lt;'K, 'V&gt;</c>.</summary>
     | LookupCell = 10
+    /// <summary>Debounce or throttle <c>Timed&lt;'T&gt;</c> node.</summary>
     | Timed = 11
+    /// <summary>Scheduled <c>bindSignal</c> or <c>bindMemo</c> target-writer node.</summary>
     | Binding = 12
+    /// <summary>Streaming <c>StreamMemo&lt;'S&gt;</c> accumulator node.</summary>
     | Stream = 13
 
 /// <summary>The captured and published state of a timed node at the query or recorded event.</summary>
@@ -266,8 +279,11 @@ type internal ITracedNode =
 
 /// <summary>How a run ended, in <c>RunEnd.Arg</c>.</summary>
 type RunStatus =
+    /// <summary>The run completed with a ready value (or unit for an effect).</summary>
     | Ok = 0
+    /// <summary>The run suspended on a pending source or launched an asynchronous flight.</summary>
     | Pending = 1
+    /// <summary>The run faulted with an unhandled exception.</summary>
     | Error = 2
     /// <summary>
     /// The run was still open when its flush ended, an enclosing run ended, the node started its next run, or a dump
@@ -292,9 +308,13 @@ type TraceDropReason =
 
 /// <summary>Why a stream ended, in <c>StreamEnded.Arg</c>.</summary>
 type TraceStreamEnd =
+    /// <summary>The stream's <c>Run</c> task completed normally.</summary>
     | Completed = 0
+    /// <summary>The stream's <c>Run</c> task or fold function faulted, or an empty latest-item stream completed.</summary>
     | Failed = 1
+    /// <summary>Upstream dependencies changed and cancelled the stream to start a new generation.</summary>
     | Restarted = 2
+    /// <summary>The owning <c>StreamMemo</c> or enclosing scope was disposed.</summary>
     | Disposed = 3
 
 /// <summary>The case names of the trace enums, on .NET and under Fable. A value outside the cases gives its number.</summary>
@@ -403,12 +423,19 @@ type TraceEvent =
     {
         /// <summary>The graph's clock at this event, starting at 1.</summary>
         Seq: int
+        /// <summary>Event discriminator determining how <c>Node</c>, <c>Other</c>, <c>Arg</c>, <c>Flag</c>, and <c>Payload</c> read.</summary>
         Kind: TraceEventKind
+        /// <summary>Primary graph-local node id (or owner id for owner events), or 0.</summary>
         Node: int
+        /// <summary>Secondary node or owner id (such as owner, source, observer, or puller), or 0.</summary>
         Other: int
+        /// <summary>Kind-specific integer argument (such as node kind, run number, slot, status, or flush number).</summary>
         Arg: int
+        /// <summary>Kind-specific boolean or mode flag (such as value movement, check dirty bit, or drop reason).</summary>
         Flag: int
+        /// <summary>The <c>Seq</c> of the preceding event that directly caused this event, or 0.</summary>
         Cause: int
+        /// <summary>Recorded value, exception, label, site, or timing state, or null.</summary>
         Payload: obj
     }
 
@@ -431,7 +458,9 @@ type TraceOrigin =
     {
         /// <summary>The <c>Seq</c> of the node's <c>NodeNew</c>.</summary>
         Seq: int
+        /// <summary>The graph-local node id created at <c>Seq</c>.</summary>
         Node: int
+        /// <summary>The reactive node kind recorded at creation.</summary>
         Kind: TraceNodeKind
         /// <summary>The node's latest label, from <c>Trace.label</c> or else <c>Trace.named</c>, if any.</summary>
         Label: string option

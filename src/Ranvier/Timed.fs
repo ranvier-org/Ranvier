@@ -30,7 +30,11 @@ type internal TimedMode =
     | Both = 3
 
 /// <summary>A tracked read-only value that captures source changes eagerly and publishes them under a timing rule.</summary>
-/// <remarks>The first ready value is immediate. Pending capture holds the published state; failure publishes immediately.</remarks>
+/// <remarks>
+/// The first ready value and any failure publish immediately; pending captures hold the last published state. Runs in <c>O(1)</c>
+/// time per upstream change and <c>O(1)</c> space, reusing one timer per node with zero per-event queue growth. Also configurable
+/// via <c>Ranvier.CE</c> timing headers (<c>debounce</c>, <c>throttle</c>, <c>throttleFirst</c>, <c>throttleLast</c>, <c>clock</c>).
+/// </remarks>
 [<Sealed>]
 type Timed<'T> internal (graph: Graph, options: TimedOptions<'T>, duration: TimeSpan, mode: TimedMode, read: unit -> 'T) =
     let id = graph.NextId ()
@@ -553,14 +557,14 @@ type Timed<'T> internal (graph: Graph, options: TimedOptions<'T>, duration: Time
     member _.Status = status
     /// <summary>The number of source captures, including failed and pending captures.</summary>
     member _.Runs = runs
-    /// <summary>The last published value, read without tracking or raising its pending/error state.</summary>
+    /// <summary>The last published value, read in <c>O(1)</c> without tracking or raising its pending or failed state.</summary>
     member _.Peek = value
     /// <summary>The source responsible for the published failure, or null when no failure is published.</summary>
     member _.ErrorOrigin = Failure.OriginOf failure
 
     member inline internal _.Failure = failure
 
-    /// <summary>Tracks and reads the published value; raises when that state is pending or failed.</summary>
+    /// <summary>Tracks and reads the published value in <c>O(1)</c>; raises when that state is pending or failed.</summary>
 #if FABLE_COMPILER
     member this.Value =
         graph.Track (this :> ISource)
@@ -593,7 +597,7 @@ type Timed<'T> internal (graph: Graph, options: TimedOptions<'T>, duration: Time
         value
 #endif
 
-    /// <summary>Tracks and returns the published ready, pending or failed state.</summary>
+    /// <summary>Tracks and returns the published <c>Ready</c>, <c>Pending</c>, or <c>Failed</c> state in <c>O(1)</c>.</summary>
     member this.TryValue =
         graph.Track (this :> ISource)
 
@@ -605,7 +609,7 @@ type Timed<'T> internal (graph: Graph, options: TimedOptions<'T>, duration: Time
         else
             Ready value
 
-    /// <summary>Detaches dependencies, cancels timing and releases ownership; repeated disposal is harmless.</summary>
+    /// <summary>Detaches dependencies, disposes the timer, and releases ownership in <c>O(sources)</c>. Idempotent.</summary>
     member this.Dispose() =
         graph.Entered (
             "Disposing a node",

@@ -12,11 +12,7 @@ open System.Collections.Concurrent
 #endif
 
 /// <summary>Primitive implementations that differ between .NET and JavaScript.</summary>
-/// <remarks><para>
-/// <c>docs/.ai/NOTES-fable-target.md</c> lists the conditionals outside this file.
-/// <c>PlatformDispatcher.fs</c> holds the <c>SynchronizationContext</c> dispatcher in a
-/// file of its own
-/// </para></remarks>
+/// <remarks><c>PlatformDispatcher.fs</c> holds the <c>SynchronizationContext</c> dispatcher in a separate file.</remarks>
 module internal Platform =
     /// <summary>
     /// <c>true</c> for <c>null</c>, and under Fable also for <c>undefined</c>; the same
@@ -431,7 +427,10 @@ module internal Platform =
         member _.Reject(error: exn) =
             source.TrySetException error |> ignore
 
-    /// <summary>A task that completes or faults when <c>Resolve</c> or <c>Reject</c> is called. Continuations run inline on the calling thread.</summary>
+    /// <summary>
+    /// A task that completes or faults when <c>Resolve</c> or <c>Reject</c> is called. Continuations run inline on the
+    /// calling thread.
+    /// </summary>
     let inline completion<'T> () : Completion<'T> =
         Completion<'T>(TaskCompletionSource<'T>())
 #endif
@@ -594,25 +593,8 @@ module internal Platform =
         | _ -> null
 #endif
 
-    /// <summary>
-    /// Work handed to the graph from another thread, waiting for the graph's
-    /// own thread to come and run it.
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// <c>ConcurrentQueue</c> natively because enqueue is the only lock-free option
-    /// in the BCL — every Channel and MailboxProcessor takes a lock on every
-    /// write. See docs/.ai/RESEARCH-loony-synchronization.md §4.2. Under Fable
-    /// nothing can enqueue concurrently, so the ordinary queue is not a
-    /// weakening.
-    /// </para>
-    /// <para>
-    /// <c>TryTake</c> returns a voption rather than taking a <c>byref</c>, because a
-    /// <c>byref</c> out-parameter is one of the things Fable handles worst, and this
-    /// is the cold path by construction — a voption of a reference costs
-    /// nothing anyway.
-    /// </para>
-    /// </remarks>
+    /// <summary>Lock-free cross-thread work queue drained by the graph's owning thread.</summary>
+    /// <remarks>Backed by <c>ConcurrentQueue&lt;'T&gt;</c> on .NET and <c>Queue&lt;'T&gt;</c> under single-threaded Fable.</remarks>
     type Inbox<'T>() =
 #if FABLE_COMPILER
         let queue = Queue<'T>()
@@ -687,27 +669,9 @@ module internal Platform =
 #endif
 
     /// <summary>
-    /// <c>slots[index]</c>, without fable-library's bounds check.
+    /// Unchecked <c>slots[index]</c> under Fable, and the standard array indexer on .NET.
     /// </summary>
-    /// <remarks>
-    /// <para>
-    /// Fable compiles an array read to <c>item(i, xs)</c> — a call into
-    /// fable-library that re-checks a bound the caller has already
-    /// established — while an array write of the same shape compiles to a
-    /// raw <c>xs[i] = v</c>. On the scheduler queue, the observer list and the
-    /// source list together, that asymmetry was 8.7% of a write-heavy profile
-    /// under node, all of it in three loops that had just tested the index
-    /// they were about to read.
-    /// </para>
-    /// <para>
-    /// On .NET this is the indexer, which the JIT bounds-checks and often
-    /// elides; nothing is given up there to gain the JavaScript.
-    /// </para>
-    /// <para>
-    /// Every call site must have established <c>index &lt; count</c> itself. That is
-    /// the trade, and it is why this is <c>internal</c>.
-    /// </para>
-    /// </remarks>
+    /// <remarks>The caller must establish <c>0 &lt;= index &lt; slots.Length</c> before calling.</remarks>
 #if FABLE_COMPILER
     [<Emit("$1[$0]")>]
     let itemAt (index: int) (slots: 'T[]) : 'T = jsNative
