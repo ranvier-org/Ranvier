@@ -1015,6 +1015,9 @@ module internal Platform =
     let inline keyEquals<'K when 'K: equality> (a: 'K) (b: 'K) : bool =
         if primitiveKey a then primitiveKeyEquals a b else a = b
 #else
+    let inline primitiveKeyEquals (a: 'K) (b: 'K) : bool =
+        EqualityComparer<'K>.Default.Equals(a, b)
+
     let inline keyEquals<'K when 'K: equality> (a: 'K) (b: 'K) : bool =
         if DefaultKeyTrait<'K>.UseDefault then
             EqualityComparer<'K>.Default.Equals(a, b)

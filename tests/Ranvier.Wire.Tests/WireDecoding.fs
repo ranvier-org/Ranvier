@@ -104,6 +104,21 @@ let tests =
     testList
         "WireCodec"
         [
+            testCase "plain runs stop at quotes, escapes and surrogate lanes"
+            <| fun () ->
+                for length in [ 1; 8; 9; 16; 17; 32; 33; 64; 65; 74 ] do
+                    let prefix = String.replicate length "x"
+                    let suffix = String.replicate 40 "y"
+
+                    let quoted middle =
+                        "\"" + prefix + middle + suffix + "\""
+
+                    Expect.equal (strings.Decode ("\"" + prefix + "\"")) (Ok prefix) "closing quote"
+                    Expect.equal (strings.Decode (quoted "\\\"")) (Ok (prefix + "\"" + suffix)) "escaped quote"
+                    Expect.equal (strings.Decode (quoted "\uD83D\uDE00")) (Ok (prefix + "\uD83D\uDE00" + suffix)) "raw pair"
+                    expectSyntax "lone high" loneSurrogateMessage (strings.Decode (quoted (string (char 0xD800))))
+                    expectSyntax "lone low" loneSurrogateMessage (strings.Decode (quoted (string (char 0xDFFF))))
+
             testCase "a record encodes to its text and decodes back"
             <| fun () ->
                 let alice =

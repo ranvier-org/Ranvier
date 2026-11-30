@@ -1,5 +1,78 @@
 module internal Ranvier.Wire.Prescan
 
+#if !FABLE_COMPILER && NET10_0_OR_GREATER
+open System
+open System.Numerics
+open System.Runtime.CompilerServices
+open System.Runtime.InteropServices
+open System.Runtime.Intrinsics
+
+[<MethodImpl(MethodImplOptions.AggressiveInlining)>]
+let private plainEnd (span: ReadOnlySpan<char>, start: int) =
+    let units = MemoryMarshal.Cast<char, uint16> span
+    let mutable i = start
+    let mutable stop = -1
+
+    if Vector512.IsHardwareAccelerated then
+        while stop < 0 && i <= units.Length - 32 do
+            let lanes = Vector512.LoadUnsafe (&MemoryMarshal.GetReference units, unativeint i)
+
+            let mask =
+                Vector512.Equals (lanes, Vector512.Create 34us)
+                ||| Vector512.Equals (lanes, Vector512.Create 92us)
+                ||| Vector512.GreaterThanOrEqual (lanes, Vector512.Create 0xD800us)
+
+            let bits = Vector512.ExtractMostSignificantBits mask
+
+            if bits <> 0UL then
+                stop <- i + BitOperations.TrailingZeroCount bits
+            else
+                i <- i + 32
+
+    if Vector256.IsHardwareAccelerated then
+        while stop < 0 && i <= units.Length - 16 do
+            let lanes = Vector256.LoadUnsafe (&MemoryMarshal.GetReference units, unativeint i)
+
+            let mask =
+                Vector256.Equals (lanes, Vector256.Create 34us)
+                ||| Vector256.Equals (lanes, Vector256.Create 92us)
+                ||| Vector256.GreaterThanOrEqual (lanes, Vector256.Create 0xD800us)
+
+            let bits = Vector256.ExtractMostSignificantBits mask
+
+            if bits <> 0u then
+                stop <- i + BitOperations.TrailingZeroCount bits
+            else
+                i <- i + 16
+
+    if Vector128.IsHardwareAccelerated then
+        while stop < 0 && i <= units.Length - 8 do
+            let lanes = Vector128.LoadUnsafe (&MemoryMarshal.GetReference units, unativeint i)
+
+            let mask =
+                Vector128.Equals (lanes, Vector128.Create 34us)
+                ||| Vector128.Equals (lanes, Vector128.Create 92us)
+                ||| Vector128.GreaterThanOrEqual (lanes, Vector128.Create 0xD800us)
+
+            let bits = Vector128.ExtractMostSignificantBits mask
+
+            if bits <> 0u then
+                stop <- i + BitOperations.TrailingZeroCount bits
+            else
+                i <- i + 8
+
+    if stop >= 0 then
+        stop
+    else
+        while i < units.Length
+              && units[i] <> 34us
+              && units[i] <> 92us
+              && units[i] < 0xD800us do
+            i <- i + 1
+
+        i
+#endif
+
 let private isHigh (code: int) =
     code >= 0xD800 && code <= 0xDBFF
 
@@ -59,9 +132,13 @@ let check (limits: WireLimits) (text: string) : WireError option =
                 && c <> '"'
                 && int c < 0xD800
             then
+#if !FABLE_COMPILER && NET10_0_OR_GREATER
+                i <- plainEnd (text.AsSpan (), i + 1) - 1
+#else
                 while i + 1 < text.Length
                       && (let next = text[i + 1] in next <> '\\' && next <> '"' && int next < 0xD800) do
                     i <- i + 1
+#endif
             else
                 // code: the code unit of a raw character or a \u escape, 0 for any other escape, -1 at the closing quote.
                 // form: 1 for a raw character, 2 for an escape.

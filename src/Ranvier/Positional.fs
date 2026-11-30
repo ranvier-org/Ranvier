@@ -47,8 +47,7 @@ module internal Positional =
     /// <summary>
     /// Marks the members of one longest strictly increasing subsequence of <c>values</c>. O(N log N).
     /// </summary>
-    let longestIncreasing (values: int[]) : bool[] =
-        let n = values.Length
+    let longestIncreasing (values: int[], n: int) : bool[] =
         let tails = Platform.positions n
         let previous = Array.create n -1
         let mutable length = 0
@@ -231,7 +230,6 @@ module internal Positional =
                         for j in 0 .. nextLen - 1 do
                             edits.Add (PositionalChange.InsertAt (pref + j, Platform.itemAt (pref + j) next))
                     else
-                        let positions = Platform.positions survivors
                         let mutable s = 0
                         let mutable increasing = true
                         let mutable previousTarget = 0
@@ -244,7 +242,7 @@ module internal Positional =
                                     increasing <- false
 
                                 previousTarget <- t
-                                Platform.setItemAt s positions (t - 1)
+                                Platform.setItemAt s rawTargets (t - 1)
                                 s <- s + 1
 
                         if increasing then
@@ -253,18 +251,18 @@ module internal Positional =
                             for j in 0 .. nextLen - 1 do
                                 if
                                     survivor < survivors
-                                    && j = Platform.itemAt survivor positions
+                                    && j = Platform.itemAt survivor rawTargets
                                 then
                                     survivor <- survivor + 1
                                 else
                                     edits.Add (PositionalChange.InsertAt (pref + j, Platform.itemAt (pref + j) next))
                         else
-                            let staying = longestIncreasing positions
+                            let staying = longestIncreasing (rawTargets, survivors)
                             // The survivor index of each middle-slice key of `next`, or -1 for an inserted key.
                             let survivorAt = Array.create nextLen -1
 
                             for idx in 0 .. survivors - 1 do
-                                Platform.setItemAt (Platform.itemAt idx positions) survivorAt idx
+                                Platform.setItemAt (Platform.itemAt idx rawTargets) survivorAt idx
 
                             // The target of the first staying survivor after each survivor, or the middle slice length when none follows.
                             let stayingAfter = Platform.positions survivors
@@ -274,7 +272,7 @@ module internal Positional =
                                 Platform.setItemAt idx stayingAfter upcoming
 
                                 if Platform.itemAt idx staying then
-                                    upcoming <- Platform.itemAt idx positions
+                                    upcoming <- Platform.itemAt idx rawTargets
 
                             // Survivors not yet placed, by survivor index. Starts all ones: each node holds its range's length.
                             let unplaced = Array.zeroCreate<int>(survivors + 1)

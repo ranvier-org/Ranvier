@@ -611,3 +611,10 @@ Print Assumptions Ranvier.Heap.Concurrency.signal_port_drain_spec.
 Print Assumptions fenwick_parent_guard_int32.
 Print Assumptions two_word_weight_carry_borrow.
 Print Assumptions two_word_weight_exceeds_budget.
+
+Print Assumptions small_slot_refines_changes.
+Print Assumptions small_slot_promotion.
+Print Assumptions small_slot_swap_remove.
+Print Assumptions compact_survivor_prefix.
+Print Assumptions excluded_tail_preserves_splice.
+Print Assumptions wire_vector_stop_eq.
