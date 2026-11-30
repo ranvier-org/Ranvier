@@ -211,6 +211,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 65,086 | 164,802 | 1,530,743 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 65,085 | 164,775 | 1,530,764 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 65,085 | 164,760 | 1,530,789 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 65,085 | 164,786 | 1,530,794 |
 
 ## app-table
 
@@ -423,6 +424,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 2,067,855 | 4,217,399 | 61,322,785 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 2,067,864 | 4,218,099 | 61,322,501 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 2,067,864 | 4,217,964 | 61,322,500 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 2,067,864 | 4,217,836 | 61,322,533 |
 
 ## async-recover
 
@@ -635,6 +637,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 92,241 | 25,742 | 311,832 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 92,241 | 25,741 | 311,832 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 92,241 | 25,739 | 311,836 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 92,241 | 25,741 | 311,829 |
 
 ## async-resolve
 
@@ -847,6 +850,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 2,707,262 | 614,744 | 7,631,186 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 2,707,262 | 614,765 | 7,631,143 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 2,707,263 | 614,697 | 7,631,150 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 2,707,262 | 614,682 | 7,631,183 |
 
 ## batch
 
@@ -1059,6 +1063,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 30,026 | 1,624 | 13,934 | 7,005 | 3,591 | 19,694 | 115,933 | 67,375 | 178,724 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 30,026 | 1,624 | 13,934 | 7,007 | 3,591 | 19,693 | 115,933 | 67,375 | 178,775 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 30,026 | 1,624 | 13,934 | 7,007 | 3,591 | 19,693 | 115,933 | 67,375 | 178,775 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 30,027 | 1,624 | 13,934 | 7,004 | 3,591 | 19,694 | 115,933 | 67,375 | 178,775 |
 
 ## chain
 
@@ -1271,6 +1276,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,218 | 80,917 | 58,609 | 174,242 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,217 | 80,917 | 58,608 | 174,255 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,217 | 80,917 | 58,609 | 174,255 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,217 | 80,917 | 58,609 | 174,255 |
 
 ## chain-affinity
 
@@ -1483,6 +1489,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 1,240 | 1,985 | 1,447 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 1,240 | 1,985 | 1,447 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 1,240 | 1,985 | 1,447 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 1,240 | 1,985 | 1,447 |
 
 ## chain-map
 
@@ -1695,6 +1702,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 468 | 4,700 | 726 | 82,024 | 18,900 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 468 | 4,700 | 726 | 82,024 | 18,900 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 468 | 4,700 | 726 | 82,024 | 18,900 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 468 | 4,700 | 726 | 82,024 | 18,900 |
 
 ## chain-on
 
@@ -1907,6 +1915,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 2,021 | 4,449 | 85,379 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 2,021 | 4,449 | 85,379 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 2,021 | 4,449 | 85,379 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 2,021 | 4,449 | 85,379 |
 
 ## control
 
@@ -2119,6 +2128,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 74,681 | 463,554 | 2,264,367 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 74,682 | 468,653 | 2,268,022 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 74,682 | 468,608 | 2,268,045 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 74,682 | 468,616 | 2,267,972 |
 
 ## create
 
@@ -2331,6 +2341,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 13,440,161 | 2,840,174 | 1,580,943 | 9,399,335 | 5,352,198 | 2,075,448 | 1,662,104 | 3,961,284 | 33,406,398 | 33,522,617 | 44,664,765 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 13,440,070 | 2,840,174 | 1,580,926 | 9,399,336 | 5,349,259 | 2,075,602 | 1,662,120 | 3,970,408 | 33,406,400 | 33,522,884 | 44,664,794 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 13,472,195 | 2,840,174 | 1,580,926 | 9,399,335 | 5,349,200 | 2,075,224 | 1,662,099 | 3,970,433 | 33,406,440 | 33,521,941 | 44,664,762 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 13,440,172 | 2,840,176 | 1,580,927 | 9,399,335 | 5,349,196 | 2,075,422 | 1,662,063 | 3,970,332 | 33,406,378 | 33,522,872 | 44,664,932 |
 
 ## create-on
 
@@ -2543,6 +2554,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 1,888,386 | 2,001,883 | 39,083,389 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 1,888,369 | 2,001,860 | 39,082,822 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 1,888,370 | 2,001,684 | 39,081,970 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 1,888,371 | 2,001,960 | 39,082,354 |
 
 ## cutoff
 
@@ -2755,6 +2767,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
 
 ## derive-effect
 
@@ -2967,6 +2980,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 268 | 5,174 | 1,539 | 597 | 21,723 | 12,928 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 268 | 5,174 | 1,542 | 597 | 21,723 | 12,928 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 268 | 5,174 | 1,542 | 597 | 21,723 | 12,928 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 268 | 5,174 | 1,542 | 597 | 21,723 | 12,928 |
 
 ## derive-on
 
@@ -3179,6 +3193,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 9,933 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,522 | 29,881 | 13,663 | 67,235 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 9,949 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,521 | 29,881 | 13,663 | 67,241 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 9,933 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,521 | 29,881 | 13,663 | 67,240 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 9,934 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,522 | 29,881 | 13,663 | 67,241 |
 
 ## dispose
 
@@ -3391,6 +3406,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 2,705,982 | 806,291 | 284,345 | 75,676,524 | 2,556,544 | 479,762 | 856,950 | 522,428 | 11,184,488 | 7,329,195 | 6,828,372 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 2,705,982 | 806,291 | 284,345 | 75,676,524 | 2,556,543 | 478,966 | 856,956 | 522,669 | 11,184,516 | 7,329,359 | 6,828,339 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 2,705,984 | 806,291 | 284,345 | 75,676,524 | 2,556,541 | 479,294 | 856,642 | 522,379 | 11,184,300 | 7,329,011 | 6,828,360 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 2,706,052 | 806,291 | 284,345 | 75,676,524 | 2,556,544 | 479,046 | 856,753 | 522,420 | 11,184,124 | 7,328,983 | 6,828,224 |
 
 ## dispose-on
 
@@ -3603,6 +3619,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 284,345 | 856,885 | 7,329,329 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 284,345 | 856,867 | 7,329,199 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 284,345 | 856,554 | 7,329,200 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 284,345 | 856,698 | 7,329,172 |
 
 ## editable-edit
 
@@ -3815,6 +3832,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 73,609 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 73,609 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 73,609 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 73,609 |
 
 ## editable-upstream
 
@@ -4027,6 +4045,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 128,809 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 128,809 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 128,809 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 128,809 |
 
 ## fail-recompute
 
@@ -4239,6 +4258,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 54,529 | 725 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 54,529 | 725 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 54,530 | 725 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 54,630 | 725 |
 
 ## flight
 
@@ -4451,6 +4471,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 4,040 | 8,589 | 9,165 | 9,357 | 9,369 | 5,283 | 5,290 | 9,640 | 9,172 | 9,792 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 4,040 | 8,589 | 9,165 | 9,357 | 9,369 | 5,283 | 5,290 | 9,640 | 9,172 | 9,792 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 4,040 | 8,589 | 9,165 | 9,357 | 9,369 | 5,283 | 5,290 | 9,640 | 9,172 | 9,792 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 4,040 | 8,589 | 9,165 | 9,361 | 9,370 | 5,284 | 5,291 | 9,642 | 9,173 | 9,795 |
 
 ## keyed-insert
 
@@ -4663,6 +4684,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 1,503,324 | 13,111,824 | 1,114,457 | 26,213 | 26,802 | 2,129,669 | 469,321 | 476,975 | 5,055,947 | 36,829,101 | 2,598,320 | 2,619,322 | 51,609,475 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 1,503,271 | 13,111,819 | 1,114,457 | 26,213 | 26,801 | 2,115,661 | 461,981 | 477,056 | 5,055,907 | 36,829,128 | 2,602,442 | 2,620,285 | 51,609,384 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 1,503,252 | 13,063,761 | 1,114,487 | 26,213 | 26,834 | 2,122,557 | 468,891 | 476,882 | 5,055,928 | 36,829,095 | 2,602,451 | 2,620,263 | 51,609,427 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 1,503,290 | 13,064,745 | 1,114,456 | 26,213 | 26,802 | 2,122,605 | 469,074 | 476,973 | 5,055,938 | 36,829,124 | 2,602,430 | 2,620,256 | 51,609,415 |
 
 ## keyed-remove
 
@@ -4875,6 +4897,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 1,502,054 | 13,054,990 | 1,114,080 | 23,532 | 24,640 | 2,140,268 | 413,232 | 425,120 | 4,758,081 | 36,799,583 | 1,903,598 | 1,936,972 | 47,855,063 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 1,502,001 | 13,054,990 | 1,114,077 | 23,533 | 24,640 | 2,140,303 | 413,213 | 413,513 | 4,758,043 | 36,799,322 | 1,907,721 | 1,937,905 | 47,854,950 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 1,501,982 | 13,054,989 | 1,114,109 | 23,533 | 24,672 | 2,140,055 | 412,808 | 425,156 | 4,758,025 | 36,799,370 | 1,907,713 | 1,937,874 | 47,854,943 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 1,502,020 | 13,024,093 | 1,114,077 | 23,532 | 24,640 | 2,140,134 | 413,089 | 425,093 | 4,758,084 | 36,799,387 | 1,907,648 | 1,937,850 | 47,854,995 |
 
 ## keyed-swap
 
@@ -5087,6 +5110,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 1,463,836 | 1,632,786 | 1,094,742 | 30,620 | 31,003 | 2,689,858 | 366,629 | 91,614 | 5,548,601 | 37,459,586 | 690,980 | 704,095 | 49,798,228 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 1,463,775 | 1,584,691 | 1,094,742 | 30,620 | 31,003 | 2,689,844 | 366,605 | 91,488 | 5,548,608 | 37,459,132 | 691,027 | 704,073 | 49,797,973 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 1,463,756 | 1,584,691 | 1,094,774 | 30,620 | 31,035 | 2,689,829 | 366,609 | 91,502 | 5,548,636 | 37,459,149 | 691,034 | 704,081 | 49,797,967 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 1,463,794 | 1,584,691 | 1,094,739 | 30,620 | 31,003 | 2,689,813 | 366,626 | 91,625 | 5,548,587 | 37,459,133 | 691,013 | 704,000 | 49,797,990 |
 
 ## memotable-churn
 
@@ -5299,6 +5323,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 2,451 | 6,713 | 82,681 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 2,451 | 6,625 | 82,667 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 2,451 | 6,625 | 82,667 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 2,451 | 6,625 | 82,667 |
 
 ## memotable-evict-cutoff
 
@@ -5511,6 +5536,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 56,607 | 74,894 | 127,660 | 163,656 | 2,630,665 | 3,228,944 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 56,607 | 74,894 | 127,785 | 163,654 | 2,630,650 | 3,228,944 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 56,607 | 74,894 | 127,967 | 163,652 | 2,630,648 | 3,228,944 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 56,607 | 74,894 | 127,785 | 163,651 | 2,630,648 | 3,228,944 |
 
 ## memotable-hit
 
@@ -5723,6 +5749,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 205 | 273 | 5,316 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 205 | 273 | 5,316 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 205 | 273 | 5,316 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 205 | 273 | 5,316 |
 
 ## mvu-dispatch
 
@@ -5935,6 +5962,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 32,486 | 345 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 32,486 | 345 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 32,486 | 345 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 32,486 | 345 |
 
 ## persist-write
 
@@ -6147,6 +6175,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | — | — |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | — | — |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | — | — |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | — | — |
 
 ## project-chain
 
@@ -6359,6 +6388,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 58,649 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 58,677 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 58,664 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 58,749 |
 
 ## project-churn
 
@@ -6571,6 +6601,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 23,213 | 21,226 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 23,213 | 21,227 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 23,213 | 21,227 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 23,213 | 21,227 |
 
 ## project-edit
 
@@ -6783,6 +6814,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 22,472 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 22,472 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 22,472 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 22,472 |
 
 ## project-reorder
 
@@ -6995,6 +7027,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 239,672 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 239,672 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 239,672 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 239,672 |
 
 ## select
 
@@ -7207,6 +7240,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 11,064,859 | 3,773 | 274,514 | 5,030,145 | 786,477 | 29,235 | 461,983 | 3,559,554 | 70,906 | 15,525,649 | 102,922 | 10,030,136 | 35,021,182 | 239,627 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 11,064,859 | 3,773 | 274,514 | 5,030,132 | 786,479 | 29,237 | 461,946 | 3,559,588 | 71,073 | 15,525,574 | 102,816 | 10,030,248 | 35,020,468 | 239,476 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 11,064,859 | 3,773 | 274,514 | 5,030,112 | 786,420 | 29,234 | 461,963 | 3,559,469 | 71,156 | 15,525,579 | 102,842 | 10,030,251 | 35,020,453 | 239,590 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 11,065,859 | 3,773 | 274,514 | 5,030,112 | 786,452 | 29,218 | 461,989 | 3,559,460 | 71,190 | 15,525,581 | 102,849 | 10,030,252 | 35,020,444 | 239,526 |
 
 ## server-render
 
@@ -7419,6 +7453,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | — | — | — |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | — | — | — |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | — | — | — |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | — | — | — |
 
 ## shape-diamond
 
@@ -7631,6 +7666,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 434,647 | 44,476 | 8,013,046 | 142,629 | 82,554 | 492,068 | 2,406,069 | 1,544,581 | 4,805,211 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 434,647 | 44,476 | 8,013,046 | 142,629 | 82,554 | 492,072 | 2,406,039 | 1,544,580 | 4,805,228 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 434,647 | 44,476 | 8,013,046 | 142,629 | 82,554 | 492,070 | 2,406,040 | 1,544,580 | 4,805,237 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 434,648 | 44,476 | 8,013,049 | 142,629 | 82,554 | 492,070 | 2,406,040 | 1,544,580 | 4,805,229 |
 
 ## shape-dynamic
 
@@ -7843,6 +7879,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 992,399 | 95,651 | 44,640 | 671,891 | 226,651 | 86,815 | 650,728 | 2,850,792 | 1,604,706 | 5,597,814 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 992,399 | 95,651 | 44,640 | 671,891 | 226,662 | 86,820 | 650,745 | 2,850,777 | 1,604,703 | 5,599,418 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 992,399 | 95,651 | 44,640 | 670,291 | 226,653 | 86,817 | 650,754 | 2,850,778 | 1,604,703 | 5,599,251 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 994,419 | 95,651 | 44,640 | 670,291 | 226,655 | 86,820 | 650,669 | 2,850,778 | 1,604,703 | 5,599,402 |
 
 ## stream-burst-1
 
@@ -8055,6 +8092,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 188 | 1,194 | 825 | 1,694 | 183 | 12,417 | 4,337 | 12,601 | 35,054 | 33,256 | 43,786 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 188 | 1,194 | 825 | 1,694 | 183 | 12,417 | 4,337 | 12,601 | 35,054 | 33,256 | 43,785 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 188 | 1,194 | 825 | 1,694 | 183 | 12,417 | 4,337 | 12,601 | 35,054 | 33,256 | 43,786 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 188 | 1,194 | 825 | 1,694 | 183 | 12,417 | 4,337 | 12,600 | 35,054 | 33,256 | 43,786 |
 
 ## stream-burst-16
 
@@ -8267,6 +8305,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 2,723 | 2,454 | 12,990 | 3,284 | 2,643 | 13,477 | 26,618 | 13,644 | 81,474 | 521,628 | 77,761 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 2,723 | 2,454 | 12,990 | 3,284 | 2,643 | 13,477 | 26,618 | 13,645 | 81,474 | 521,628 | 77,758 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 2,723 | 2,454 | 12,990 | 3,284 | 2,643 | 13,477 | 26,618 | 13,644 | 81,474 | 521,628 | 77,761 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 2,723 | 2,454 | 12,990 | 3,284 | 2,643 | 13,477 | 26,618 | 13,645 | 81,475 | 521,628 | 77,757 |
 
 ## stream-burst-256
 
@@ -8479,6 +8518,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 43,283 | 22,591 | 207,630 | 28,703 | 42,003 | 83,803 | 410,557 | 57,672 | 821,862 | 8,331,694 | 620,668 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 43,283 | 22,591 | 207,630 | 28,703 | 42,003 | 83,803 | 410,559 | 57,672 | 821,859 | 8,331,785 | 620,670 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 43,283 | 22,591 | 207,630 | 28,703 | 42,003 | 83,803 | 410,559 | 57,656 | 821,859 | 8,331,771 | 620,671 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 43,283 | 22,591 | 207,630 | 28,703 | 42,003 | 83,803 | 410,557 | 57,672 | 821,843 | 8,331,785 | 620,624 |
 
 ## stream-restart
 
@@ -8691,6 +8731,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 3,109 | 3,508 | 17,251 | 14,811 | 38,434 | 66,906 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 3,109 | 3,508 | 17,253 | 14,812 | 38,436 | 66,907 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 3,109 | 3,508 | 17,250 | 14,808 | 38,437 | 66,903 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 3,109 | 3,508 | 17,253 | 14,808 | 38,435 | 66,905 |
 
 ## timed-admit-both
 
@@ -8903,6 +8944,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 34,759 | 83,107 | 112,731 | 2,282,522 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 34,759 | 83,107 | 112,725 | 2,282,514 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 34,759 | 83,107 | 112,726 | 2,282,512 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 34,759 | 83,107 | 112,716 | 2,282,512 |
 
 ## timed-admit-debounce
 
@@ -9115,6 +9157,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 35,207 | 82,595 | 185,080 | 110,360 | 2,256,638 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 35,207 | 82,595 | 185,080 | 110,350 | 2,256,690 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 35,207 | 82,595 | 183,864 | 110,349 | 2,256,690 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 35,207 | 82,595 | 183,864 | 110,338 | 2,256,690 |
 
 ## timed-admit-first
 
@@ -9327,6 +9370,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 34,695 | 45,668 | 62,484 | 1,407,798 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 34,695 | 45,668 | 62,484 | 1,407,798 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 34,695 | 45,668 | 62,480 | 1,407,798 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 34,695 | 45,668 | 62,482 | 1,407,798 |
 
 ## timed-admit-last
 
@@ -9539,6 +9583,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 34,951 | 82,851 | 111,705 | 2,266,686 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 34,951 | 82,851 | 111,695 | 2,266,738 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 34,951 | 82,851 | 111,691 | 2,266,738 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 34,951 | 82,851 | 111,676 | 2,266,738 |
 
 ## timed-capture-both
 
@@ -9751,6 +9796,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 12,655 | 25,291 | 40,075 | 749,099 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 12,655 | 25,291 | 40,071 | 749,108 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 12,655 | 25,291 | 40,073 | 749,108 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 12,655 | 25,291 | 40,072 | 749,108 |
 
 ## timed-capture-debounce
 
@@ -9963,6 +10009,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 18,927 | 24,971 | 86,741 | 38,607 | 734,800 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 18,927 | 24,971 | 86,741 | 38,607 | 734,800 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 18,927 | 24,971 | 85,525 | 38,607 | 734,800 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 18,927 | 24,971 | 85,525 | 38,607 | 734,800 |
 
 ## timed-capture-first
 
@@ -10175,6 +10222,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 12,399 | 24,075 | 34,446 | 677,905 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 12,399 | 24,075 | 34,446 | 677,904 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 12,399 | 24,075 | 34,446 | 677,905 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 12,399 | 24,075 | 34,446 | 677,905 |
 
 ## timed-capture-last
 
@@ -10387,6 +10435,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 12,655 | 25,035 | 38,671 | 732,432 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 12,655 | 25,035 | 38,671 | 732,432 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 12,655 | 25,035 | 38,671 | 732,432 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 12,655 | 25,035 | 38,671 | 732,432 |
 
 ## update
 
@@ -10599,6 +10648,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 1,087,297 | 38,805 | 28,506 | 567,380 | 66,005 | 210,025 | 71,298 | 846,332 | 2,872,725 | 1,334,497 | 7,034,210 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 1,087,297 | 38,805 | 28,506 | 567,370 | 66,005 | 210,186 | 71,289 | 846,414 | 2,872,715 | 1,334,490 | 7,026,931 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 1,088,897 | 38,805 | 28,506 | 567,380 | 66,005 | 210,200 | 71,290 | 846,295 | 2,872,731 | 1,334,507 | 7,026,783 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 1,087,397 | 38,805 | 28,506 | 568,980 | 66,005 | 210,252 | 71,298 | 846,294 | 2,872,701 | 1,334,494 | 7,026,904 |
 
 ## update-on
 
@@ -10811,6 +10861,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 35,606 | 82,588 | 1,633,607 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 35,606 | 82,589 | 1,633,615 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 35,606 | 82,599 | 1,633,631 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 35,606 | 82,585 | 1,633,636 |
 
 ## work-form
 
@@ -11023,6 +11074,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 1,928,662 | 79,637 | 72,041 | 1,014,208 | 1,141,350 | 720,609 | 648,731 | 255,147 | 269,282 | 1,507,528 | 1,569,332 | 10,378,134 | 9,432,155 | 3,956,583 | 4,028,348 | 12,382,599 | 11,749,458 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 1,930,662 | 79,637 | 72,041 | 1,014,208 | 1,141,350 | 720,609 | 648,776 | 255,162 | 269,281 | 1,507,494 | 1,569,280 | 10,378,112 | 9,432,181 | 3,956,620 | 4,028,315 | 12,429,136 | 11,773,202 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 1,928,662 | 79,637 | 72,041 | 1,014,208 | 1,141,350 | 720,572 | 648,730 | 255,149 | 269,281 | 1,507,510 | 1,569,302 | 10,378,132 | 9,432,156 | 3,956,605 | 4,028,311 | 12,387,118 | 11,770,514 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 1,928,787 | 79,637 | 72,041 | 1,014,208 | 1,141,350 | 720,574 | 648,679 | 255,164 | 269,316 | 1,507,466 | 1,569,300 | 10,378,111 | 9,432,157 | 3,956,514 | 4,028,308 | 12,387,126 | 11,770,567 |
 
 ## work-status
 
@@ -11235,6 +11287,7 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 996,627 | 25,204 | 51,629 | 31,985 | 481,832 | 542,278 | 253,459 | 288,958 | 181,576 | 79,523 | 947,031 | 3,233,348 | 2,602,046 | 1,594,534 | 1,389,403 | 7,036,036 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 998,227 | 25,204 | 51,629 | 31,985 | 481,832 | 542,278 | 253,468 | 288,978 | 181,607 | 79,792 | 947,237 | 3,233,300 | 2,602,090 | 1,594,557 | 1,389,437 | 7,043,121 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 996,627 | 25,204 | 51,629 | 31,985 | 481,832 | 542,278 | 253,471 | 288,936 | 181,564 | 79,663 | 947,290 | 3,233,345 | 2,602,049 | 1,594,477 | 1,389,431 | 7,043,058 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 996,727 | 25,204 | 51,629 | 31,985 | 481,832 | 542,278 | 253,472 | 288,986 | 181,538 | 79,663 | 947,267 | 3,233,309 | 2,602,096 | 1,594,454 | 1,389,416 | 7,042,775 |
 
 ## work-value
 
@@ -11447,4 +11500,5 @@
 | `acd027d` | 2026-11-29 | perf(core): eliminate CE struct boxing, TLS/cctor overhead, and O(G^2) group sort (#420) | 1,026,494 | 57,642 | 58,743 | 66,043 | 1,008,376 | 550,545 | 412,324 | 289,226 | 181,818 | 198,159 | 947,349 | 4,595,711 | 2,586,591 | 1,579,132 | 1,877,038 | 7,021,254 |
 | `5843da8` | 2026-11-29 | docs(core): complete 1.0 XML docs, FS3390 gate, O(...) bounds, and CE guidance (#422) | 1,028,094 | 57,642 | 58,743 | 66,043 | 1,008,376 | 550,551 | 412,342 | 289,215 | 181,861 | 198,177 | 947,365 | 4,595,682 | 2,586,641 | 1,579,158 | 1,877,075 | 7,027,478 |
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 1,026,494 | 57,642 | 58,743 | 66,043 | 1,008,376 | 550,545 | 412,302 | 288,946 | 181,837 | 198,134 | 947,441 | 4,595,709 | 2,586,658 | 1,579,211 | 1,877,084 | 7,027,433 |
+| `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 1,026,594 | 57,642 | 58,743 | 66,042 | 1,008,376 | 550,545 | 412,336 | 288,926 | 181,818 | 198,173 | 947,396 | 4,595,705 | 2,586,619 | 1,579,087 | 1,877,038 | 7,027,501 |
 
