@@ -1,5 +1,6 @@
 module Ranvier.Benchmarks.Suspension
 
+open System.Threading
 open System.Threading.Tasks
 open BenchmarkDotNet.Attributes
 open Ranvier
@@ -216,6 +217,8 @@ type FlightPolicyBenchmarks() =
 /// <c>RelaunchSettled</c> writes a trigger the body reads and reads the memo; the body returns a completed task, so
 /// every flight settles on launch. <c>WritesDuringFlight</c> starts a flight whose task stays open, writes and reads
 /// <c>Writes</c> more times, then completes every open task, reading after each round, until none remains.
+/// <c>WritesDuringObservedFlight</c> repeats it with a body that cancels its task with its token, so under
+/// <c>CancelPrevious</c> every superseded flight settles as cancelled.
 /// </remarks>
 [<MemoryDiagnoser; BenchmarkCategory "Suspension">]
 type FlightBenchmarks() =
@@ -224,6 +227,12 @@ type FlightBenchmarks() =
     let mutable settled: AsyncMemo<int> = Unchecked.defaultof<AsyncMemo<int>>
     let mutable held: AsyncMemo<int> = Unchecked.defaultof<AsyncMemo<int>>
     let open' = ResizeArray<TaskCompletionSource<int>>()
+    let mutable observedTrigger: Signal<int> = Unchecked.defaultof<Signal<int>>
+    let mutable observing: AsyncMemo<int> = Unchecked.defaultof<AsyncMemo<int>>
+
+    let observed =
+        ResizeArray<struct (TaskCompletionSource<int> * CancellationTokenRegistration)>()
+
     let mutable tick = 0
 
     /// <summary>The case name of the graph's <c>FlightPolicy</c>.</summary>
@@ -261,6 +270,19 @@ type FlightBenchmarks() =
                     source.Task
             )
 
+        observedTrigger <- Signal (graph, 0)
+
+        observing <-
+            new AsyncMemo<int> (
+                graph,
+                fun _ token ->
+                    observedTrigger.Value |> ignore
+                    let source = TaskCompletionSource<int>()
+                    let registration = token.Register (fun () -> source.TrySetCanceled token |> ignore)
+                    observed.Add (struct (source, registration))
+                    source.Task
+            )
+
         settled.TryValue |> ignore
 
     /// <summary>Launches one flight that settles on launch.</summary>
@@ -295,6 +317,33 @@ type FlightBenchmarks() =
             held.TryValue |> ignore
 
         held.TryValue
+
+    /// <summary>
+    /// <c>WritesDuringFlight</c> over a body that cancels its task with its token. Each round disposes the
+    /// registrations and completes every task still in progress.
+    /// </summary>
+    [<Benchmark>]
+    member this.WritesDuringObservedFlight() =
+        tick <- tick + 1
+        observedTrigger.Value <- tick
+        observing.TryValue |> ignore
+
+        for _ in 1 .. this.Writes do
+            tick <- tick + 1
+            observedTrigger.Value <- tick
+            observing.TryValue |> ignore
+
+        while observed.Count > 0 do
+            let round = observed.ToArray ()
+            observed.Clear ()
+
+            for struct (source, registration) in round do
+                registration.Dispose ()
+                source.TrySetResult tick |> ignore
+
+            observing.TryValue |> ignore
+
+        observing.TryValue
 
 /// <summary>
 /// The error channel's cost on a recomputation: a memo whose body throws a fresh exception on every run, against one

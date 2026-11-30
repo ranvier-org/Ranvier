@@ -44,7 +44,7 @@ comparable with it.
 | `SuspensionBenchmarks` | What does a throw through a chain cost, against re-running it over a settled source? |
 | `BoundaryBenchmarks` | Re-running a body and catching its throw, against a clean boundary. |
 | `SettleBenchmarks` | Settling on the graph's own thread, taking the inline path. |
-| `FlightBenchmarks` | What does a flight cost under each `FlightPolicy` (`Policy`: `CancelPrevious`, `KeepLatest`, `Queue`, `FinishCurrent`, `Drop`, `DropWhilePending`), settled on launch and with `Writes` (1, 10) changes arriving during a flight? |
+| `FlightBenchmarks` | What does a flight cost under each `FlightPolicy` (`Policy`: `CancelPrevious`, `KeepLatest`, `Queue`, `FinishCurrent`, `Drop`, `DropWhilePending`), settled on launch and with `Writes` (1, 10) changes arriving during a flight? `WritesDuringObservedFlight`: what does a superseded flight that cancels with its token add? |
 | `TimedBenchmarks` | Changed capture, equal writes, construction, and capture plus admission for debounce and three throttle modes at 1 / 64 / 4096 nodes. See [timing evidence](../debounce-throttle-performance.md) for measured cases and limits. |
 | `DeadlinePolicyBenchmarks` | How do per-input rearm and lazy deadline extension compare for deterministic counting-timer bursts? Native timer latency is outside this benchmark. |
 | `FailureBenchmarks` | What does the error channel add to a recomputation: a body that throws a fresh exception, against one that succeeds? |
