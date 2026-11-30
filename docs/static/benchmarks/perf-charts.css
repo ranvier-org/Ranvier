@@ -217,6 +217,7 @@
   min-width: 0;
 }
 .rv-perf-bar-track {
+  position: relative;
   flex: 1 1 5rem;
   height: .55rem;
   border-radius: 3px;
@@ -229,6 +230,16 @@
   background: var(--engine);
   width: var(--bar-pct, 0%);
   min-width: var(--bar-min, 0px);
+}
+.rv-perf-bar-ref {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--ref-pct, 0%);
+  width: 1.5px;
+  transform: translateX(-.75px);
+  background: color-mix(in oklab, var(--perf-ink) 42%, transparent);
+  pointer-events: none;
 }
 .rv-perf-row-val {
   flex: none;

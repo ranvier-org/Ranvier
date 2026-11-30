@@ -640,10 +640,18 @@
     if (relative && !relativeAvailable) panel.append(element('p', { class: 'rv-perf-note' }, 'Ranvier reference unavailable; showing per-operation values.'));
 
     const multiSubrows = matrix.members.length > 1;
+    const matrixVisibleRows = visibleRows.filter(row => matrix.members.includes(row.Scenario));
+    const matrixMax = Math.max(
+      Number.MIN_VALUE,
+      matrixBaseline ?? 0,
+      ...matrixVisibleRows.map(row => shown(row.Value) ?? 0),
+    );
+    const showRefTick = multiSubrows && matrixBaseline > 0 && matrixMax > matrixBaseline * 1.005;
+    const refPct = showRefTick ? Math.min(100, Math.max(0, (matrixBaseline / matrixMax) * 100)) : null;
     let renderedAny = false;
 
     for (const scenario of matrix.members) {
-      const subRows = visibleRows
+      const subRows = matrixVisibleRows
         .filter(row => row.Scenario === scenario)
         .sort((a, b) => rank(a.Engine) - rank(b.Engine) || a.Engine.localeCompare(b.Engine));
       if (!subRows.length) continue;
@@ -660,7 +668,6 @@
         subBlock.append(subHead);
       }
 
-      const localMax = Math.max(Number.MIN_VALUE, ...subRows.map(row => shown(row.Value) ?? 0));
       const rowsList = element('div', { class: 'rv-perf-rows' });
 
       for (const row of subRows) {
@@ -697,12 +704,17 @@
         const barWrap = element('div', { class: 'rv-perf-row-barwrap' });
         const track = element('div', { class: 'rv-perf-bar-track', 'aria-hidden': 'true' });
         const fill = element('div', { class: 'rv-perf-bar-fill' });
-        if (valid && localMax > 0) {
-          const pct = Math.min(100, Math.max(0, (amount / localMax) * 100));
+        if (valid && matrixMax > 0) {
+          const pct = Math.min(100, Math.max(0, (amount / matrixMax) * 100));
           fill.style.setProperty('--bar-pct', `${pct.toFixed(2)}%`);
           fill.style.setProperty('--bar-min', amount > 0 ? '2px' : '0px');
         }
         track.append(fill);
+        if (refPct !== null) {
+          const refTick = element('span', { class: 'rv-perf-bar-ref' });
+          refTick.style.setProperty('--ref-pct', `${refPct.toFixed(2)}%`);
+          track.append(refTick);
+        }
 
         const valCell = element('span', { class: 'rv-perf-row-val' });
         if (!valid) {
