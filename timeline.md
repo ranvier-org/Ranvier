@@ -215,6 +215,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 65,041 | 164,810 | 1,530,756 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 65,057 | 164,779 | 1,530,827 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 65,073 | 164,790 | 1,530,704 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 65,044 | 164,790 | 1,530,756 |
 
 ## app-table
 
@@ -431,6 +432,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 2,067,872 | 4,216,947 | 60,934,601 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 2,067,864 | 4,217,162 | 60,933,537 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 2,068,965 | 4,207,367 | 60,994,650 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 2,068,926 | 4,207,745 | 60,994,636 |
 
 ## async-recover
 
@@ -647,6 +649,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 92,241 | 25,737 | 311,821 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 92,241 | 25,742 | 311,841 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 92,517 | 25,738 | 311,838 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 92,241 | 25,742 | 311,832 |
 
 ## async-resolve
 
@@ -863,6 +866,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 2,707,262 | 614,738 | 7,631,119 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 2,707,263 | 614,803 | 7,631,154 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 2,716,462 | 614,764 | 7,631,135 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 2,707,213 | 614,808 | 7,631,149 |
 
 ## batch
 
@@ -1079,6 +1083,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 30,026 | 1,624 | 13,934 | 7,004 | 3,591 | 19,696 | 115,933 | 67,375 | 178,787 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 30,026 | 1,624 | 13,934 | 7,004 | 3,591 | 19,696 | 115,933 | 67,375 | 178,790 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 30,154 | 1,624 | 13,934 | 7,007 | 3,591 | 19,696 | 115,933 | 67,375 | 178,791 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 30,027 | 1,554 | 13,934 | 7,005 | 3,591 | 19,696 | 115,933 | 67,353 | 178,803 |
 
 ## chain
 
@@ -1295,6 +1300,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,217 | 80,917 | 58,609 | 174,331 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,218 | 80,917 | 58,609 | 174,321 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,217 | 80,917 | 58,608 | 174,322 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,206 | 80,917 | 58,608 | 174,323 |
 
 ## chain-affinity
 
@@ -1511,6 +1517,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 1,240 | 1,985 | 1,447 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 1,240 | 1,985 | 1,447 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 1,240 | 1,985 | 1,447 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 1,240 | 1,985 | 1,447 |
 
 ## chain-map
 
@@ -1727,6 +1734,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 468 | 4,700 | 726 | 82,024 | 18,900 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 468 | 4,700 | 726 | 82,024 | 18,900 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 468 | 4,700 | 726 | 82,024 | 18,900 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 468 | 4,700 | 726 | 82,024 | 18,900 |
 
 ## chain-on
 
@@ -1943,6 +1951,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 2,021 | 4,449 | 85,379 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 2,021 | 4,449 | 85,379 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 2,021 | 4,449 | 85,379 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 2,021 | 4,437 | 84,558 |
 
 ## control
 
@@ -2159,6 +2168,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 74,681 | 457,070 | 2,277,864 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 74,681 | 466,197 | 2,281,380 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 74,681 | 466,258 | 2,281,398 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 74,682 | 466,093 | 2,281,363 |
 
 ## create
 
@@ -2375,6 +2385,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 13,565,632 | 2,840,176 | 1,580,927 | 9,400,337 | 5,350,265 | 2,075,636 | 1,662,043 | 3,960,202 | 33,406,304 | 33,522,343 | 44,665,023 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 13,440,205 | 2,840,175 | 1,580,926 | 9,400,336 | 5,337,264 | 2,075,574 | 1,661,960 | 3,968,634 | 33,406,346 | 33,522,447 | 44,664,918 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 13,440,126 | 2,840,112 | 1,580,927 | 9,400,337 | 5,369,258 | 2,075,410 | 1,661,916 | 3,968,754 | 33,406,146 | 33,522,006 | 44,664,696 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 13,440,125 | 2,840,238 | 1,580,925 | 9,399,337 | 5,349,328 | 2,075,528 | 1,661,987 | 3,971,526 | 33,405,986 | 33,521,729 | 44,664,902 |
 
 ## create-on
 
@@ -2591,6 +2602,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 1,888,370 | 2,001,994 | 39,083,030 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 1,888,370 | 2,001,852 | 39,082,433 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 1,888,369 | 2,002,077 | 39,082,890 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 1,888,370 | 2,001,564 | 39,082,054 |
 
 ## cutoff
 
@@ -2807,6 +2819,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
 
 ## derive-effect
 
@@ -3023,6 +3036,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 268 | 5,174 | 1,539 | 597 | 21,723 | 12,928 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 268 | 5,174 | 1,542 | 597 | 21,723 | 12,928 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 268 | 5,174 | 1,539 | 597 | 21,723 | 12,928 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 268 | 5,174 | 1,542 | 597 | 21,723 | 12,928 |
 
 ## derive-on
 
@@ -3239,6 +3253,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 9,949 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,521 | 29,881 | 13,663 | 67,241 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 9,949 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,521 | 29,881 | 13,663 | 67,242 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 9,933 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,522 | 29,881 | 13,663 | 67,242 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 9,934 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,521 | 29,881 | 13,663 | 67,244 |
 
 ## dispose
 
@@ -3455,6 +3470,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 2,706,049 | 806,291 | 284,345 | 75,676,524 | 2,556,542 | 479,028 | 857,032 | 522,313 | 11,184,085 | 7,329,130 | 6,828,175 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 2,705,984 | 806,291 | 284,345 | 75,676,526 | 2,556,543 | 479,826 | 856,627 | 522,663 | 11,184,517 | 7,329,240 | 6,827,992 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 2,705,980 | 806,292 | 284,345 | 75,676,526 | 2,556,541 | 479,446 | 856,998 | 522,682 | 11,184,426 | 7,329,260 | 6,828,169 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 2,706,049 | 806,292 | 284,345 | 75,676,523 | 2,556,478 | 479,218 | 856,719 | 522,443 | 11,184,493 | 7,328,932 | 6,828,219 |
 
 ## dispose-on
 
@@ -3671,6 +3687,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 284,345 | 856,694 | 7,329,046 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 284,345 | 856,962 | 7,329,394 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 284,345 | 856,860 | 7,329,258 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 284,345 | 856,800 | 7,329,093 |
 
 ## editable-edit
 
@@ -3887,6 +3904,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 73,609 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 73,609 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 73,609 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 73,609 |
 
 ## editable-upstream
 
@@ -4103,6 +4121,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 128,809 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 128,809 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 128,809 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 128,809 |
 
 ## fail-recompute
 
@@ -4319,6 +4338,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 54,629 | 725 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 54,629 | 725 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 54,645 | 725 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 54,565 | 725 |
 
 ## flight
 
@@ -4535,6 +4555,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 4,038 | 8,589 | 9,165 | 9,365 | 9,370 | 5,284 | 5,291 | 9,642 | 9,173 | 9,795 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 4,038 | 8,589 | 9,165 | 9,365 | 9,425 | 5,300 | 5,307 | 9,674 | 9,205 | 9,827 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 4,040 | 8,589 | 9,165 | 9,365 | 9,393 | 5,284 | 5,291 | 9,642 | 9,173 | 9,795 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 4,040 | 8,589 | 9,165 | 9,357 | 9,393 | 5,284 | 5,291 | 9,642 | 9,173 | 9,795 |
 
 ## keyed-insert
 
@@ -4751,6 +4772,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 1,503,290 | 13,087,913 | 1,114,461 | 26,218 | 26,808 | 2,107,904 | 464,134 | 476,192 | 5,055,896 | 36,832,212 | 2,598,983 | 2,618,677 | 51,609,433 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 1,503,284 | 13,063,800 | 1,114,459 | 26,214 | 26,806 | 2,114,817 | 464,159 | 476,215 | 5,055,882 | 36,835,984 | 2,598,872 | 2,618,663 | 51,609,415 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 1,503,332 | 13,063,789 | 1,114,462 | 26,219 | 26,808 | 2,121,838 | 464,144 | 476,368 | 5,055,898 | 36,832,292 | 2,598,499 | 2,611,624 | 51,609,476 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 1,503,251 | 13,064,313 | 1,114,474 | 26,220 | 26,824 | 2,114,639 | 464,113 | 476,366 | 5,055,880 | 36,835,916 | 2,598,881 | 2,618,574 | 51,609,369 |
 
 ## keyed-remove
 
@@ -4967,6 +4989,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 1,502,020 | 13,055,189 | 1,114,104 | 23,509 | 24,663 | 2,140,596 | 411,207 | 423,589 | 4,758,256 | 36,805,654 | 1,904,200 | 1,936,215 | 47,855,010 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 1,502,014 | 13,007,085 | 1,114,104 | 23,509 | 24,662 | 2,140,706 | 411,269 | 423,504 | 4,758,322 | 36,802,878 | 1,904,275 | 1,936,207 | 47,854,970 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 1,502,062 | 13,007,076 | 1,114,107 | 23,509 | 24,663 | 2,140,605 | 411,250 | 423,895 | 4,758,137 | 36,802,938 | 1,896,500 | 1,928,510 | 47,855,080 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 1,501,981 | 13,008,120 | 1,114,124 | 23,509 | 24,679 | 2,140,686 | 411,282 | 423,952 | 4,758,084 | 36,806,953 | 1,904,146 | 1,936,144 | 47,855,378 |
 
 ## keyed-swap
 
@@ -5183,6 +5206,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 1,463,794 | 1,608,728 | 1,094,757 | 30,619 | 31,006 | 2,688,372 | 365,821 | 91,355 | 5,548,651 | 37,470,589 | 690,211 | 703,076 | 49,798,003 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 1,463,788 | 1,584,691 | 1,094,756 | 30,619 | 31,006 | 2,688,295 | 365,812 | 91,351 | 5,548,583 | 37,471,018 | 690,183 | 703,270 | 49,798,096 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 1,463,836 | 1,584,691 | 1,094,758 | 30,619 | 31,006 | 2,688,176 | 365,795 | 91,232 | 5,548,632 | 37,471,154 | 690,132 | 703,374 | 49,798,245 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 1,463,762 | 1,584,245 | 1,094,766 | 30,619 | 31,021 | 2,688,113 | 365,798 | 91,339 | 5,548,585 | 37,470,936 | 690,235 | 703,333 | 49,798,043 |
 
 ## memotable-churn
 
@@ -5399,6 +5423,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 2,451 | 6,627 | 82,796 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 2,450 | 5,773 | 77,491 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 2,450 | 5,771 | 77,489 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 2,438 | 5,314 | 74,108 |
 
 ## memotable-evict-cutoff
 
@@ -5615,6 +5640,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 56,607 | 74,894 | 127,972 | 163,645 | 2,630,631 | 3,228,944 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 56,415 | 74,574 | 97,685 | 132,917 | 2,312,352 | 2,907,329 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 56,415 | 74,574 | 97,681 | 132,913 | 2,312,352 | 2,907,329 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 55,647 | 73,806 | 88,922 | 121,898 | 2,096,063 | 2,694,280 |
 
 ## memotable-hit
 
@@ -5831,6 +5857,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 205 | 273 | 5,316 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 205 | 271 | 5,312 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 205 | 271 | 5,312 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 205 | 271 | 5,312 |
 
 ## mvu-dispatch
 
@@ -6047,6 +6074,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 32,486 | 345 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 32,486 | 345 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 32,486 | 345 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 32,422 | 345 |
 
 ## persist-write
 
@@ -6263,6 +6291,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | — | — |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | — | — |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | — | — |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | — | — |
 
 ## project-chain
 
@@ -6479,6 +6508,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 58,676 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 58,691 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 58,806 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 58,739 |
 
 ## project-churn
 
@@ -6695,6 +6725,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 23,219 | 21,233 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 23,219 | 21,233 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 22,548 | 21,232 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 22,548 | 21,232 |
 
 ## project-edit
 
@@ -6911,6 +6942,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 22,475 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 22,475 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 22,491 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 22,491 |
 
 ## project-reorder
 
@@ -7127,6 +7159,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 239,667 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 239,667 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 239,683 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 239,683 |
 
 ## select
 
@@ -7343,6 +7376,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 11,064,898 | 3,769 | 274,514 | 5,030,113 | 786,429 | 29,191 | 461,972 | 3,559,578 | 71,180 | 15,525,603 | 102,857 | 10,030,254 | 35,020,261 | 239,573 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 11,064,897 | 3,785 | 274,514 | 5,030,113 | 786,473 | 29,207 | 461,973 | 3,559,560 | 71,131 | 15,525,630 | 102,885 | 10,030,272 | 35,020,749 | 240,042 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 11,064,897 | 3,801 | 274,514 | 5,030,112 | 786,456 | 29,243 | 461,986 | 3,559,537 | 71,336 | 15,525,618 | 102,843 | 10,030,279 | 35,020,111 | 239,459 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 11,065,868 | 3,769 | 274,514 | 5,030,112 | 786,438 | 29,246 | 461,965 | 3,559,618 | 71,180 | 15,525,586 | 102,813 | 10,030,265 | 35,021,336 | 239,576 |
 
 ## server-render
 
@@ -7559,6 +7593,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | — | — | — |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | — | — | — |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | — | — | — |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | — | — | — |
 
 ## shape-diamond
 
@@ -7775,6 +7810,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 434,699 | 44,476 | 8,013,046 | 142,630 | 82,554 | 492,069 | 2,406,025 | 1,544,581 | 4,805,303 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 434,651 | 44,476 | 8,013,047 | 142,629 | 82,554 | 492,071 | 2,406,046 | 1,544,581 | 4,805,362 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 436,251 | 44,476 | 8,013,950 | 142,630 | 82,554 | 492,071 | 2,406,043 | 1,544,580 | 4,805,355 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 434,648 | 44,476 | 8,013,952 | 142,629 | 82,554 | 492,263 | 2,406,021 | 1,544,580 | 4,805,363 |
 
 ## shape-dynamic
 
@@ -7991,6 +8027,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 992,401 | 95,651 | 44,640 | 670,291 | 226,645 | 86,819 | 650,758 | 2,850,770 | 1,604,704 | 5,599,928 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 992,401 | 95,651 | 44,640 | 670,291 | 226,654 | 86,816 | 650,678 | 2,850,783 | 1,604,703 | 5,597,585 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 994,160 | 95,651 | 44,640 | 670,291 | 226,659 | 86,815 | 650,675 | 2,850,783 | 1,604,703 | 5,599,866 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 992,500 | 95,651 | 44,640 | 670,291 | 226,652 | 86,815 | 650,682 | 2,850,774 | 1,604,703 | 5,599,578 |
 
 ## stream-burst-1
 
@@ -8207,6 +8244,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 188 | 1,194 | 825 | 1,693 | 183 | 12,417 | 4,337 | 12,601 | 35,053 | 33,256 | 43,788 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 188 | 1,194 | 825 | 1,693 | 183 | 12,417 | 4,337 | 12,601 | 35,054 | 33,256 | 43,788 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 188 | 1,194 | 825 | 1,693 | 183 | 12,417 | 4,336 | 12,602 | 35,054 | 33,256 | 43,788 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 188 | 1,121 | 825 | 1,609 | 183 | 12,414 | 4,337 | 12,594 | 35,032 | 33,256 | 43,766 |
 
 ## stream-burst-16
 
@@ -8423,6 +8461,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 2,723 | 2,454 | 12,990 | 3,283 | 2,643 | 13,476 | 26,617 | 13,644 | 81,475 | 521,628 | 77,758 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 2,723 | 2,454 | 12,990 | 3,283 | 2,643 | 13,477 | 26,618 | 13,645 | 81,474 | 521,628 | 77,760 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 2,723 | 2,454 | 12,990 | 3,283 | 2,643 | 13,476 | 26,618 | 13,645 | 81,475 | 521,627 | 77,759 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 2,723 | 2,381 | 12,990 | 3,199 | 2,643 | 13,474 | 26,619 | 13,638 | 81,452 | 521,628 | 77,736 |
 
 ## stream-burst-256
 
@@ -8639,6 +8678,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 43,283 | 22,591 | 207,630 | 28,703 | 42,003 | 83,803 | 410,559 | 57,656 | 821,834 | 8,331,777 | 620,668 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 43,283 | 22,591 | 207,630 | 28,703 | 42,003 | 83,803 | 410,559 | 57,672 | 821,863 | 8,331,773 | 620,671 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 43,283 | 22,591 | 207,630 | 28,703 | 42,003 | 83,803 | 410,455 | 57,647 | 821,859 | 8,331,793 | 620,677 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 43,283 | 22,523 | 207,630 | 28,621 | 42,003 | 83,800 | 410,466 | 57,643 | 821,819 | 8,331,774 | 620,607 |
 
 ## stream-restart
 
@@ -8855,6 +8895,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 3,110 | 3,508 | 17,251 | 14,810 | 38,434 | 66,903 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 3,132 | 3,508 | 17,347 | 14,807 | 39,054 | 66,903 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 3,132 | 3,508 | 17,345 | 14,809 | 39,056 | 66,904 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 3,132 | 3,494 | 17,347 | 14,808 | 39,053 | 66,903 |
 
 ## timed-admit-both
 
@@ -9071,6 +9112,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 34,759 | 83,107 | 112,720 | 2,282,465 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 34,759 | 83,107 | 112,732 | 2,282,532 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 34,759 | 83,107 | 112,519 | 2,282,511 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 34,759 | 80,995 | 110,485 | 2,278,510 |
 
 ## timed-admit-debounce
 
@@ -9287,6 +9329,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 35,207 | 82,595 | 183,864 | 110,362 | 2,256,638 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 35,207 | 82,595 | 183,864 | 110,350 | 2,256,612 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 35,207 | 82,595 | 185,079 | 110,363 | 2,256,612 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 35,207 | 80,483 | 185,079 | 107,920 | 2,252,565 |
 
 ## timed-admit-first
 
@@ -9503,6 +9546,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 34,695 | 45,668 | 62,484 | 1,407,798 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 34,695 | 45,668 | 62,484 | 1,407,798 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 34,695 | 45,668 | 62,479 | 1,407,798 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 34,695 | 43,556 | 59,922 | 1,403,764 |
 
 ## timed-admit-last
 
@@ -9719,6 +9763,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 34,951 | 82,851 | 111,720 | 2,266,686 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 34,951 | 82,851 | 111,720 | 2,266,660 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 34,951 | 82,851 | 111,704 | 2,266,686 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 34,951 | 80,739 | 109,262 | 2,262,588 |
 
 ## timed-capture-both
 
@@ -9935,6 +9980,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 12,655 | 25,291 | 40,071 | 749,123 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 12,655 | 25,291 | 40,068 | 749,066 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 12,655 | 25,291 | 40,069 | 749,064 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 12,655 | 23,179 | 37,505 | 745,031 |
 
 ## timed-capture-debounce
 
@@ -10151,6 +10197,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 18,927 | 24,971 | 85,526 | 38,607 | 734,800 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 18,927 | 24,971 | 85,525 | 38,607 | 734,800 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 18,927 | 24,971 | 86,742 | 38,607 | 734,801 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 18,927 | 22,859 | 86,741 | 36,239 | 730,768 |
 
 ## timed-capture-first
 
@@ -10367,6 +10414,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 12,399 | 24,075 | 34,446 | 677,904 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 12,399 | 24,075 | 34,446 | 677,904 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 12,399 | 24,075 | 34,443 | 677,904 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 12,399 | 21,963 | 28,493 | 673,870 |
 
 ## timed-capture-last
 
@@ -10583,6 +10631,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 12,655 | 25,035 | 38,671 | 732,432 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 12,655 | 25,035 | 38,671 | 732,432 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 12,655 | 25,035 | 38,671 | 732,432 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 12,655 | 22,923 | 36,303 | 728,398 |
 
 ## update
 
@@ -10799,6 +10848,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 1,092,097 | 38,805 | 28,506 | 567,364 | 66,005 | 210,198 | 71,291 | 846,335 | 2,872,616 | 1,334,501 | 7,030,770 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 1,088,897 | 38,805 | 28,506 | 567,380 | 66,005 | 210,143 | 71,284 | 846,556 | 2,872,702 | 1,334,501 | 7,032,545 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 1,087,297 | 38,805 | 28,506 | 567,365 | 66,005 | 210,197 | 71,289 | 846,546 | 2,872,727 | 1,334,501 | 7,030,448 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 1,087,397 | 38,805 | 28,506 | 567,365 | 66,005 | 210,189 | 71,280 | 846,533 | 2,872,692 | 1,334,468 | 7,031,440 |
 
 ## update-on
 
@@ -11015,6 +11065,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 35,606 | 82,586 | 1,633,640 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 35,606 | 82,599 | 1,633,643 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 35,606 | 82,599 | 1,633,625 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 35,606 | 82,586 | 1,633,596 |
 
 ## work-form
 
@@ -11231,6 +11282,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 1,932,662 | 79,637 | 72,041 | 1,014,208 | 1,141,350 | 720,597 | 648,777 | 255,172 | 269,306 | 1,507,540 | 1,569,314 | 10,378,110 | 9,432,157 | 3,956,588 | 4,028,343 | 12,384,901 | 11,773,667 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 1,928,662 | 79,637 | 72,041 | 1,014,209 | 1,141,350 | 720,609 | 648,788 | 255,144 | 269,250 | 1,507,271 | 1,569,291 | 10,378,120 | 9,432,131 | 3,956,624 | 4,028,298 | 12,426,729 | 11,777,930 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 1,928,662 | 79,637 | 72,041 | 1,014,208 | 1,141,350 | 720,581 | 648,769 | 255,152 | 269,261 | 1,507,509 | 1,569,272 | 10,378,130 | 9,432,145 | 3,956,626 | 4,028,309 | 12,432,283 | 11,769,452 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 1,930,787 | 79,637 | 72,041 | 1,014,208 | 1,141,349 | 720,567 | 648,752 | 255,131 | 269,302 | 1,507,555 | 1,569,288 | 10,378,116 | 9,432,130 | 3,956,652 | 4,028,304 | 12,432,898 | 11,778,304 |
 
 ## work-status
 
@@ -11447,6 +11499,7 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 998,227 | 25,204 | 51,629 | 31,985 | 481,832 | 542,278 | 253,464 | 288,706 | 181,573 | 79,629 | 947,191 | 3,233,336 | 2,602,031 | 1,594,451 | 1,389,394 | 7,042,151 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 998,227 | 25,204 | 51,629 | 31,985 | 481,832 | 542,278 | 253,445 | 288,941 | 181,534 | 79,577 | 947,251 | 3,233,336 | 2,602,055 | 1,594,515 | 1,389,437 | 7,050,679 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 996,627 | 25,204 | 51,629 | 31,985 | 481,831 | 542,278 | 253,450 | 288,820 | 181,557 | 79,592 | 947,229 | 3,233,360 | 2,602,064 | 1,594,538 | 1,389,266 | 7,043,500 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 996,727 | 25,204 | 51,630 | 31,985 | 481,831 | 542,278 | 253,454 | 288,992 | 181,556 | 79,595 | 947,158 | 3,233,302 | 2,602,049 | 1,594,529 | 1,389,411 | 7,050,157 |
 
 ## work-value
 
@@ -11663,4 +11716,5 @@
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 1,028,094 | 57,643 | 58,744 | 66,043 | 1,008,376 | 550,551 | 412,344 | 288,946 | 181,829 | 198,146 | 947,330 | 4,595,713 | 2,586,659 | 1,579,120 | 1,877,044 | 7,021,136 |
 | `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 1,028,094 | 57,642 | 58,743 | 66,042 | 1,008,376 | 550,545 | 412,345 | 289,228 | 181,811 | 198,141 | 947,367 | 4,595,662 | 2,586,620 | 1,579,213 | 1,876,925 | 7,035,326 |
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 1,026,494 | 57,643 | 58,743 | 66,043 | 1,008,376 | 550,551 | 412,318 | 288,931 | 181,787 | 198,143 | 947,273 | 4,595,682 | 2,586,630 | 1,579,177 | 1,877,074 | 7,035,207 |
+| `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 1,026,594 | 57,641 | 58,743 | 66,043 | 1,008,376 | 550,551 | 412,320 | 288,954 | 181,784 | 198,173 | 947,315 | 4,595,727 | 2,586,612 | 1,579,177 | 1,877,080 | 7,032,052 |
 
