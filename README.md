@@ -87,7 +87,7 @@ Read the [full documentation](https://ranvier-org.github.io/Ranvier/).
 - [Shared DOM contracts](src/Ranvier.Dom/README.md) expose generated WebKit IDL interfaces across .NET and Fable.
 - [Formal proofs](proofs/README.md) machine-check graph invariants, execution soundness, async flights, and collection incrementality in Rocq and Iris.
 - [Views](https://ranvier-org.github.io/Ranvier.View/) use typed F# components for browser rendering, server HTML and hydration. They are built in [ranvier-org/Ranvier.View](https://github.com/ranvier-org/Ranvier.View), with [typed CSS](https://github.com/ranvier-org/Ranvier.Css) and [persistence](https://github.com/ranvier-org/Ranvier.Persistence) in their own repositories.
-- [Fable](docs/content/fable/index.md) compiles the same model to JavaScript. Package builds include standalone Fable source projects, and CI checks package consumers. The guide documents target differences.
+- [Fable](docs/content/guide/fable.md) compiles the same model to JavaScript. Package builds include standalone Fable source projects, and CI checks package consumers. The guide documents target differences.
 
 ## Examples
 

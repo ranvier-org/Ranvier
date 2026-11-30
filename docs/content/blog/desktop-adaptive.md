@@ -437,7 +437,7 @@ The trade-offs depend on your operators:
 - **Ranvier:** keyed rows, O(1) edits and removals, Fenwick/tournament incremental views and aggregates, delta readers and ownership; non-tail insertions and upstream reorders rebuild sorted/extreme structures.
 - **Either:** measure your edit/filter/sort/aggregate workload; deltas do not make every operation proportional to changed rows.
 
-The [projection benchmarks](../benchmarks/projections.md) track current edit, filter, sort, and binding costs. The [Fable core timings](../benchmarks/counters.md#fable-core-follow-up) concern Node experiments and do not establish desktop .NET performance.
+The [projection benchmarks](../benchmarks/projections.md) track current edit, filter, sort, and binding costs. The [Node.js counter scenarios](../benchmarks/counters.md) measure JavaScript builds separately and do not establish desktop .NET performance.
 
 See [collection bindings](../guide/csharp.md#editable-keyed-collections), [reader contracts](../guide/collections.fsx#reading-changes) and [current costs](../concepts/ecosystem.md). The [collection maps](../guide/signal-maps.md#collections) show per-row propagation.
 

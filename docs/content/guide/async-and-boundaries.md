@@ -61,7 +61,7 @@ let fetchProfile (http: HttpClient) (userId: Signal<int>) =
 ### Phase-1 reactive tracking and `RAN012`
 
 :::warning Bind all reactive inputs before awaiting (`RAN012`)
-Dependency tracking is active **only** in Phase 1, before asynchronous execution begins. Reading `someSignal.Value`{fsharp} after an `await` inside a `task { ... }`{fsharp} continuation executes outside the node's tracking frame (and under [Fable](../fable/index.md), every promise resumption runs untracked on a later microtask), silently dropping the dependency edge.
+Dependency tracking is active **only** in Phase 1, before asynchronous execution begins. Reading `someSignal.Value`{fsharp} after an `await` inside a `task { ... }`{fsharp} continuation executes outside the node's tracking frame (and under [Fable](fable.md), every promise resumption runs untracked on a later microtask), silently dropping the dependency edge.
 
 - In `asyncMemo { ... }`{fsharp}, bind every reactive input with `let!`{fsharp} / `and!`{fsharp} at the top; placing a reactive `let!`{fsharp} after a `Task`{fsharp} or `ValueTask`{fsharp} bind is a **compile-time type error**.
 - In raw `createAsync (fun prev ct -> ...)`{fsharp} lambdas, capture every `.Value`{fsharp} into a local variable **before** entering `task { ... }`{fsharp}; the `RAN012` analyzer flags reactive reads after `let!`{fsharp} / `do!`{fsharp} task awaits.
@@ -157,4 +157,4 @@ controls [
 ]
 ```
 
-For suspension and flight policy benchmarks, see [Benchmarks → Suspension](../benchmarks/suspension.md#ci-instruction-counts).
+For suspension and flight policy benchmarks, see [Benchmarks → Suspension](../benchmarks/suspension.md).

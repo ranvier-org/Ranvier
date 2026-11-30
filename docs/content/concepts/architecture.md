@@ -3,7 +3,7 @@ title: Architecture
 order: 2
 ---
 
-Ranvier separates **invalidation** from **evaluation**, propagates asynchronous readiness and failures across ordinary F# calls without wrapper-type colouring, and compiles the same core to both .NET and JavaScript ([Fable](../fable/index.md)).
+Ranvier separates **invalidation** from **evaluation**, propagates asynchronous readiness and failures across ordinary F# calls without wrapper-type colouring, and compiles the same core to both .NET and JavaScript ([Fable](../guide/fable.md)).
 
 ## Push-mark, pull-verify
 
@@ -116,7 +116,7 @@ On .NET, tasks complete on thread-pool threads while each `Graph`{fsharp} enforc
 
 - **Affinity (`GraphOptions.ThreadAffinity`{fsharp}):** `Guarded`{fsharp} (default) restricts direct writes, stale reads, batches, and disposal to the constructing thread; `Serialised`{fsharp} guards mutual exclusion on a host `SynchronizationContext`{fsharp} across pool threads (such as [Blazor Server](../guide/blazor-server.md)); `Unchecked`{fsharp} omits runtime thread checks.
 - **Dispatcher (`GraphOptions.Dispatcher`{fsharp}):** defaults to posting `Pump`{fsharp} to `SynchronizationContext.Current`{fsharp} when present at construction (WPF, WinForms, Avalonia, MAUI, Blazor Server), or `ManualDispatcher`{fsharp} in console and [test](../guide/testing.md) hosts. Cross-thread callers push values via `Signal.post`{fsharp} / `bridge`{fsharp} ($O(1)$, `0 B` coalesced) or `dispatch graph { ... }`{fsharp} (FIFO).
-- **.NET vs Fable:** under [Fable](../fable/index.md), a graph executes in a single JavaScript context without thread locks or dispatcher hops. `JsIdentityPolicy`{fsharp} (default on both targets) matches JS `===` (primitives/strings/structs by value with IEEE `float`{fsharp}, reference types by identity); `.NET`-only callers can opt into `StructuralPolicy`{fsharp} (see [Equality and timing](../guide/equality-and-timing.md)).
+- **.NET vs Fable:** under [Fable](../guide/fable.md), a graph executes in a single JavaScript context without thread locks or dispatcher hops. `JsIdentityPolicy`{fsharp} (default on both targets) matches JS `===` (primitives/strings/structs by value with IEEE `float`{fsharp}, reference types by identity); `.NET`-only callers can opt into `StructuralPolicy`{fsharp} (see [Equality and timing](../guide/equality-and-timing.md)).
 
 ## Dynamic topology
 

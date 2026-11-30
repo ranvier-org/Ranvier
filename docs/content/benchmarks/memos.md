@@ -3,80 +3,25 @@ title: Memos
 order: 3
 ---
 
-## CI instruction counts
-Recorded engine comparisons and commit trends ([chart controls and uncertainty](counters.md#interactive-chart-controls)):
+Pull-verified `Memo<'T>`{fsharp} chains, `.map` fusion, diamond reconvergence, $O(1)$ `createSelector`{fsharp} routing, and bounded LRU `MemoTable<'K, 'V>`{fsharp} caches — derived live from recorded CI commits ([chart & measure guide](counters.md#interactive-chart-controls)):
 
 <div data-perf-tabs data-perf-data="memos"><p role="status">Loading recorded measurements…</p></div>
 <link rel="stylesheet" href="/Ranvier/benchmarks/perf-charts.css">
 <script src="/Ranvier/benchmarks/perf-charts.js"></script>
 
-Memos are pull-based: a read runs them, nothing else does. Two costs therefore matter: the cache hit, which every read pays, and a recomputation, which only a read after invalidation pays. See [Benchmarks](index.md) for configuration, environment and caveats.
+## What the scenarios measure
 
-## MemoBenchmarks
+| Matrix / scenario | One operation | Key invariants |
+| --- | --- | --- |
+| **`chain`** (`chain`, `chain-map`, `chain-on`, `chain-affinity`) | Write the head signal of 4 chained derivations and read the tail | `chain` runs 4 `Memo`{fsharp} nodes (`MemoRecomputes = 4`); `chain-map` fuses unobserved linear `.map` links in untraced builds; `chain-on` splits Phase-1 key reads from Phase-2 compute; `chain-affinity` isolates `Guarded`{fsharp}, `Unchecked`{fsharp}, and `Serialised`{fsharp} entry checks. |
+| **`shape-diamond`** | Write 1 signal read by 8 parallel memos joined by 1 tail memo | Hybrid push-mark / pull-verify evaluates each branch once and the join memo once (`MemoRecomputes = 9`, zero glitches). |
+| **`select`** | Move the selected key across 1,000 rows observed by 1,000 effects | `createSelector`{fsharp} invalidates only the previous and next keys ($O(1)$, `EffectRuns = 2`) vs $O(N)$ per-row equality checks (`Ranvier (compare)`). |
+| **`memotable`** (`memotable-hit`, `memotable-evict-cutoff`, `memotable-churn`) | Warm 64-entry hit; upstream write across 56 evicted slots under 64 effects; or fresh-key churn through a 16-resident / 16-dormant budget | `memotable-hit` probes and touches LRU in $O(1)$ (`0 B`); in `memotable-evict-cutoff`, `StampMemoTable` suppresses all 64 effect runs across evicted keys (`EffectRuns = 0`, `0 B`), whereas `ValueMemoTable` wakes evicted readers conservatively. |
 
-| Method | What it measures |
-| --- | --- |
-| `CachedRead` | Baseline. An untracked read of a clean memo: close to a field read. |
-| `CachedTrackedRead` | The same read, tracked. Nothing is listening, so this adds only the tracking check. |
-| `Recompute` | Invalidate, then read: one body run plus re-collection of the memo's dependencies. Tagged `Sentinel`. |
+## Local BenchmarkDotNet classes
 
-Recorded 2026-09-28. Source: `Ranvier.Benchmarks.Memos.MemoBenchmarks` at commit `d87920f`.
+To measure clean `CachedRead` / `CachedTrackedRead` floor latency, chain scaling across depths `1..64` (`ChainBenchmarks`), `DiamondBenchmarks`, and `MemoTableBenchmarks` (`CleanEvictedRefill`), run:
 
-| Method            | Categories    | Mean       | Error     | StdDev    | Op/s            | Ratio         | RatioSD | Allocated | Alloc Ratio |
-|------------------ |-------------- |-----------:|----------:|----------:|----------------:|--------------:|--------:|----------:|------------:|
-| CachedRead        | Memo          |  0.2169 ns | 0.0152 ns | 0.0142 ns | 4,611,057,105.0 |      baseline |         |         - |          NA |
-| CachedTrackedRead | Memo          |  0.4765 ns | 0.0180 ns | 0.0168 ns | 2,098,796,549.2 |  2.21x slower |   0.15x |         - |          NA |
-| Recompute         | Sentinel,Memo | 15.5039 ns | 0.2091 ns | 0.1854 ns |    64,499,876.3 | 71.76x slower |   4.44x |         - |          NA |
-
-`CachedRead` is at the resolution limit (see [Reading the results](index.md#reading-the-results)), which is why the ratios in this table carry a large `RatioSD`.
-
-`MemoBenchmarks` also runs each case under every `ThreadAffinity`, set by `Affinity` (`Guarded`, `Unchecked`, `Serialised`). `Recompute` carries the check twice: on the write and on the stale read. The table above predates the parameter and shows `Guarded` only; see [Thread affinity](signals.md#thread-affinity) for the `chain-affinity` hardware-counter comparison across affinities.
-
-## ChainBenchmarks
-
-A signal followed by a chain of `Depth` memos (1, 4, 16 or 64). This shows how propagation scales with depth.
-
-| Method | What it measures |
-| --- | --- |
-| `WriteThenReadTail` | One write at the head and one read at the tail. Every memo in the chain is invalidated and recomputed exactly once. Tagged `Sentinel`. |
-| `ReadTailClean` | The same chain read without an intervening write. Every memo is clean, so only the tail is touched. |
-
-Recorded 2026-09-28. Source: `Ranvier.Benchmarks.Memos.ChainBenchmarks` at commit `d87920f`.
-
-| Method            | Categories    | Depth | Mean        | Error      | StdDev     | Op/s            | Allocated |
-|------------------ |-------------- |------ |------------:|-----------:|-----------:|----------------:|----------:|
-| **ReadTailClean**     | **Memo**          | **1**     |   **0.5058 ns** |  **0.0283 ns** |  **0.0278 ns** | **1,977,109,044.1** |         **-** |
-| **ReadTailClean**     | **Memo**          | **4**     |   **0.5149 ns** |  **0.0291 ns** |  **0.0272 ns** | **1,942,057,188.8** |         **-** |
-| **ReadTailClean**     | **Memo**          | **16**    |   **0.5114 ns** |  **0.0285 ns** |  **0.0317 ns** | **1,955,597,348.4** |         **-** |
-| **ReadTailClean**     | **Memo**          | **64**    |   **0.5106 ns** |  **0.0283 ns** |  **0.0303 ns** | **1,958,494,380.5** |         **-** |
-| **WriteThenReadTail** | **Sentinel,Memo** | **1**     |  **16.2286 ns** |  **0.3274 ns** |  **0.4021 ns** |    **61,619,470.0** |         **-** |
-| **WriteThenReadTail** | **Sentinel,Memo** | **4**     |  **64.5471 ns** |  **1.3097 ns** |  **2.2591 ns** |    **15,492,567.6** |         **-** |
-| **WriteThenReadTail** | **Sentinel,Memo** | **16**    | **253.4166 ns** |  **3.1584 ns** |  **2.9544 ns** |     **3,946,072.1** |         **-** |
-| **WriteThenReadTail** | **Sentinel,Memo** | **64**    | **998.7070 ns** | **17.5727 ns** | **16.4375 ns** |     **1,001,294.6** |         **-** |
-
-## DiamondBenchmarks
-
-Two paths from one source reconverging on one reader. The shape exists to catch an implementation that recomputes the joining node twice per write, or pairs a value from before the write with one from after it.
-
-| Method | What it measures |
-| --- | --- |
-| `WriteThenRead` | One write to the source followed by one read of the joining node. |
-
-Recorded 2026-09-28. Source: `Ranvier.Benchmarks.Memos.DiamondBenchmarks` at commit `d87920f`.
-
-| Method        | Mean     | Error    | StdDev   | Op/s         | Allocated |
-|-------------- |---------:|---------:|---------:|-------------:|----------:|
-| WriteThenRead | 45.98 ns | 0.930 ns | 1.142 ns | 21,747,537.4 |         - |
-
-## MemoTableBenchmarks
-
-`Ranvier.Benchmarks.MemoTables.MemoTableBenchmarks` and the CI counter scenarios `memotable-hit`,
-`memotable-evict-cutoff` and `memotable-churn` measure [`MemoTable<'K, 'V>`](../guide/memo-tables.md) hot paths and
-eviction invariants across commits:
-
-| Scenario / Method | What it measures |
-| --- | --- |
-| `memotable-hit` / `WarmResidentHit` | Tracked read of a clean, resident key in a 64-entry `MemoTable`, exercising the inline dictionary probe, bit-packed flag check and $O(1)$ LRU touch with zero allocations. |
-| `memotable-evict-cutoff` / `EvictedStampCutoff` vs `EvictedValueFallback` | One source write observed by 64 effects reading distinct keys through an 8-entry `MemoTable` (56 keys evicted) when the content stamp is unchanged: `StampMemoTable` suppresses all 64 effect runs (`EffectRuns = 0`, `0 B` allocated), whereas `ValueMemoTable` conservatively runs downstream effects for evicted keys. |
-| `memotable-churn` / `DormantChurn` | Reading a fresh unobserved key per step through a 16-resident, 16-dormant `MemoTable`, exercising LRU payload eviction and dormant-ring slot retirement. |
-| `CleanEvictedRefill` | Reading a clean key whose payload was evicted, refilling `'V` in place without incrementing reactive run counts or disturbing downstream observer announcements. |
+```shell
+dotnet run --project bench/Ranvier.Benchmarks -c Release -- --filter "*MemoBenchmarks*" "*ChainBenchmarks*" "*DiamondBenchmarks*" "*MemoTableBenchmarks*"
+```

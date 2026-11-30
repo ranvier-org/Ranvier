@@ -47,7 +47,6 @@ let theme =
         Theme.navbar
             [
                 NavbarSection ("Guide", "guide", "/guide/")
-                NavbarSection ("Fable", "fable", "/fable/")
                 NavbarDropdown (
                     "Packages",
                     [
@@ -84,6 +83,7 @@ let theme =
                         Menu.page "guide/getting-started.md"
                         Menu.page "guide/csharp.md"
                         Menu.page "guide/blazor-server.md"
+                        Menu.page "guide/fable.md"
                     ]
                 Menu.section
                     "Core"
@@ -118,6 +118,7 @@ let theme =
                 Menu.section
                     "Reference"
                     [
+                        Menu.page "guide/tooling.md"
                         Menu.page "guide/tracing-and-journal.md"
                         Menu.page "guide/signal-maps.md"
                         Menu.page "guide/troubleshooting.md"
@@ -154,7 +155,6 @@ let theme =
                     ]
                 Menu.section "Ranvier.Query" [ Menu.page "benchmarks/queries.md" ]
             ]
-        >> Theme.menu "fable" [ Menu.section "Fable" [ Menu.page "fable/index.md" ] ]
         >> Theme.menu
             "blog"
             [
@@ -208,9 +208,9 @@ let private ogCards =
         for page in [ "collections"; "collection-views-and-aggregates"; "lookups-and-selectors" ] -> $"guide/{page}", fst collections, snd collections
 
         for page in [ "queries"; "integrations" ] -> $"guide/{page}", fst extensions, snd extensions
+        yield "guide/fable", "fable", "Ranvier on Fable: the JavaScript target"
         yield "guide", "guide", "Ranvier guide: build with signals"
         yield "concepts", "concepts", "Ranvier concepts: how the graph works"
-        yield "fable", "fable", "Ranvier on Fable: the JavaScript target"
         yield "benchmarks", "benchmarks", "Ranvier benchmarks: measured per commit"
         yield "reference", "reference", "Ranvier API reference: a nerve in cross-section, one axon lit"
         yield "blog", "blog", "Ranvier blog: building with Ranvier"

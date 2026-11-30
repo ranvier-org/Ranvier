@@ -225,7 +225,7 @@ Configure graphs with `GraphOptions.Default.WithFlightPolicy(...).WithDispatcher
 
 ## Tracing
 
-For diagnostics (requiring `Ranvier.CSharp.Traced` or `-p:RanvierTrace=true` for queries; `Tracing.Named`{csharp} compiles everywhere and `Tracing.Label`{csharp} is `[Conditional("RANVIER_TRACE")]`{csharp}):
+For diagnostics, reference `Ranvier.CSharp$(RanvierSuffix)` (`<RanvierSuffix Condition="'$(RanvierTrace)' == 'true'">.Traced</RanvierSuffix>`) and define `RANVIER_TRACE` when traced (`Tracing.Named`{csharp} compiles everywhere and `Tracing.Label`{csharp} is `[Conditional("RANVIER_TRACE")]`{csharp}):
 
 ```csharp
 var count = Tracing.Named("count", () => Signal(1));

@@ -3,22 +3,27 @@ title: Ecosystem
 order: 4
 ---
 
-Ranvier pairs fine-grained push-mark/pull-verify reactivity with a propagating [three-state async channel](architecture.md#three-state-channel) across .NET and [Fable](../fable/index.md), exposing both [`Ranvier.CE`](../guide/memos-and-ce.md) computation expressions for F# and delegate/XAML adapters in [`Ranvier.CSharp`](../guide/csharp.md).
+Ranvier pairs fine-grained push-mark/pull-verify reactivity with a propagating [three-state async channel](architecture.md#three-state-channel) across .NET and [Fable](../guide/fable.md), exposing both [`Ranvier.CE`](../guide/memos-and-ce.md) computation expressions for F# and delegate/XAML adapters in [`Ranvier.CSharp`](../guide/csharp.md).
 
 ## Packages
 
-- **Core repository ([ranvier-org/Ranvier](https://github.com/ranvier-org/Ranvier)):** `Ranvier`{fsharp} and `Ranvier.Traced`{fsharp} (core graph, `Ranvier.CE`{fsharp}, `MemoTable`{fsharp}, [tracing and journal](../guide/tracing-and-journal.md)), [`Ranvier.CSharp`](../guide/csharp.md) (C# factories, `ReactiveBindings`{fsharp}, `ReactiveCommand`{fsharp}, `AsObservableCollection`{fsharp}), [`Ranvier.Query`](../guide/queries.md) (shared lease caching and mutation reconciliation), and [`Ranvier.Elmish`](../guide/integrations.md), [`Ranvier.Dom`](../guide/integrations.md), [`Ranvier.Wire`](../guide/integrations.md) (MVU bridge, shared DOM contracts, bounded JSON codecs).
-- **[Ranvier.View](https://ranvier-org.github.io/Ranvier.View/) ([source](https://github.com/ranvier-org/Ranvier.View)):** reactive HTML/DOM templates, server rendering, hydration, anime.js motion, and F# analyzers (`RAN001`–`RAN016`).
-- **[Ranvier.Css](https://ranvier-org.github.io/Ranvier.Css/) ([source](https://github.com/ranvier-org/Ranvier.Css)):** typed CSS rules, static extraction, and reactive view styles.
-- **[Ranvier.Persistence](https://ranvier-org.github.io/Ranvier.Persistence/) ([source](https://github.com/ranvier-org/Ranvier.Persistence)):** persisted signals and keyed collections backed by Marten and KurrentDB.
-- **[Ranvier.Dag](https://github.com/ranvier-org/Ranvier.Dag):** multi-core, content-addressed incremental demand graphs (`Session`{fsharp}, `Fork`{fsharp}/`Join`{fsharp}, 128-bit firewall hashes, weighted LRU eviction) for compilers and build pipelines; pairs with UI-thread `Ranvier.Graph`{fsharp} via `Graph.Dispatch`{fsharp}.
+| Repository | Packages | Scope |
+| --- | --- | --- |
+| [ranvier-org/Ranvier](https://github.com/ranvier-org/Ranvier) | `Ranvier`, [`Ranvier.CSharp`](../guide/csharp.md), [`Ranvier.Query`](../guide/queries.md), [`Ranvier.Elmish`](../guide/integrations.md), [`Ranvier.Dom`](../guide/integrations.md), [`Ranvier.Wire`](../guide/integrations.md) (+ `.Traced`) | Core reactive graph, `Ranvier.CE`{fsharp}, `MemoTable`{fsharp}, C# bindings, shared query cache, MVU bridge, DOM contracts, JSON codecs, and [tracing/journal](../guide/tracing-and-journal.md) |
+| [ranvier-org/ranvier-fsharp](https://github.com/ranvier-org/ranvier-fsharp) | `Ranvier.AutoComplete`, `Ranvier.FSharp.Agent`, `Ranvier.FSharp.Checker`, `Ranvier.FSharp.Server` | Declaration-incremental F# LSP (`ranvierautocomplete`), Ionide `RanvierAnalysis`, and `rfs` CLI/MCP daemon ([Editor tooling](../guide/tooling.md)) |
+| [Ranvier.View](https://ranvier-org.github.io/Ranvier.View/) ([source](https://github.com/ranvier-org/Ranvier.View)) | `Ranvier.View`, `Ranvier.View.Dom`, `Ranvier.Analyzers` | Reactive HTML/DOM templates, server rendering, hydration, motion, and compile-time F# analyzers (`RAN001`–`RAN016`) |
+| [Ranvier.Css](https://ranvier-org.github.io/Ranvier.Css/) ([source](https://github.com/ranvier-org/Ranvier.Css)) | `Ranvier.Css`, `Ranvier.Css.View`, `Ranvier.Css.Build` | Typed CSS rules, static extraction, and reactive view styles |
+| [Ranvier.Persistence](https://ranvier-org.github.io/Ranvier.Persistence/) ([source](https://github.com/ranvier-org/Ranvier.Persistence)) | `Ranvier.Persistence`, `.Marten`, `.KurrentDB` | Persisted signals and keyed collections backed by Marten and KurrentDB |
+| [Ranvier.Dag](https://github.com/ranvier-org/Ranvier.Dag) | `Ranvier.Dag` | Multi-core, content-addressed incremental demand graphs (`Session`{fsharp}, `Fork`{fsharp}/`Join`{fsharp}, 128-bit firewall hashes, weighted LRU eviction) |
 
 ## Related libraries and tradeoffs
 
-- **[FSharp.Data.Adaptive](https://fsprojects.github.io/FSharp.Data.Adaptive/):** adaptive sets (`aset`{fsharp}), maps (`amap`{fsharp}), and `alist`{fsharp} with a rich incremental operator algebra (compare side by side in the [desktop walkthrough](../blog/desktop-adaptive.md)). Ranvier trades full persistent-tree `alist`{fsharp} splicing ($O(\log N)$ Fenwick/tournament updates on filter, sort, and min/max; array copy on non-tail structural inserts — see [Collections](../guide/collections.fsx) and [Views and aggregates](../guide/collection-views-and-aggregates.fsx)) for hierarchical [ownership](contracts.md#ownership), bounded `MemoTable`{fsharp} eviction, and transparent `Pending`{fsharp}/`Failed`{fsharp} boundaries.
-- **[R3](https://github.com/Cysharp/R3) and [System.Reactive](https://github.com/dotnet/reactive):** push event streams (`IObservable<'T>`{fsharp}) suited to discrete temporal pipelines; Ranvier settles derived state without diamond glitches and bridges external streams via [`stream { ... }`](../guide/streams-and-threading.md).
-- **[SignalsDotnet](https://github.com/fedeAlterio/SignalsDotnet) and [Fable.Ripple](https://github.com/fable-hub/Fable.Ripple):** .NET MVVM signals and Fable-focused fine-grained DOM reactivity; both manage async loading explicitly per node rather than propagating a pending channel to boundaries.
-- **[Solid 2](https://github.com/solidjs/solid/tree/next/documentation/solid-2.0):** inspired Ranvier's propagating pending channel and ownership model, with independent schedulers, APIs, and .NET/Fable targets.
+| Library | Model & strengths | Tradeoff vs Ranvier |
+| --- | --- | --- |
+| [FSharp.Data.Adaptive](https://fsprojects.github.io/FSharp.Data.Adaptive/) | Persistent adaptive sets (`aset`{fsharp}), maps (`amap`{fsharp}), and sublinear `alist`{fsharp} splicing ([desktop comparison](../blog/desktop-adaptive.md)) | Ranvier uses array-backed `Keys`{fsharp} with $O(\log N)$ Fenwick/tournament views ([Collections](../guide/collections.fsx)), trading general mid-list splicing for hierarchical [ownership](contracts.md#ownership), bounded `MemoTable`{fsharp} eviction, and propagating `Pending`{fsharp}/`Failed`{fsharp} boundaries |
+| [R3](https://github.com/Cysharp/R3) & [System.Reactive](https://github.com/dotnet/reactive) | Push event streams (`IObservable<'T>`{fsharp}) for discrete temporal pipelines | Ranvier settles derived state without diamond glitches and ingests external event streams via [`stream { ... }`](../guide/streams-and-threading.md) |
+| [SignalsDotnet](https://github.com/fedeAlterio/SignalsDotnet) & [Fable.Ripple](https://github.com/fable-hub/Fable.Ripple) | .NET MVVM signals and Fable fine-grained DOM reactivity | Both manage async loading explicitly per node rather than propagating a three-state async channel to boundaries |
+| [Solid 2](https://github.com/solidjs/solid/tree/next/documentation/solid-2.0) | JavaScript reactive graph with propagating async state and ownership | Inspired Ranvier's pending channel and owner model; Ranvier implements independent schedulers, APIs, and dual .NET/Fable targets |
 
 ## Diamonds without glitches
 

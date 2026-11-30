@@ -169,12 +169,13 @@ Create owned nodes and `onCleanup`{fsharp} hooks in the factory body, never insi
 
 Pointwise reads follow the unified naming across Ranvier's keyed types:
 
-- `titles.Keys`{fsharp} / `Projection.keys titles`{fsharp} (`'K[]`{fsharp}) and `titles.Count`{fsharp}: tracked reads of membership and order alone.
-- `titles.Get key`{fsharp} / `Projection.get key titles`{fsharp} (`'V`{fsharp}): tracked read of that row; raises `KeyNotFoundException`{fsharp} when absent, `NotReadyException`{fsharp} when pending, or the row's exception when failed.
-- `titles.TryGet key`{fsharp} / `Projection.tryGet key titles`{fsharp} (`'V voption`{fsharp}): returns `ValueSome v`{fsharp} when present or `ValueNone`{fsharp} (tracking `Keys`{fsharp}) when absent; still raises on pending or failed rows.
-- `titles.TryRead key`{fsharp} / `Projection.tryRead key titles`{fsharp} (`Reading<'V voption>`{fsharp}): non-throwing tracked read returning `Ready (ValueSome v)`{fsharp}, `Ready ValueNone`{fsharp}, `Pending`{fsharp}, or `Failed ex`{fsharp}.
-- `Projection.at key titles`{fsharp} (`IReactive<'V>`{fsharp}) and `Projection.tryAt key titles`{fsharp} (`IReactive<'V voption>`{fsharp}): pointwise CE descriptors, both compatible with `tryRead`{fsharp} inside `memo`{fsharp}, `effect`{fsharp}, `boundary`{fsharp}, or `row`{fsharp}.
-- `titles.Snapshot`{fsharp}: untracked `IReadOnlyDictionary<'K, 'V>`{fsharp} of settled rows in key order. `AnyPending`{fsharp} and `PendingKeys`{fsharp} summarize pending read rows, and on .NET `AsObservableCollection ()`{fsharp} reconciles an `ObservableCollection<'V>`{fsharp} in the calling scope.
+| Operation | CE descriptor | Behaviour |
+| --- | --- | --- |
+| `titles.Keys`{fsharp} / `Projection.keys titles`{fsharp} (`'K[]`{fsharp}), `titles.Count`{fsharp} | `Projection.keys titles`{fsharp} | Tracked read of membership and order alone (ignores per-row value edits). |
+| `titles.Get key`{fsharp} / `Projection.get key titles`{fsharp} (`'V`{fsharp}) | `Projection.at key titles`{fsharp} | Tracked read of `key`{fsharp}'s row; raises `KeyNotFoundException`{fsharp}, `NotReadyException`{fsharp}, or the row's failure. |
+| `titles.TryGet key`{fsharp} / `Projection.tryGet key titles`{fsharp} (`'V voption`{fsharp}) | `Projection.tryAt key titles`{fsharp} | Returns `ValueSome v`{fsharp} when present or `ValueNone`{fsharp} (tracking `Keys`{fsharp}) when absent; raises on pending/failed rows. |
+| `titles.TryRead key`{fsharp} / `Projection.tryRead key titles`{fsharp} (`Reading<'V voption>`{fsharp}) | `tryRead (Projection.tryAt key titles)`{fsharp} | Non-throwing tracked read returning `Ready (ValueSome v)`{fsharp}, `Ready ValueNone`{fsharp}, `Pending`{fsharp}, or `Failed ex`{fsharp}. |
+| `titles.Snapshot`{fsharp}, `AnyPending`{fsharp}, `PendingKeys`{fsharp}, `AsObservableCollection ()`{fsharp} | — | Untracked settled `IReadOnlyDictionary<'K, 'V>`{fsharp}, pending summaries, and `.NET` `ObservableCollection<'V>`{fsharp} adapter. |
 *)
 let titleCount = memo { let! ks = Projection.keys titles in return ks.Length }
 
@@ -230,7 +231,7 @@ sortChanges keyDelta, sortChanges valueDelta, titles.ChangedSince seenVersion
 ([(1, Removed); (5, Added)], [(1, Removed); (2, Changed); (5, Added)], ValueSome struct (2, 1, 2))
 ```
 
-`KeysVersion`{fsharp} and `ChangedSince version`{fsharp} expose the single changed index window `ValueSome struct (start, previousEnd, end)`{fsharp} in $O(1)$ after a pass (`ValueNone`{fsharp} if more than one pass intervened). For measured instruction counts across commits, see [Benchmarks → Projections](../benchmarks/projections.md#ci-instruction-counts).
+`KeysVersion`{fsharp} and `ChangedSince version`{fsharp} expose the single changed index window `ValueSome struct (start, previousEnd, end)`{fsharp} in $O(1)$ after a pass (`ValueNone`{fsharp} if more than one pass intervened). For measured instruction counts across commits, see [Benchmarks → Projections](../benchmarks/projections.md).
 
 [^row-retire]: [`unlink_active_removes_child`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#unlink_active_removes_child), [`owner_links_active_mid_unlink_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Collections.html#owner_links_active_mid_unlink_spec), [`notify_removed_wakes_observers`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#notify_removed_wakes_observers), [`dispose_reverse_order`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#dispose_reverse_order).
 [^pass-before-effect]: [`pass_runs_before_effect`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#pass_runs_before_effect), [`run_passes_returns_clean`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#run_passes_returns_clean).

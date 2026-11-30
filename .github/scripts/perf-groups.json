@@ -1,9 +1,9 @@
 {
-  "signals": ["chain", "cutoff", "batch"],
+  "signals": ["chain", "cutoff", "batch", "timed-"],
   "memos": ["chain", "shape-diamond", "select", "memotable-"],
-  "effects": ["work-", "mvu-dispatch", "editable-", "derive-", "shape-dynamic"],
+  "effects": ["update", "work-", "mvu-dispatch", "editable-", "derive-", "shape-dynamic"],
   "lifetimes": ["create", "dispose"],
-  "projections": ["project-", "keyed-"],
+  "projections": ["project-", "keyed-", "app-"],
   "suspension": ["flight", "fail-recompute", "async-"],
   "streams": ["stream-"]
 }

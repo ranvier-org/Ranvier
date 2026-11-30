@@ -42,12 +42,12 @@ let roomCount (room: Signal<string>) (openRoom: string -> CancellationToken -> C
 - **Phase-1 key stability:** an equal key, or a transient `Pending`{fsharp} / `Failed`{fsharp} key read, keeps the active stream subscription open and accumulating; an unequal settled key cancels `stream.cancellationToken`{fsharp} and starts fresh from `seed`{fsharp} on demand.
 - **Built-in `StreamSource`{fsharp} adapters:**
   - `StreamSource.create (fun sink ct -> task { ... sink.Next x } :> Task)`{fsharp} — custom push producer.
-  - `StreamSource.ofAsyncEnumerable`{fsharp} (.NET `IAsyncEnumerable<'T>`{fsharp}), `StreamSource.ofChannel`{fsharp} (`net10.0` `ChannelReader<'T>`{fsharp}), `StreamSource.ofObservable`{fsharp} (`IObservable<'T>`{fsharp}), and `StreamSource.ofAsyncIterable`{fsharp} ([Fable](../fable/index.md) JS async iterables).
-- **Combinators & disposal:** `StreamMemo.map`{fsharp}, `map2`{fsharp}, `zip`{fsharp}, `bind`{fsharp}, and `bindFold`{fsharp} compose downstream nodes. Disposing a pending `StreamMemo`{fsharp} cancels its token and settles readers with `ObjectDisposedException`{fsharp}. See [Benchmarks → Streams](../benchmarks/streams.md#ci-instruction-counts).
+  - `StreamSource.ofAsyncEnumerable`{fsharp} (.NET `IAsyncEnumerable<'T>`{fsharp}), `StreamSource.ofChannel`{fsharp} (`net10.0` `ChannelReader<'T>`{fsharp}), `StreamSource.ofObservable`{fsharp} (`IObservable<'T>`{fsharp}), and `StreamSource.ofAsyncIterable`{fsharp} ([Fable](fable.md) JS async iterables).
+- **Combinators & disposal:** `StreamMemo.map`{fsharp}, `map2`{fsharp}, `zip`{fsharp}, `bind`{fsharp}, and `bindFold`{fsharp} compose downstream nodes. Disposing a pending `StreamMemo`{fsharp} cancels its token and settles readers with `ObjectDisposedException`{fsharp}. See [Benchmarks → Streams](../benchmarks/streams.md).
 
 ## Threads
 
-Under .NET's default `ThreadAffinity.Guarded`{fsharp}, the thread that constructs `new Graph ()`{fsharp} owns it (`guarded_enter_iff_owner`, ~`22 ns` thread-ID check, `0 B`). Any direct `sig.Value <- v`{fsharp}, `batch`{fsharp}, node creation, or stale pull from another thread raises `InvalidOperationException`{fsharp} before mutating graph state. Under [Fable](../fable/index.md), JavaScript is single-threaded: `IsOnGraphThread`{fsharp} is `true`{fsharp} and `Dispatch`{fsharp} runs inline.
+Under .NET's default `ThreadAffinity.Guarded`{fsharp}, the thread that constructs `new Graph ()`{fsharp} owns it (`guarded_enter_iff_owner`, ~`22 ns` thread-ID check, `0 B`). Any direct `sig.Value <- v`{fsharp}, `batch`{fsharp}, node creation, or stale pull from another thread raises `InvalidOperationException`{fsharp} before mutating graph state. Under [Fable](fable.md), JavaScript is single-threaded: `IsOnGraphThread`{fsharp} is `true`{fsharp} and `Dispatch`{fsharp} runs inline.
 
 Off-thread producers choose between **coalescing** and **FIFO ordering**:
 

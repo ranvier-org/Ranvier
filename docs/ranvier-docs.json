@@ -82,7 +82,8 @@
             "guide/index.md",
             "guide/getting-started.md",
             "guide/csharp.md",
-            "guide/blazor-server.md"
+            "guide/blazor-server.md",
+            "guide/fable.md"
           ]
         },
         {
@@ -123,17 +124,12 @@
         {
           "section": "Diagnostics & reference",
           "items": [
+            "guide/tooling.md",
             "guide/tracing-and-journal.md",
             "guide/signal-maps.md",
             "guide/troubleshooting.md"
           ]
         }
-      ]
-    },
-    {
-      "title": "Fable",
-      "items": [
-        "fable/index.md"
       ]
     },
     {

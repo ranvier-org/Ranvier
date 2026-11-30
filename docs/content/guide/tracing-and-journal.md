@@ -11,15 +11,16 @@ Ranvier pairs two complementary diagnostic mechanisms:
 
 ## Enabling traced builds
 
-Debug source builds enable tracing by default; Release builds compile it out unless `-p:RanvierTrace=true` is passed. From NuGet, swap between `Ranvier` and `Ranvier.Traced` (and matching `.Traced` variants for `Ranvier.CSharp`, `Ranvier.Elmish`, `Ranvier.Query`, `Ranvier.Wire`, `Ranvier.Dom`) behind an MSBuild condition:
+Debug source builds enable tracing by default; Release builds compile it out unless `-p:RanvierTrace=true` is passed. From NuGet, define `$(RanvierSuffix)` once so `.Traced` is appended dynamically across every `Ranvier*` package (`Ranvier`, `Ranvier.CSharp`, `Ranvier.Elmish`, `Ranvier.Query`, `Ranvier.Wire`, `Ranvier.Dom`, `Fable.Ranvier.Dom`) without duplicating `<PackageReference>` items:
 
 ```xml
-<PropertyGroup Condition="'$(RanvierTrace)' == 'true'">
-    <DefineConstants>$(DefineConstants);RANVIER_TRACE</DefineConstants>
+<PropertyGroup>
+    <RanvierTrace Condition="'$(RanvierTrace)' == '' and '$(Configuration)' == 'Debug'">true</RanvierTrace>
+    <RanvierSuffix Condition="'$(RanvierTrace)' == 'true'">.Traced</RanvierSuffix>
+    <DefineConstants Condition="'$(RanvierTrace)' == 'true'">$(DefineConstants);RANVIER_TRACE</DefineConstants>
 </PropertyGroup>
 <ItemGroup>
-    <PackageReference Include="Ranvier" Condition="'$(RanvierTrace)' != 'true'" />
-    <PackageReference Include="Ranvier.Traced" Condition="'$(RanvierTrace)' == 'true'" />
+    <PackageReference Include="Ranvier$(RanvierSuffix)" Version="0.2.6" />
 </ItemGroup>
 ```
 
@@ -210,7 +211,7 @@ qty.Value <- 3
 quote.Settle 10
 ```
 
-- **External vs derived vs produced:** writes/settles inside memos, effects, synchronous `Mvu`{fsharp} updates, or `Journal.derived`{fsharp} are *derived* and not recorded. Inputs arriving from outside computations record `Origin = External`{fsharp}. Async continuations started by `Mvu`{fsharp} commands, .NET effect continuations, or `Journal.work`{fsharp} + `Journal.produce`{fsharp} (required under [Fable](../fable/index.md) where `AsyncLocal`{fsharp} is absent; name startup tasks with `Journal.name`{fsharp}) record `Origin = Produced (started, index, call)`{fsharp}.
+- **External vs derived vs produced:** writes/settles inside memos, effects, synchronous `Mvu`{fsharp} updates, or `Journal.derived`{fsharp} are *derived* and not recorded. Inputs arriving from outside computations record `Origin = External`{fsharp}. Async continuations started by `Mvu`{fsharp} commands, .NET effect continuations, or `Journal.work`{fsharp} + `Journal.produce`{fsharp} (required under [Fable](fable.md) where `AsyncLocal`{fsharp} is absent; name startup tasks with `Journal.name`{fsharp}) record `Origin = Produced (started, index, call)`{fsharp}.
 - **Keys & codecs:** register replayable inputs with `Journal.key`{fsharp} (signals), `Journal.keySource`{fsharp} (`AsyncSource`{fsharp} — `AsyncMemo`{fsharp} flights are derived from their inputs), `Mvu.journal`{fsharp}, or `Journal.messages`{fsharp} + `Journal.recordMessage`{fsharp}. Share codecs across .NET and Fable with `Ranvier.Wire` ([Wire transport](integrations.md#wire-transport)). Unkeyed external writes record `NonReplayable`{fsharp} and halt replay if reached.
 
 Replay recorded entries into a freshly constructed matching target graph on its owning thread:

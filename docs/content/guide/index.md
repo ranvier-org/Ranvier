@@ -11,22 +11,32 @@ A node waiting on an async dependency is **pending** (`Reading<'T>.Pending`{fsha
 
 ## Choose a starting point
 
-- **Setup & first graph:** [Getting started](getting-started.md) covers NuGet packages, `.Traced` variants, Native AOT, your first `Ranvier.CE`{fsharp} graph, and runnable examples. For a desktop workflow comparison, see [Ranvier or Adaptive for a desktop app?](../blog/desktop-adaptive.md).
-- **C# & Blazor:** [C#](csharp.md) covers `Ranvier.CSharp` delegates, LINQ combinators, XAML `ReactiveBindings`{fsharp}, and `ReactiveCommand`{fsharp}; [Blazor Server](blazor-server.md) covers `ThreadAffinity.Serialised`{fsharp} circuits. For JavaScript differences, see [Fable](../fable/index.md).
-- **Core concepts:** [Lifetimes](lifetimes.md) (`Graph`{fsharp}, `Owner`{fsharp}, `root`{fsharp}, `cleanup`{fsharp}), [Signals](signals.md) (`Signal`{fsharp}, `ReadOnlySignal`{fsharp}, `SignalPort`{fsharp}), [Memos and computation expressions](memos-and-ce.md), [Memo tables](memo-tables.md), [Effects and bindings](effects-and-bindings.md), [Editable values and forms](editable-and-forms.md), and [Equality and timing](equality-and-timing.md).
-- **Async, streams & threading:** [Async and boundaries](async-and-boundaries.md), [Streams and threading](streams-and-threading.md), and [Testing](testing.md).
-- **Collections:** [Collections](collections.fsx), [Collection views and aggregates](collection-views-and-aggregates.fsx), and [Lookups and selectors](lookups-and-selectors.fsx).
-- **Extensions:** [Queries and mutations](queries.md) (`Ranvier.Query`) and [Integrations](integrations.md) (`Ranvier.Elmish`, `Ranvier.Dom`, `Ranvier.Wire`, `Ranvier.Mcp`).
-- **Diagnostics:** [Tracing and journal](tracing-and-journal.md), [Signal maps](signal-maps.md), and [Troubleshooting](troubleshooting.md).
+<div class="rv-cards">
+<a class="rv-card" href="/Ranvier/guide/getting-started/"><strong class="rv-card__title">Getting started</strong><p>Install NuGet packages, configure conditional <code>.Traced</code> builds with <code>$(RanvierSuffix)</code>, build your first <code>Ranvier.CE</code> graph, and run examples.</p></a>
+<a class="rv-card" href="/Ranvier/guide/csharp/"><strong class="rv-card__title">C# and XAML</strong><p>Use <code>Ranvier.CSharp</code> delegates, LINQ operators, <code>INotifyPropertyChanged</code> / <code>INotifyDataErrorInfo</code> view models, and <code>ReactiveCommand</code>.</p></a>
+<a class="rv-card" href="/Ranvier/guide/blazor-server/"><strong class="rv-card__title">Blazor Server</strong><p>Bind per-circuit graphs safely across render turns and thread-pool continuations with <code>ThreadAffinity.Serialised</code>.</p></a>
+<a class="rv-card" href="/Ranvier/guide/fable/"><strong class="rv-card__title">Fable (JavaScript)</strong><p>Compile the shared F# engine to JavaScript with <code>dotnet fickl</code> and review promise, microtask, and equality differences from .NET.</p></a>
+<a class="rv-card" href="/Ranvier/guide/tooling/"><strong class="rv-card__title">Editor tooling &amp; analyzers</strong><p>Run the declaration-incremental <code>ranvierautocomplete</code> LSP in Ionide with static reactive graph hints, <code>Ranvier.Analyzers</code>, and <code>rfs</code>.</p></a>
+</div>
+
+| Section | Guides |
+| --- | --- |
+| **Core concepts** | [Lifetimes](lifetimes.md) · [Signals](signals.md) · [Memos and CE](memos-and-ce.md) · [Memo tables](memo-tables.md) · [Effects and bindings](effects-and-bindings.md) · [Editable and forms](editable-and-forms.md) · [Equality and timing](equality-and-timing.md) |
+| **Async, streams & threading** | [Async and boundaries](async-and-boundaries.md) · [Streams and threading](streams-and-threading.md) · [Testing](testing.md) |
+| **Collections** | [Collections](collections.fsx) · [Collection views and aggregates](collection-views-and-aggregates.fsx) · [Lookups and selectors](lookups-and-selectors.fsx) |
+| **Extensions** | [Queries and mutations](queries.md) · [Integrations](integrations.md) (`Elmish`, `Dom`, `Wire`, `Mcp`) |
+| **Diagnostics & reference** | [Editor tooling and analyzers](tooling.md) · [Tracing and journal](tracing-and-journal.md) · [Signal maps](signal-maps.md) · [Troubleshooting](troubleshooting.md) |
 
 ## Decision matrices
 
-Not sure which primitive fits your state shape? Jump straight to one of the three comparison tables:
+Jump straight to the side-by-side comparison table for your state shape:
 
-1. [Single-value & async primitives](editable-and-forms.md#choosing-a-single-value-or-async-primitive) — `Signal`{fsharp}, `ReadOnlySignal`{fsharp}, `Memo`{fsharp}, `Editable`{fsharp} vs `Draft`{fsharp}, `AsyncSource`{fsharp}, `AsyncMemo`{fsharp}, `StreamMemo`{fsharp}, `Timed`{fsharp}, and `Boundary`{fsharp}.
-2. [Keyed & collection primitives](collections.fsx#choosing-a-keyed-or-collection-primitive) — `KeyedCollection`{fsharp}, `Projection`{fsharp} + `row`{fsharp}, `Lookup`{fsharp} / `Selector`{fsharp}, `MemoTable`{fsharp}, and `Ranvier.Query`.
-3. [Cross-thread & cross-graph primitives](streams-and-threading.md#choosing-a-cross-thread-or-cross-graph-primitive) — `SignalPort`{fsharp}, `bridge`{fsharp}, `bindSignalTo`{fsharp} / `bindMemoTo`{fsharp}, `Graph.Dispatch`{fsharp} / `dispatch`{fsharp}, and `AsyncSource.Settle`{fsharp}.
+| Decision matrix | Question it answers |
+| --- | --- |
+| [Single-value & async primitives](editable-and-forms.md#choosing-a-single-value-or-async-primitive) | When to pick a signal, read-only handle, memo, editable/draft field, async memo, stream, timed node, or boundary |
+| [Keyed & collection primitives](collections.fsx#choosing-a-keyed-or-collection-primitive) | When to pick `KeyedCollection`{fsharp}, `Projection`{fsharp} + `row`{fsharp}, `Lookup`{fsharp} / `Selector`{fsharp}, `MemoTable`{fsharp}, or `Ranvier.Query` |
+| [Cross-thread & cross-graph primitives](streams-and-threading.md#choosing-a-cross-thread-or-cross-graph-primitive) | When to pick `SignalPort`{fsharp}, `bridge`{fsharp}, `bindSignalTo`{fsharp} / `bindMemoTo`{fsharp}, `Graph.Dispatch`{fsharp}, or `AsyncSource.Settle`{fsharp} |
 
 ## Ecosystem
 
-Architecture, scheduling invariants, and formal proofs are documented under [Concepts](../concepts/index.md) and [Ecosystem](../concepts/ecosystem.md). Sibling repositories host [Views](https://ranvier-org.github.io/Ranvier.View/), [Typed CSS](https://ranvier-org.github.io/Ranvier.Css/), [Persistence](https://ranvier-org.github.io/Ranvier.Persistence/), and [Multi-core DAGs](https://github.com/ranvier-org/Ranvier.Dag).
+Architecture, scheduling invariants, and formal proofs are documented under [Concepts](../concepts/index.md) and [Ecosystem](../concepts/ecosystem.md) (for a desktop comparison, see [Ranvier or Adaptive for a desktop app?](../blog/desktop-adaptive.md)). Sibling repositories host [Views](https://ranvier-org.github.io/Ranvier.View/), [Typed CSS](https://ranvier-org.github.io/Ranvier.Css/), [Persistence](https://ranvier-org.github.io/Ranvier.Persistence/), and [Multi-core DAGs](https://github.com/ranvier-org/Ranvier.Dag).
