@@ -35,13 +35,13 @@ Sources sit on the left and observers on the right; edges point from read source
 
 | Mark | Node |
 | --- | --- |
-| Solid circle | `Signal` (flashes on direct write or coalesced `SignalPort` drain) |
-| Dashed circle | `AsyncSource` or `AsyncMemo` |
-| Rounded rectangle | `Memo`, `Boundary`, or `Projection` |
-| Box with header + key rows | Expanded `Projection`, `Lookup`, or `MemoTable` (`peer · name` caption on peer graphs) |
-| Thick rounded rectangle | `Timed` (`debounce` or `throttle*`) |
-| Dashed rounded rectangle | `StreamMemo` |
-| Diamond | `Effect`, `Binding`, or `bridge` (with a dashed outgoing link to its target signal) |
+| Solid circle | `Signal`{fsharp} (flashes on direct write or coalesced `SignalPort`{fsharp} drain) |
+| Dashed circle | `AsyncSource`{fsharp} or `AsyncMemo`{fsharp} |
+| Rounded rectangle | `Memo`{fsharp}, `Boundary`{fsharp}, or `Projection`{fsharp} |
+| Box with header + key rows | Expanded `Projection`{fsharp}, `Lookup`{fsharp}, or `MemoTable`{fsharp} (`peer · name` caption on peer graphs) |
+| Thick rounded rectangle | `Timed`{fsharp} (`debounce`{fsharp} or `throttle*`{fsharp}) |
+| Dashed rounded rectangle | `StreamMemo`{fsharp} |
+| Diamond | `Effect`{fsharp}, `Binding`{fsharp}, or `bridge`{fsharp} (with a dashed outgoing link to its target signal) |
 
 | Look | State |
 | --- | --- |
@@ -52,9 +52,9 @@ Sources sit on the left and observers on the right; edges point from read source
 | Red outline and value | Failed (value shows the error message) |
 | Dashed thick outline, `◷` caption | Timed admission window open; value above stays the published output |
 | Doubled outline | Stream is open |
-| Dashed key row (`–` or `⌗<stamp>`) | Evicted `MemoTable` slot (`⌗<stamp>` retains its stamp for cutoff) |
+| Dashed key row (`–` or `⌗<stamp>`) | Evicted `MemoTable`{fsharp} slot (`⌗<stamp>` retains its stamp for cutoff) |
 
-A dot travelling an edge is a staleness mark (bright when the source's value moved). Hover or focus any node for its path, state, residency/timing details, and run count; click or press Enter to view its `Trace.why` cause chain. Try timed windows in [Equality and timing](equality-and-timing.md#watch-admission-on-the-signal-map).
+A dot travelling an edge is a staleness mark (bright when the source's value moved). Hover or focus any node for its path, state, residency/timing details, and run count; click or press Enter to view its `Trace.why`{fsharp} cause chain. Try timed windows in [Equality and timing](equality-and-timing.md#watch-admission-on-the-signal-map).
 
 ## Timelines and replays
 
@@ -130,7 +130,7 @@ controls [
 
 ## Writing a map
 
-A `fsharp map` fence opens `Ranvier`, `Ranvier.CE`, and `Ranvier.Docs.Maps` automatically and ends with `controls [ ... ]`. Top-level bindings created with `signal`, `memo`, `memoTable`, `asyncMemo`, `stream`, `boundary`, `editable`, `draft`, `effect` / `bridge` (with `node`), `create*`, `debounce*` / `throttle*`, and `Projection.*` aggregates automatically receive their binding's name; use `Trace.named "name" (fun () -> ...)` inside callbacks.
+A `fsharp map` fence opens `Ranvier`{fsharp}, `Ranvier.CE`{fsharp}, and `Ranvier.Docs.Maps`{fsharp} automatically and ends with `controls [ ... ]`{fsharp}. Top-level bindings created with `signal`{fsharp}, `memo`{fsharp}, `memoTable`{fsharp}, `asyncMemo`{fsharp}, `stream`{fsharp}, `boundary`{fsharp}, `editable`{fsharp}, `draft`{fsharp}, `effect`{fsharp} / `bridge`{fsharp} (with `node`{fsharp}), `create*`{fsharp}, `debounce*`{fsharp} / `throttle*`{fsharp}, and `Projection.*`{fsharp} aggregates automatically receive their binding's name; use `Trace.named "name" (fun () -> ...)`{fsharp} inside callbacks.
 
 :::details Map fence options
 
@@ -138,7 +138,7 @@ A `fsharp map` fence opens `Ranvier`, `Ranvier.CE`, and `Ranvier.Docs.Maps` auto
 | --- | --- |
 | `timeline` / `replay` | Adds Play/Step/scrub bar; `replay` pre-records every control in order. |
 | `speed=` | Initial playback multiplier from `0.25` to `4` (default `1`). |
-| `policy=` | Graph `FlightPolicy`: `cancel-previous` (default), `keep-latest`, `queue`, `finish-current`, `drop`, `drop-while-pending`. |
+| `policy=` | Graph `FlightPolicy`{fsharp}: `cancel-previous` (default), `keep-latest`, `queue`, `finish-current`, `drop`, `drop-while-pending`. |
 | `groups=` | Collection display: `expand` (default box with key rows) or `collapse` (single node). |
 | `code=`, `code-max-height=` | Initial disclosure state (`open` or `collapsed`) and max CSS height (e.g. `24rem`). |
 | `id=`, `show=` | Explicit host id, and whether to display `both` (default), `output`, `inline`, or `code`. |
@@ -147,14 +147,14 @@ A `fsharp map` fence opens `Ranvier`, `Ranvier.CE`, and `Ranvier.Docs.Maps` auto
 
 ### Controls
 
-- `controls [ ... ]`: ordered list of interactive widgets and replay steps.
-- `button label action`: runs `action` on click and once in a replay.
-- `sliderSignal label (min, max) sig replay`, `numberSignal label sig replay`, `textSignal label sig replay`, `toggleSignal label sig replay`: bind directly to a `Signal<_>` via `Peek` (adding no graph observer edges; numbers and text commit on Enter or blur).
-- `slider`, `number`, `text`, `toggle`: callback variants `(label ... start replay set)` for computed writes such as collection edits.
-- `Desk<'T>(?queued)`: mock async service (`Quote`, `Settle`, `Fail`, `SettleNewest`, `FailNewest`, `Pending`).
-- `Feed<'T>()`: mock stream source (`Source`, `Push`, `Burst`, `Complete`, `Fail`; see [Streams](streams-and-threading.md#streams)).
-- `MapClock()`: deterministic manual `TimedClock` (`clock.Advance ms`).
-- `peerGraph "name"` and `OffThread()`: `peerGraph` registers a secondary traced `Graph` whose nodes carry `name ·` captions and merge into the timeline (for cross-graph `bridge` / `SignalPort` maps); `OffThread().Run(fun () -> ...)` simulates off-thread producers and pumps queued inbox drains.
+- `controls [ ... ]`{fsharp}: ordered list of interactive widgets and replay steps.
+- `button label action`{fsharp}: runs `action`{fsharp} on click and once in a replay.
+- `sliderSignal label (min, max) sig replay`{fsharp}, `numberSignal label sig replay`{fsharp}, `textSignal label sig replay`{fsharp}, `toggleSignal label sig replay`{fsharp}: bind directly to a `Signal<_>`{fsharp} via `Peek`{fsharp} (adding no graph observer edges; numbers and text commit on Enter or blur).
+- `slider`{fsharp}, `number`{fsharp}, `text`{fsharp}, `toggle`{fsharp}: callback variants `(label ... start replay set)`{fsharp} for computed writes such as collection edits.
+- `Desk<'T>(?queued)`{fsharp}: mock async service (`Quote`{fsharp}, `Settle`{fsharp}, `Fail`{fsharp}, `SettleNewest`{fsharp}, `FailNewest`{fsharp}, `Pending`{fsharp}).
+- `Feed<'T>()`{fsharp}: mock stream source (`Source`{fsharp}, `Push`{fsharp}, `Burst`{fsharp}, `Complete`{fsharp}, `Fail`{fsharp}; see [Streams](streams-and-threading.md#streams)).
+- `MapClock()`{fsharp}: deterministic manual `TimedClock`{fsharp} (`clock.Advance ms`{fsharp}).
+- `peerGraph "name"`{fsharp} and `OffThread()`{fsharp}: `peerGraph`{fsharp} registers a secondary traced `Graph`{fsharp} whose nodes carry `name ·` captions and merge into the timeline (for cross-graph `bridge`{fsharp} / `SignalPort`{fsharp} maps); `OffThread().Run(fun () -> ...)`{fsharp} simulates off-thread producers and pumps queued inbox drains.
 
 ### Bound inputs
 
@@ -195,7 +195,7 @@ controls [
 
 ### Explain and check a replay
 
-Pipe a control into `describe "caption"` to display step captions during playback, and `expect "message" (fun () -> ...)` (using `Peek` so lazy memos stay unforced) to verify invariants under Node.js during the docs build:
+Pipe a control into `describe "caption"`{fsharp} to display step captions during playback, and `expect "message" (fun () -> ...)`{fsharp} (using `Peek`{fsharp} so lazy memos stay unforced) to verify invariants under Node.js during the docs build:
 
 ```fsharp map replay speed=0.5 code=collapsed
 let count = createSignal 1
@@ -229,7 +229,7 @@ controls [
 ]
 ```
 
-Nodes allocated inside a `createProjectionWith` per-key factory sit beside their key's row:
+Nodes allocated inside a `createProjectionWith`{fsharp} per-key factory sit beside their key's row:
 
 ```fsharp map timeline
 let desk = Desk<int>(queued = true)
@@ -247,7 +247,7 @@ controls [
 ]
 ```
 
-Pointwise `Lookup` and `createSelector` rows mark only the keys affected by a transition:
+Pointwise `Lookup`{fsharp} and `createSelector`{fsharp} rows mark only the keys affected by a transition:
 
 ```fsharp map timeline
 let selected = createSignal 1
@@ -280,7 +280,7 @@ controls [
 
 :::details Build a SignalMap component directly
 
-`SignalMap` (and `SignalMapWithSpeed speed`) returns a `Ranvier.View` `Component<unit>` rendered on the server and hydrated in the browser via `fsharp ranvier render=...`:
+`SignalMap`{fsharp} (and `SignalMapWithSpeed speed`{fsharp}) returns a `Ranvier.View` `Component<unit>`{fsharp} rendered on the server and hydrated in the browser via `fsharp ranvier render=...`:
 
 ```fsharp ranvier render=Thermo.Thermometer
 module Thermo =
@@ -342,4 +342,4 @@ let mounted = MapMount.body map
 
 ## Limits and next steps
 
-Keep scenarios compact (~10 nodes): layout uses longest-path layering without edge-crossing minimisation, initial signal values appear on first write, values truncate at 16 characters (full text on hover), and Fable reference equality applies to `decimal`, `DateTime`, and structs (see [Fable](../fable/index.md)). Continue with [Tracing and journal](tracing-and-journal.md) and [Async and boundaries](async-and-boundaries.md).
+Keep scenarios compact (~10 nodes): layout uses longest-path layering without edge-crossing minimisation, initial signal values appear on first write, values truncate at 16 characters (full text on hover), and Fable reference equality applies to `decimal`{fsharp}, `DateTime`{fsharp}, and structs (see [Fable](../fable/index.md)). Continue with [Tracing and journal](tracing-and-journal.md) and [Async and boundaries](async-and-boundaries.md).

@@ -20,18 +20,18 @@ Ranvier separates collection membership and order from individual row values so 
 
 | Primitive | Key space & ownership | Update & read cost | Retention & lifetime | Guide |
 | --- | --- | --- | --- | --- |
-| `MemoTable<'K, 'V>` (`memoTable`) | Open, large, or recursive key space; pull-only lazy slots | $O(1)$ amortized hit; per-slot reactive dependencies | Bounded weighted LRU payload eviction + `stamp` cutoff; `maxDormant` slot cap | [Memo tables](memo-tables.md) |
-| `Lookup<'K, bool>` (`createSelector`) | Single active key `'K` over open key queries | $O(1)$ `2`-key flip (old and new key only); $O(1)$ per-key read | Lazy cells for observed keys only (`0` unobserved retention) | [Lookups and selectors](lookups-and-selectors.fsx) |
-| `Lookup<'K, 'V>` (`createLookup`) | Shared state memo queried by key via `affected prev next` | $O(\text{affected})$ push invalidation; $O(1)$ per-key read | Lazy cells for observed keys only (`0` unobserved retention) | [Lookups and selectors](lookups-and-selectors.fsx) |
-| `KeyedCollection<'K, 'V>` (`createKeyedCollection`) | Imperatively mutated finite map in insertion order | $O(1)$ `AddOrUpdate` / `Remove` per key without list copying | Retains all present keys until `Remove`, `Clear`, or `Dispose` | This page |
-| `Projection<'K, 'V>` (`createProjection`, `store.Rows` + `row { ... }`) | Derived reactive map over finite keys (or slots) | $O(\Delta)$ key diff or $O(1)$ per-row recompute | `createProjectionWith` / `Projection.mapWith` own one child scope per live key | This page |
-| `Projection` views & aggregates (`filter`, `sortBy`, `sumBy`, `tryMinBy`, `foldGroup`) | Derived views and `Memo<'S>` reductions over a `Projection` | $O(1)$ inverse-group updates; $O(\log N)$ Fenwick rank splice & tournament extremes | Owned by the creating scope (or per-group scope in `Grouping.aggregate`) | [Collection views and aggregates](collection-views-and-aggregates.fsx) |
+| `MemoTable<'K, 'V>`{fsharp} (`memoTable`{fsharp}) | Open, large, or recursive key space; pull-only lazy slots | $O(1)$ amortized hit; per-slot reactive dependencies | Bounded weighted LRU payload eviction + `stamp`{fsharp} cutoff; `maxDormant`{fsharp} slot cap | [Memo tables](memo-tables.md) |
+| `Lookup<'K, bool>`{fsharp} (`createSelector`{fsharp}) | Single active key `'K`{fsharp} over open key queries | $O(1)$ `2`-key flip (old and new key only); $O(1)$ per-key read | Lazy cells for observed keys only (`0` unobserved retention) | [Lookups and selectors](lookups-and-selectors.fsx) |
+| `Lookup<'K, 'V>`{fsharp} (`createLookup`{fsharp}) | Shared state memo queried by key via `affected prev next`{fsharp} | $O(\text{affected})$ push invalidation; $O(1)$ per-key read | Lazy cells for observed keys only (`0` unobserved retention) | [Lookups and selectors](lookups-and-selectors.fsx) |
+| `KeyedCollection<'K, 'V>`{fsharp} (`createKeyedCollection`{fsharp}) | Imperatively mutated finite map in insertion order | $O(1)$ `AddOrUpdate`{fsharp} / `Remove`{fsharp} per key without list copying | Retains all present keys until `Remove`{fsharp}, `Clear`{fsharp}, or `Dispose`{fsharp} | This page |
+| `Projection<'K, 'V>`{fsharp} (`createProjection`{fsharp}, `store.Rows`{fsharp} + `row { ... }`{fsharp}) | Derived reactive map over finite keys (or slots) | $O(\Delta)$ key diff or $O(1)$ per-row recompute | `createProjectionWith`{fsharp} / `Projection.mapWith`{fsharp} own one child scope per live key | This page |
+| `Projection`{fsharp} views & aggregates (`filter`{fsharp}, `sortBy`{fsharp}, `sumBy`{fsharp}, `tryMinBy`{fsharp}, `foldGroup`{fsharp}) | Derived views and `Memo<'S>`{fsharp} reductions over a `Projection`{fsharp} | $O(1)$ inverse-group updates; $O(\log N)$ Fenwick rank splice & tournament extremes | Owned by the creating scope (or per-group scope in `Grouping.aggregate`{fsharp}) | [Collection views and aggregates](collection-views-and-aggregates.fsx) |
 
 ## Editable keyed collections
 
-Use `createKeyedCollection keyOf` when updates arrive one key at a time. Each live key holds an intrusive doubly-linked node and row signal: `AddOrUpdate value` updates an existing key in $O(1)$ without scanning or copying a list, or appends a new key at the tail. `Remove key` unlinks a key in $O(1)$ and returns whether it was present, `Clear ()` retires all rows, `Edit` batches synchronous mutations into one flush, and `Dispose ()` releases all rows and resets delta readers to empty.
+Use `createKeyedCollection keyOf`{fsharp} when updates arrive one key at a time. Each live key holds an intrusive doubly-linked node and row signal: `AddOrUpdate value`{fsharp} updates an existing key in $O(1)$ without scanning or copying a list, or appends a new key at the tail. `Remove key`{fsharp} unlinks a key in $O(1)$ and returns whether it was present, `Clear ()`{fsharp} retires all rows, `Edit`{fsharp} batches synchronous mutations into one flush, and `Dispose ()`{fsharp} releases all rows and resets delta readers to empty.
 
-Its `.Rows` property is a `Projection<'K, 'V>` supporting every [view and aggregate](collection-views-and-aggregates.fsx). For direct or CE reads, use `KeyedCollection.get`, `KeyedCollection.tryGet` (`'V voption`), `KeyedCollection.tryRead` (`Reading<'V voption>`), `KeyedCollection.at`, `KeyedCollection.tryAt`, and `KeyedCollection.keys`:
+Its `.Rows`{fsharp} property is a `Projection<'K, 'V>`{fsharp} supporting every [view and aggregate](collection-views-and-aggregates.fsx). For direct or CE reads, use `KeyedCollection.get`{fsharp}, `KeyedCollection.tryGet`{fsharp} (`'V voption`{fsharp}), `KeyedCollection.tryRead`{fsharp} (`Reading<'V voption>`{fsharp}), `KeyedCollection.at`{fsharp}, `KeyedCollection.tryAt`{fsharp}, and `KeyedCollection.keys`{fsharp}:
 *)
 type Todo = { Id: int; Title: string }
 
@@ -61,7 +61,7 @@ beforeRemove, afterRemove
 (([|1; 2|], "Review"), ([|1|], "Write"))
 ```
 
-Editing an existing key updates only that row's readers in $O(1)$, and appending a key updates `Keys` without recomputing surviving row memos:
+Editing an existing key updates only that row's readers in $O(1)$, and appending a key updates `Keys`{fsharp} without recomputing surviving row memos:
 *)
 (*** map timeline code=collapsed ***)
 let mapStore =
@@ -88,19 +88,19 @@ controls [
     |> expect "Existing rows stay at 1 and 2 runs." (fun () -> mapTitles.Keys = [| 1; 2; 3; 4 |] && row1Runs = 1 && row2Runs = 2)
 ]
 (**
-When your state lives in an immutable list or array inside a `Signal`, use `Signal.update` with `List.updateBy` or `Array.updateBy` to preserve unchanged element references (returning the original collection reference on a no-op), and use `memo { option ... }` (`createOptionMemo`) when selecting a single `'A option` element on .NET so `Some` wrapper allocation does not wake downstream readers when the inner value is unchanged.
+When your state lives in an immutable list or array inside a `Signal`{fsharp}, use `Signal.update`{fsharp} with `List.updateBy`{fsharp} or `Array.updateBy`{fsharp} to preserve unchanged element references (returning the original collection reference on a no-op), and use `memo { option ... }`{fsharp} (`createOptionMemo`{fsharp}) when selecting a single `'A option`{fsharp} element on .NET so `Some`{fsharp} wrapper allocation does not wake downstream readers when the inner value is unchanged.
 
 ## Projections
 
-A `Projection<'K, 'V>` derives an ordered `Keys` array and one lazy reactive row per key from an upstream sequence:
+A `Projection<'K, 'V>`{fsharp} derives an ordered `Keys`{fsharp} array and one lazy reactive row per key from an upstream sequence:
 
 | Creator | Keyed by | Row evaluation & per-key lifetime |
 | --- | --- | --- |
-| `createProjection keyOf map source` | `keyOf item` | Pure `map item`, re-run when that key's item or a read dependency changes (`0` per-key scope). |
-| `createProjectionWith keyOf factory source` | `keyOf item` | `factory` runs once per added key untracked in a per-key child `Owner` and returns a pure `unit -> 'V` reader (compose with `row { ... }`). |
-| `createProjectionWithOptions ProjectionOptions.CreateFirst ...` | `keyOf item` | Creates added rows before retiring removed rows; rolls back newly created rows in reverse order if a factory throws. |
-| `createProjectionOnce options keyOf factory source` | `keyOf item` | Stores the factory's result once per key without a row memo (for view handles that manage their own bindings). |
-| `createIndexProjection` / `createIndexProjectionWith` | Slot index `int` | Solid-style `indexArray`: the row at slot `i` survives its item changing, and shortening drops trailing slots. |
+| `createProjection keyOf map source`{fsharp} | `keyOf item`{fsharp} | Pure `map item`{fsharp}, re-run when that key's item or a read dependency changes (`0` per-key scope). |
+| `createProjectionWith keyOf factory source`{fsharp} | `keyOf item`{fsharp} | `factory`{fsharp} runs once per added key untracked in a per-key child `Owner`{fsharp} and returns a pure `unit -> 'V`{fsharp} reader (compose with `row { ... }`{fsharp}). |
+| `createProjectionWithOptions ProjectionOptions.CreateFirst ...`{fsharp} | `keyOf item`{fsharp} | Creates added rows before retiring removed rows; rolls back newly created rows in reverse order if a factory throws. |
+| `createProjectionOnce options keyOf factory source`{fsharp} | `keyOf item`{fsharp} | Stores the factory's result once per key without a row memo (for view handles that manage their own bindings). |
+| `createIndexProjection`{fsharp} / `createIndexProjectionWith`{fsharp} | Slot index `int`{fsharp} | Solid-style `indexArray`: the row at slot `i`{fsharp} survives its item changing, and shortening drops trailing slots. |
 
 *)
 let todos =
@@ -123,18 +123,18 @@ titles.Keys, slots.Get 0
 
 ## Identity
 
-`keyOf` determines whether an updated item keeps its row (key by stable ID) or creates a fresh row (key by `id` for unkeyed semantics):
+`keyOf`{fsharp} determines whether an updated item keeps its row (key by stable ID) or creates a fresh row (key by `id`{fsharp} for unkeyed semantics):
 
-- **Pure, structural keys.** Keys compare structurally (`HashIdentity.Structural`) regardless of `GraphOptions.Equality`, while items and row values compare under the graph's [equality policy](equality-and-timing.md). Keep `keyOf` a pure function of the item so passes can skip `keyOf` across unchanged prefix and suffix references; mutating a key field in place instead of publishing a new item can retain the old key.
-- **Unique keys.** Duplicate keys in one pass raise `InvalidOperationException` (also recorded on `Projection.Error` for scheduled passes). Validate untrusted inputs at boundaries with `Projection.ensureUniqueKeys`:
+- **Pure, structural keys.** Keys compare structurally (`HashIdentity.Structural`{fsharp}) regardless of `GraphOptions.Equality`{fsharp}, while items and row values compare under the graph's [equality policy](equality-and-timing.md). Keep `keyOf`{fsharp} a pure function of the item so passes can skip `keyOf`{fsharp} across unchanged prefix and suffix references; mutating a key field in place instead of publishing a new item can retain the old key.
+- **Unique keys.** Duplicate keys in one pass raise `InvalidOperationException`{fsharp} (also recorded on `Projection.Error`{fsharp} for scheduled passes). Validate untrusted inputs at boundaries with `Projection.ensureUniqueKeys`{fsharp}:
 *)
 Projection.ensureUniqueKeys (fun (t: Todo) -> t.Id) todos.Value
 (**
 ## The factory form
 
-`createProjectionWith` separates per-key setup from reactive row reads. The factory runs once per key, untracked, inside a child scope that lives until the key leaves: retiring a key unlinks its scope while preserving sibling order, notifies live readers, and disposes cleanups in reverse acquisition order ([`unlink_active_removes_child`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#unlink_active_removes_child), [`owner_links_active_mid_unlink_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Collections.html#owner_links_active_mid_unlink_spec), [`notify_removed_wakes_observers`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#notify_removed_wakes_observers), [`dispose_reverse_order`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#dispose_reverse_order)).
+`createProjectionWith`{fsharp} separates per-key setup from reactive row reads. The factory runs once per key, untracked, inside a child scope that lives until the key leaves: retiring a key unlinks its scope while preserving sibling order, notifies live readers, and disposes cleanups in reverse acquisition order.[^row-retire]
 
-Return a `row { ... }` computation expression from the factory to fuse the per-key item accessor (`unit -> 'T`) with external `IReactive<'A>` inputs into a zero-node `unit -> 'V` reader:
+Return a `row { ... }`{fsharp} computation expression from the factory to fuse the per-key item accessor (`unit -> 'T`{fsharp}) with external `IReactive<'A>`{fsharp} inputs into a zero-node `unit -> 'V`{fsharp} reader:
 *)
 let tag = signal { return "Todo" }
 let retired = ResizeArray<int>()
@@ -162,19 +162,19 @@ firstBadge, badgedRows.Keys, List.ofSeq retired
 ```
 
 :::warning Factory vs reader rules
-Create owned nodes and `onCleanup` hooks in the factory body, never inside `createProjection`'s `map` or a `row { ... }` reader (which are pure and fail with `InvalidOperationException`). Conversely, read pending async sources inside the `row { ... }` reader rather than synchronously in the one-shot factory body. Note that `createProjectionOnce` omits row memos, so `NewValueReader`, `AsObservableCollection`, view combinators, and value aggregates raise `NotSupportedException` on it; use `createProjectionWith` when rows feed views or aggregates.
+Create owned nodes and `onCleanup`{fsharp} hooks in the factory body, never inside `createProjection`{fsharp}'s `map`{fsharp} or a `row { ... }`{fsharp} reader (which are pure and fail with `InvalidOperationException`{fsharp}). Conversely, read pending async sources inside the `row { ... }`{fsharp} reader rather than synchronously in the one-shot factory body. Note that `createProjectionOnce`{fsharp} omits row memos, so `NewValueReader`{fsharp}, `AsObservableCollection`{fsharp}, view combinators, and value aggregates raise `NotSupportedException`{fsharp} on it; use `createProjectionWith`{fsharp} when rows feed views or aggregates.
 :::
 
 ## Reading a projection
 
 Pointwise reads follow the unified naming across Ranvier's keyed types:
 
-- `titles.Keys` / `Projection.keys titles` (`'K[]`) and `titles.Count`: tracked reads of membership and order alone.
-- `titles.Get key` / `Projection.get key titles` (`'V`): tracked read of that row; raises `KeyNotFoundException` when absent, `NotReadyException` when pending, or the row's exception when failed.
-- `titles.TryGet key` / `Projection.tryGet key titles` (`'V voption`): returns `ValueSome v` when present or `ValueNone` (tracking `Keys`) when absent; still raises on pending or failed rows.
-- `titles.TryRead key` / `Projection.tryRead key titles` (`Reading<'V voption>`): non-throwing tracked read returning `Ready (ValueSome v)`, `Ready ValueNone`, `Pending`, or `Failed ex`.
-- `Projection.at key titles` (`IReactive<'V>`) and `Projection.tryAt key titles` (`IReactive<'V voption>`): pointwise CE descriptors, both compatible with `tryRead` inside `memo`, `effect`, `boundary`, or `row`.
-- `titles.Snapshot`: untracked `IReadOnlyDictionary<'K, 'V>` of settled rows in key order. `AnyPending` and `PendingKeys` summarize pending read rows, and on .NET `AsObservableCollection ()` reconciles an `ObservableCollection<'V>` in the calling scope.
+- `titles.Keys`{fsharp} / `Projection.keys titles`{fsharp} (`'K[]`{fsharp}) and `titles.Count`{fsharp}: tracked reads of membership and order alone.
+- `titles.Get key`{fsharp} / `Projection.get key titles`{fsharp} (`'V`{fsharp}): tracked read of that row; raises `KeyNotFoundException`{fsharp} when absent, `NotReadyException`{fsharp} when pending, or the row's exception when failed.
+- `titles.TryGet key`{fsharp} / `Projection.tryGet key titles`{fsharp} (`'V voption`{fsharp}): returns `ValueSome v`{fsharp} when present or `ValueNone`{fsharp} (tracking `Keys`{fsharp}) when absent; still raises on pending or failed rows.
+- `titles.TryRead key`{fsharp} / `Projection.tryRead key titles`{fsharp} (`Reading<'V voption>`{fsharp}): non-throwing tracked read returning `Ready (ValueSome v)`{fsharp}, `Ready ValueNone`{fsharp}, `Pending`{fsharp}, or `Failed ex`{fsharp}.
+- `Projection.at key titles`{fsharp} (`IReactive<'V>`{fsharp}) and `Projection.tryAt key titles`{fsharp} (`IReactive<'V voption>`{fsharp}): pointwise CE descriptors, both compatible with `tryRead`{fsharp} inside `memo`{fsharp}, `effect`{fsharp}, `boundary`{fsharp}, or `row`{fsharp}.
+- `titles.Snapshot`{fsharp}: untracked `IReadOnlyDictionary<'K, 'V>`{fsharp} of settled rows in key order. `AnyPending`{fsharp} and `PendingKeys`{fsharp} summarize pending read rows, and on .NET `AsObservableCollection ()`{fsharp} reconciles an `ObservableCollection<'V>`{fsharp} in the calling scope.
 *)
 let titleCount = memo { let! ks = Projection.keys titles in return ks.Length }
 
@@ -196,13 +196,13 @@ titleCount.Value, leadTitle.Value, titles.TryGet 99, safeRow2.Value, List.ofSeq 
 (2, "Write the guide", ValueNone, Ready (ValueSome "Review it"), ["Write the guide"; "Review it"])
 ```
 
-A projection with no observers is lazy; once observed, upstream writes schedule passes ahead of woken effects ([`pass_runs_before_effect`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#pass_runs_before_effect), [`run_passes_returns_clean`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#run_passes_returns_clean)).
+A projection with no observers is lazy; once observed, upstream writes schedule passes ahead of woken effects.[^pass-before-effect]
 
 ## Reading changes
 
-`NewKeyReader ()` returns a scope-owned `ProjectionReader<'K>` whose `Read ()` reports coalesced membership and order changes (`Added`, `Removed`, `Replaced`) in $O(\Delta)$ time ([`key_changes_added_removed_cancels`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Deltas.html#key_changes_added_removed_cancels), [`key_changes_removed_added_replaces`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Deltas.html#key_changes_removed_added_replaces)). `NewValueReader ()` adds `KeyChange.Changed` for unequal settled row values, with membership changes taking precedence over `Changed` ([`key_changes_membership_precedes_changed`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Deltas.html#key_changes_membership_precedes_changed)).
+`NewKeyReader ()`{fsharp} returns a scope-owned `ProjectionReader<'K>`{fsharp} whose `Read ()`{fsharp} reports coalesced membership and order changes (`Added`{fsharp}, `Removed`{fsharp}, `Replaced`{fsharp}) in $O(\Delta)$ time.[^key-coalesce] `NewValueReader ()`{fsharp} adds `KeyChange.Changed`{fsharp} for unequal settled row values, with membership changes taking precedence over `Changed`{fsharp}.[^membership-precedes]
 
-The first read, projection disposal, or exceeding `max(64, N)` unread changes reports `IsReset = true` with empty `Changes` — rebuild from `delta.Keys` ([`projection_reader_cap_resets`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Deltas.html#projection_reader_cap_resets)). Otherwise `delta.Positional` lazily computes `RemoveAt`, `InsertAt`, and `Move` edits via $O(N)$ prefix/suffix framing plus $O(M \log M)$ LIS over the changed middle window ([`positional_frame_prefix_suffix`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Deltas.html#positional_frame_prefix_suffix)).
+The first read, projection disposal, or exceeding `max(64, N)` unread changes reports `IsReset = true`{fsharp} with empty `Changes`{fsharp} — rebuild from `delta.Keys`{fsharp}.[^reader-cap] Otherwise `delta.Positional`{fsharp} lazily computes `RemoveAt`{fsharp}, `InsertAt`{fsharp}, and `Move`{fsharp} edits via $O(N)$ prefix/suffix framing plus $O(M \log M)$ LIS over the changed middle window.[^positional-frame]
 *)
 let keyReader = titles.NewKeyReader ()
 let valueReader = titles.NewValueReader ()
@@ -230,7 +230,14 @@ sortChanges keyDelta, sortChanges valueDelta, titles.ChangedSince seenVersion
 ([(1, Removed); (5, Added)], [(1, Removed); (2, Changed); (5, Added)], ValueSome struct (2, 1, 2))
 ```
 
-`KeysVersion` and `ChangedSince version` expose the single changed index window `ValueSome struct (start, previousEnd, end)` in $O(1)$ after a pass (`ValueNone` if more than one pass intervened). For measured instruction counts across commits, see [Benchmarks → Projections](../benchmarks/projections.md#ci-instruction-counts).
+`KeysVersion`{fsharp} and `ChangedSince version`{fsharp} expose the single changed index window `ValueSome struct (start, previousEnd, end)`{fsharp} in $O(1)$ after a pass (`ValueNone`{fsharp} if more than one pass intervened). For measured instruction counts across commits, see [Benchmarks → Projections](../benchmarks/projections.md#ci-instruction-counts).
+
+[^row-retire]: [`unlink_active_removes_child`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#unlink_active_removes_child), [`owner_links_active_mid_unlink_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Collections.html#owner_links_active_mid_unlink_spec), [`notify_removed_wakes_observers`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#notify_removed_wakes_observers), [`dispose_reverse_order`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#dispose_reverse_order).
+[^pass-before-effect]: [`pass_runs_before_effect`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#pass_runs_before_effect), [`run_passes_returns_clean`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#run_passes_returns_clean).
+[^key-coalesce]: [`key_changes_added_removed_cancels`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Deltas.html#key_changes_added_removed_cancels), [`key_changes_removed_added_replaces`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Deltas.html#key_changes_removed_added_replaces).
+[^membership-precedes]: [`key_changes_membership_precedes_changed`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Deltas.html#key_changes_membership_precedes_changed).
+[^reader-cap]: [`projection_reader_cap_resets`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Deltas.html#projection_reader_cap_resets).
+[^positional-frame]: [`positional_frame_prefix_suffix`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Deltas.html#positional_frame_prefix_suffix).
 *)
 (*** hide ***)
 mapStore.Dispose ()

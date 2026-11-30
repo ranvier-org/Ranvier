@@ -21,11 +21,11 @@ let loading = lease.EnsureAsync()
 
 ## Acquisition, staleness, and retained refresh
 
-Define each `QueryFamily<'Key, 'T>` once on a `QueryClient` (`Define(fetch)` uses `EqualityComparer<'Key>.Default`; pass `Define(keyComparer, fetch)` when distinct key representations name the same resource). Acquire a `QueryLease<'T>` per consumer (`Acquire` attaches to the ambient `Owner`; `AcquireOwned(key, owner)` attaches to an explicit page scope).
+Define each `QueryFamily<'Key, 'T>`{fsharp} once on a `QueryClient`{fsharp} (`Define(fetch)`{fsharp} uses `EqualityComparer<'Key>.Default`{fsharp}; pass `Define(keyComparer, fetch)`{fsharp} when distinct key representations name the same resource). Acquire a `QueryLease<'T>`{fsharp} per consumer (`Acquire`{fsharp} attaches to the ambient `Owner`{fsharp}; `AcquireOwned(key, owner)`{fsharp} attaches to an explicit page scope).
 
-- **Explicit demand & prefetching:** `Acquire` and `AcquireOwned` call `Ensure()` synchronously to start missing or stale loads. To prefetch ahead of navigation, acquire a short-lived lease on the upcoming key (its data stays warm while any lease holds it; final lease disposal evicts the entry: [`query_lease_dispose_idempotent_refcount`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#query_lease_dispose_idempotent_refcount), [`query_lease_dispose_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#query_lease_dispose_spec)).
-- **`Value` vs `State`:** `lease.Value` is a tracked read that suspends during initial load and throws on initial failure. `lease.State` is a tracked read of `QuerySnapshot<'T>` (`{ Data; FetchStatus; Error; IsStale }`); metadata transitions (`FetchStatus.Fetching` / `Idle`, refresh errors, `IsStale`) leave `Value` readers quiet ([`publication_comparer_guarded_refines_cutoff`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#publication_comparer_guarded_refines_cutoff)).
-- **Retained refresh & fenced publication:** `Ensure` / `EnsureAsync` load missing or stale entries or join an active flight; `Refresh` / `RefreshAsync` supersede the flight while keeping accepted `Data` visible across reloads and failures ([`query_refresh_retains_data`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#query_refresh_retains_data), [`query_start_refresh_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#query_start_refresh_spec)). Async variants complete *after* graph publication; superseded flights or disposed leases cancel only their own waiters ([`query_publish_fenced`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#query_publish_fenced), [`query_publish_fenced_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#query_publish_fenced_spec)). See the [query API reference](/reference/ranvier-query/index.md).
+- **Explicit demand & prefetching:** `Acquire`{fsharp} and `AcquireOwned`{fsharp} call `Ensure()`{fsharp} synchronously to start missing or stale loads. To prefetch ahead of navigation, acquire a short-lived lease on the upcoming key (its data stays warm while any lease holds it; final lease disposal evicts the entry[^query-lease-dispose]).
+- **`Value`{fsharp} vs `State`{fsharp}:** `lease.Value`{fsharp} is a tracked read that suspends during initial load and throws on initial failure. `lease.State`{fsharp} is a tracked read of `QuerySnapshot<'T>`{fsharp} (`{ Data; FetchStatus; Error; IsStale }`{fsharp}); metadata transitions (`FetchStatus.Fetching`{fsharp} / `Idle`{fsharp}, refresh errors, `IsStale`{fsharp}) leave `Value`{fsharp} readers quiet[^query-publication-cutoff].
+- **Retained refresh & fenced publication:** `Ensure`{fsharp} / `EnsureAsync`{fsharp} load missing or stale entries or join an active flight; `Refresh`{fsharp} / `RefreshAsync`{fsharp} supersede the flight while keeping accepted `Data`{fsharp} visible across reloads and failures[^query-refresh-retains-data]. Async variants complete *after* graph publication; superseded flights or disposed leases cancel only their own waiters[^query-publish-fenced]. See the [query API reference](/reference/ranvier-query/index.md).
 
 ```fsharp map replay code=collapsed code-max-height=22rem
 let desk = Desk<string>()
@@ -79,7 +79,7 @@ controls [
 
 ## Save once, reconcile loaded queries
 
-`UpdateIfLoaded`, `SetIfLoaded`, `Invalidate`, and `InvalidateWhere` return deferred `QueryEdit` values applied atomically in one FIFO batch via `client.Commit(edits)` or `client.Mutate(input, send, reconcile)` ([`query_commit_atomic_staging`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#query_commit_atomic_staging), [`query_commit_staging_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#query_commit_staging_spec)):
+`UpdateIfLoaded`{fsharp}, `SetIfLoaded`{fsharp}, `Invalidate`{fsharp}, and `InvalidateWhere`{fsharp} return deferred `QueryEdit`{fsharp} values applied atomically in one FIFO batch via `client.Commit(edits)`{fsharp} or `client.Mutate(input, send, reconcile)`{fsharp}[^query-commit-staging]:
 
 ```fsharp
 let reconcile saved = [
@@ -93,20 +93,20 @@ let reconcile saved = [
 let pending = client.Mutate(draft, saveWord, reconcile)
 ```
 
-- **Loaded with data:** patches `Data` and retires any superseded in-flight request.
+- **Loaded with data:** patches `Data`{fsharp} and retires any superseded in-flight request.
 - **Loaded without data:** retires its active request and marks the entry stale.
 - **Absent key:** stays absent — unvisited detail records are never allocated, and invalidation starts no I/O.
 
-Awaiting `Mutate` returns `MutationOutcome<'T>`:
+Awaiting `Mutate`{fsharp} returns `MutationOutcome<'T>`{fsharp}:
 
-- `Applied saved`: server write and cache reconciliation both succeeded.
-- `RequestFailed error`: server call failed; cache is untouched (no automatic retry).
-- `ReconciliationFailed (saved, error)`: `Mutate` invalidates every cached query. **The server already committed the write — refresh active queries rather than repeating the mutation.**
-- Client disposal cancels `Mutate` (`OperationCanceledException`) so late replies from a prior session never overwrite a fresh session. Updaters must be pure and non-reentrant, and client methods must run on the graph thread ([Streams and threading](streams-and-threading.md)). See [query benchmarks](../benchmarks/queries.md) for commit and retirement measurements.
+- `Applied saved`{fsharp}: server write and cache reconciliation both succeeded.
+- `RequestFailed error`{fsharp}: server call failed; cache is untouched (no automatic retry).
+- `ReconciliationFailed (saved, error)`{fsharp}: `Mutate`{fsharp} invalidates every cached query. **The server already committed the write — refresh active queries rather than repeating the mutation.**
+- Client disposal cancels `Mutate`{fsharp} (`OperationCanceledException`{fsharp}) so late replies from a prior session never overwrite a fresh session. Updaters must be pure and non-reentrant, and client methods must run on the graph thread ([Streams and threading](streams-and-threading.md)). See [query benchmarks](../benchmarks/queries.md) for commit and retirement measurements.
 
 ## Navigation and pagination
 
-For filtered, sorted, or paginated endpoints, include every parameter (`SectionId`, `Filter`, `Cursor` / `Page`) in the query key and reconcile writes by invalidating matching pages:
+For filtered, sorted, or paginated endpoints, include every parameter (`SectionId`{fsharp}, `Filter`{fsharp}, `Cursor`{fsharp} / `Page`{fsharp}) in the query key and reconcile writes by invalidating matching pages:
 
 ```fsharp
 type SectionPageKey = { SectionId: int; Page: int; Filter: string }
@@ -116,7 +116,7 @@ let pages = client.Define<SectionPageKey, SectionSlice>(loadSectionPage)
 pages.InvalidateWhere(fun key -> key.SectionId = saved.SectionId)
 ```
 
-In multi-page workflows (see [`examples/Ranvier.Query.Dictionary`](https://github.com/ranvier-org/Ranvier/tree/master/examples/Ranvier.Query.Dictionary)), one session owns the `QueryClient`, each navigation stack entry owns its `Owner` and `QueryLease<_>` handles, and editors keep local drafts independent of cached records:
+In multi-page workflows (see [`examples/Ranvier.Query.Dictionary`](https://github.com/ranvier-org/Ranvier/tree/master/examples/Ranvier.Query.Dictionary)), one session owns the `QueryClient`{fsharp}, each navigation stack entry owns its `Owner`{fsharp} and `QueryLease<_>`{fsharp} handles, and editors keep local drafts independent of cached records:
 
 ```fsharp
 type Editor = { SectionId: int; Detail: QueryLease<Word> option; Draft: Word option; Saving: bool }
@@ -174,7 +174,7 @@ controls [
 ]
 ```
 
-Combine navigation state and `lease.State` in a reactive view so UI updates fire on either message dispatch or query publication:
+Combine navigation state and `lease.State`{fsharp} in a reactive view so UI updates fire on either message dispatch or query publication:
 
 ```fsharp
 let renderSnapshot render (state: QuerySnapshot<_>) =
@@ -194,6 +194,12 @@ let view = memo {
 }
 ```
 
-- **Open:** create a page `Owner`, call `AcquireOwned(key, owner)`, and await `EnsureAsync` (seed `Draft` only if unset).
-- **Back:** dispose the popped page's `Owner` and call `Ensure()` on the revealed page; in-flight `client.Mutate` saves outlive the closed editor and reconcile retained queries on reply.
-- **Home / logout:** dispose the session `QueryClient` to fence all pending loads and mutations.
+- **Open:** create a page `Owner`{fsharp}, call `AcquireOwned(key, owner)`{fsharp}, and await `EnsureAsync`{fsharp} (seed `Draft`{fsharp} only if unset).
+- **Back:** dispose the popped page's `Owner`{fsharp} and call `Ensure()`{fsharp} on the revealed page; in-flight `client.Mutate`{fsharp} saves outlive the closed editor and reconcile retained queries on reply.
+- **Home / logout:** dispose the session `QueryClient`{fsharp} to fence all pending loads and mutations.
+
+[^query-lease-dispose]: [`query_lease_dispose_idempotent_refcount`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#query_lease_dispose_idempotent_refcount), [`query_lease_dispose_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#query_lease_dispose_spec).
+[^query-publication-cutoff]: [`publication_comparer_guarded_refines_cutoff`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#publication_comparer_guarded_refines_cutoff).
+[^query-refresh-retains-data]: [`query_refresh_retains_data`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#query_refresh_retains_data), [`query_start_refresh_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#query_start_refresh_spec).
+[^query-publish-fenced]: [`query_publish_fenced`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#query_publish_fenced), [`query_publish_fenced_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#query_publish_fenced_spec).
+[^query-commit-staging]: [`query_commit_atomic_staging`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#query_commit_atomic_staging), [`query_commit_staging_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#query_commit_staging_spec).

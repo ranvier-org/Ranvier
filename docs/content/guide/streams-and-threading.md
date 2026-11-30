@@ -3,25 +3,25 @@ title: Streams, threading and multi-graph dispatch
 description: Fold push and async streams, cross thread boundaries safely, and connect worker graphs.
 ---
 
-A `Graph` is a single-writer consistency domain: owner-thread reads and writes pay zero synchronization overhead, while off-thread producers, streams, and peer worker graphs cross the boundary through explicit coalescing ports or ordered FIFO dispatch.
+A `Graph`{fsharp} is a single-writer consistency domain: owner-thread reads and writes pay zero synchronization overhead, while off-thread producers, streams, and peer worker graphs cross the boundary through explicit coalescing ports or ordered FIFO dispatch.
 
 ## Choosing a cross-thread or cross-graph primitive
 
 | Primitive | Entry point | Cost & allocation | Ordering & semantics |
 | --- | --- | --- | --- |
-| Direct write | `sig.Value <- v` | $O(1)$ guard + synchronous flush (`0 B`) | Same-thread immediate read-your-own-writes; throws `InvalidOperationException` off-thread under `Guarded`. |
-| Coalescing port | `sig.Post v` / `SignalPort<'T>` (`sig.CreatePort ()`) | $O(1)$ post; `0 B` steady-state, at most `1` inbox slot | Thread-safe latest-value delivery; **coalesces bursts** before drain; silent no-op after target graph disposal. |
-| 1-source bridge | `bindSignalTo` / `bindMemoTo` | $O(1)$ / `0 B` off-thread coalescing | Forwards one source signal or settled memo into another graph's `Signal` / `SignalPort` without `Activate ()`. |
-| Projected bridge | `bridge target { ... }` | $O(1)$ / `0 B` steady-state | Cross-graph CE with Phase-1 input + Phase-2 output cutoff and optional `debounce` / `throttle*` (see [Effects, bindings and bridges](effects-and-bindings.md#cross-graph-bridges)). |
-| Ordered command | `dispatch graph { ... }` / `graph.Dispatch` | $O(1)$ enqueue; `1` closure per off-thread item | **FIFO ordered** commands and multi-signal `batched { ... }` transactions; runs every item in arrival order. |
-| Request / reply | `dispatch graph { return ... }` / `graph.DispatchAsync` | $O(1)$ inline on owner; `Task<'T>` off-thread | Runs inside `graph`'s domain and returns `Task<'T>` (optional `cancellation ct`; faults on disposal). |
-| Stream fold | `stream { ... }` / `StreamSource` | Lock-guarded fold; `0 B` coalesced drain wakeup | Folds `IAsyncEnumerable<'T>`, channels, observables, or push sinks; publishes latest state once per inbox drain. |
-| Circuit affinity | `ThreadAffinity.Serialised` | Atomic enter/leave gate per entry (~`2.2x` vs `Guarded`) | Single logical circuit hopping thread-pool threads on one `SynchronizationContext` (such as [Blazor Server](blazor-server.md)). |
-| Parallel demand DAG | [`Ranvier.Dag`](https://github.com/ranvier-org/Ranvier.Dag) | Multi-core `Fork` / `Join` + 128-bit hash firewall | Pull-only content-addressed parallel derivation; publish final snapshots into `Ranvier.Graph` via `SignalPort` or `dispatch`. |
+| Direct write | `sig.Value <- v`{fsharp} | $O(1)$ guard + synchronous flush (`0 B`) | Same-thread immediate read-your-own-writes; throws `InvalidOperationException`{fsharp} off-thread under `Guarded`{fsharp}. |
+| Coalescing port | `sig.Post v`{fsharp} / `SignalPort<'T>`{fsharp} (`sig.CreatePort ()`{fsharp}) | $O(1)$ post; `0 B` steady-state, at most `1` inbox slot | Thread-safe latest-value delivery; **coalesces bursts** before drain; silent no-op after target graph disposal. |
+| 1-source bridge | `bindSignalTo`{fsharp} / `bindMemoTo`{fsharp} | $O(1)$ / `0 B` off-thread coalescing | Forwards one source signal or settled memo into another graph's `Signal`{fsharp} / `SignalPort`{fsharp} without `Activate ()`{fsharp}. |
+| Projected bridge | `bridge target { ... }`{fsharp} | $O(1)$ / `0 B` steady-state | Cross-graph CE with Phase-1 input + Phase-2 output cutoff and optional `debounce`{fsharp} / `throttle*`{fsharp} (see [Effects, bindings and bridges](effects-and-bindings.md#cross-graph-bridges)). |
+| Ordered command | `dispatch graph { ... }`{fsharp} / `graph.Dispatch`{fsharp} | $O(1)$ enqueue; `1` closure per off-thread item | **FIFO ordered** commands and multi-signal `batched { ... }`{fsharp} transactions; runs every item in arrival order. |
+| Request / reply | `dispatch graph { return ... }`{fsharp} / `graph.DispatchAsync`{fsharp} | $O(1)$ inline on owner; `Task<'T>`{fsharp} off-thread | Runs inside `graph`{fsharp}'s domain and returns `Task<'T>`{fsharp} (optional `cancellation ct`{fsharp}; faults on disposal). |
+| Stream fold | `stream { ... }`{fsharp} / `StreamSource`{fsharp} | Lock-guarded fold; `0 B` coalesced drain wakeup | Folds `IAsyncEnumerable<'T>`{fsharp}, channels, observables, or push sinks; publishes latest state once per inbox drain. |
+| Circuit affinity | `ThreadAffinity.Serialised`{fsharp} | Atomic enter/leave gate per entry (~`2.2x` vs `Guarded`{fsharp}) | Single logical circuit hopping thread-pool threads on one `SynchronizationContext`{fsharp} (such as [Blazor Server](blazor-server.md)). |
+| Parallel demand DAG | [`Ranvier.Dag`](https://github.com/ranvier-org/Ranvier.Dag) | Multi-core `Fork`{fsharp} / `Join`{fsharp} + 128-bit hash firewall | Pull-only content-addressed parallel derivation; publish final snapshots into `Ranvier.Graph`{fsharp} via `SignalPort`{fsharp} or `dispatch`{fsharp}. |
 
 ## Streams
 
-`stream` (pre-CE: `createStream`, `createStreamFold`, `createStreamOn`, `createStreamFoldOn`; C#: `Reactive.Stream*` and `StreamSources`) subscribes to a `StreamSource<'T>` on its first read and restarts whenever its Phase-1 reactive key settles on an unequal value:
+`stream`{fsharp} (pre-CE: `createStream`{fsharp}, `createStreamFold`{fsharp}, `createStreamOn`{fsharp}, `createStreamFoldOn`{fsharp}; C#: `Reactive.Stream*`{fsharp} and `StreamSources`{fsharp}) subscribes to a `StreamSource<'T>`{fsharp} on its first read and restarts whenever its Phase-1 reactive key settles on an unequal value:
 
 ```fsharp
 open System.Threading
@@ -38,25 +38,25 @@ let roomCount (room: Signal<string>) (openRoom: string -> CancellationToken -> C
     }
 ```
 
-- **Latest item vs `fold`:** without `fold`, `StreamMemo<'T>` stays `Pending` until the first item and fails with `InvalidOperationException` if the stream completes empty. With `fold seed folder`, each item updates `folder state item` (`folder` must be pure), and an empty completion publishes `seed`.
-- **Phase-1 key stability:** an equal key, or a transient `Pending` / `Failed` key read, keeps the active stream subscription open and accumulating; an unequal settled key cancels `stream.cancellationToken` and starts fresh from `seed` on demand.
-- **Built-in `StreamSource` adapters:**
-  - `StreamSource.create (fun sink ct -> task { ... sink.Next x } :> Task)` — custom push producer.
-  - `StreamSource.ofAsyncEnumerable` (.NET `IAsyncEnumerable<'T>`), `StreamSource.ofChannel` (`net10.0` `ChannelReader<'T>`), `StreamSource.ofObservable` (`IObservable<'T>`), and `StreamSource.ofAsyncIterable` ([Fable](../fable/index.md) JS async iterables).
-- **Combinators & disposal:** `StreamMemo.map`, `map2`, `zip`, `bind`, and `bindFold` compose downstream nodes. Disposing a pending `StreamMemo` cancels its token and settles readers with `ObjectDisposedException`. See [Benchmarks → Streams](../benchmarks/streams.md#ci-instruction-counts).
+- **Latest item vs `fold`{fsharp}:** without `fold`{fsharp}, `StreamMemo<'T>`{fsharp} stays `Pending`{fsharp} until the first item and fails with `InvalidOperationException`{fsharp} if the stream completes empty. With `fold seed folder`{fsharp}, each item updates `folder state item`{fsharp} (`folder`{fsharp} must be pure), and an empty completion publishes `seed`{fsharp}.
+- **Phase-1 key stability:** an equal key, or a transient `Pending`{fsharp} / `Failed`{fsharp} key read, keeps the active stream subscription open and accumulating; an unequal settled key cancels `stream.cancellationToken`{fsharp} and starts fresh from `seed`{fsharp} on demand.
+- **Built-in `StreamSource`{fsharp} adapters:**
+  - `StreamSource.create (fun sink ct -> task { ... sink.Next x } :> Task)`{fsharp} — custom push producer.
+  - `StreamSource.ofAsyncEnumerable`{fsharp} (.NET `IAsyncEnumerable<'T>`{fsharp}), `StreamSource.ofChannel`{fsharp} (`net10.0` `ChannelReader<'T>`{fsharp}), `StreamSource.ofObservable`{fsharp} (`IObservable<'T>`{fsharp}), and `StreamSource.ofAsyncIterable`{fsharp} ([Fable](../fable/index.md) JS async iterables).
+- **Combinators & disposal:** `StreamMemo.map`{fsharp}, `map2`{fsharp}, `zip`{fsharp}, `bind`{fsharp}, and `bindFold`{fsharp} compose downstream nodes. Disposing a pending `StreamMemo`{fsharp} cancels its token and settles readers with `ObjectDisposedException`{fsharp}. See [Benchmarks → Streams](../benchmarks/streams.md#ci-instruction-counts).
 
 ## Threads
 
-Under .NET's default `ThreadAffinity.Guarded`, the thread that constructs `new Graph ()` owns it (`guarded_enter_iff_owner`, ~`22 ns` thread-ID check, `0 B`). Any direct `sig.Value <- v`, `batch`, node creation, or stale pull from another thread raises `InvalidOperationException` before mutating graph state. Under [Fable](../fable/index.md), JavaScript is single-threaded: `IsOnGraphThread` is `true` and `Dispatch` runs inline.
+Under .NET's default `ThreadAffinity.Guarded`{fsharp}, the thread that constructs `new Graph ()`{fsharp} owns it (`guarded_enter_iff_owner`, ~`22 ns` thread-ID check, `0 B`). Any direct `sig.Value <- v`{fsharp}, `batch`{fsharp}, node creation, or stale pull from another thread raises `InvalidOperationException`{fsharp} before mutating graph state. Under [Fable](../fable/index.md), JavaScript is single-threaded: `IsOnGraphThread`{fsharp} is `true`{fsharp} and `Dispatch`{fsharp} runs inline.
 
 Off-thread producers choose between **coalescing** and **FIFO ordering**:
 
-- **`SignalPort.Post` / `sig.Post` and `StreamSink.Next` coalesce bursts:** `StreamSink.Next` folds items under a lock on the delivering thread and posts at most one drain wake while none is outstanding; `SignalPort.Post` overwrites the latest pending value in place (`0 B` steady-state allocation, at most `1` inbox slot: [`signal_port_inv_and_coalesce`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Concurrency.html#signal_port_inv_and_coalesce)).
-- **`dispatch graph { ... }` / `graph.Dispatch` preserves every step in order:** each off-thread call enqueues an item in the FIFO inbox; `graph.Pump ()` drains them in arrival order, recording any item exception in `graph.Root.Errors` without halting remaining items ([`inbox_drain_fifo_fault_isolated`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Concurrency.html#inbox_drain_fifo_fault_isolated)).
+- **`SignalPort.Post`{fsharp} / `sig.Post`{fsharp} and `StreamSink.Next`{fsharp} coalesce bursts:** `StreamSink.Next`{fsharp} folds items under a lock on the delivering thread and posts at most one drain wake while none is outstanding; `SignalPort.Post`{fsharp} overwrites the latest pending value in place (`0 B` steady-state allocation, at most `1` inbox slot).[^port-coalesce]
+- **`dispatch graph { ... }`{fsharp} / `graph.Dispatch`{fsharp} preserves every step in order:** each off-thread call enqueues an item in the FIFO inbox; `graph.Pump ()`{fsharp} drains them in arrival order, recording any item exception in `graph.Root.Errors`{fsharp} without halting remaining items.[^inbox-fifo]
 
 ### Watch coalescing vs FIFO dispatch on the signal map
 
-`OffThread ()` simulates a background producer posting to `host` before draining. **Port burst (1, 2, 3)** coalesces three rapid `port.Post` calls into **1** drain and **1** `total` run (`runs = 2` including setup); **FIFO dispatch (+1 × 3)** runs all **3** queued increments in order (`runs = 5`):
+`OffThread ()`{fsharp} simulates a background producer posting to `host`{fsharp} before draining. **Port burst (1, 2, 3)** coalesces three rapid `port.Post`{fsharp} calls into **1** drain and **1** `total`{fsharp} run (`runs = 2`{fsharp} including setup); **FIFO dispatch (+1 × 3)** runs all **3** queued increments in order (`runs = 5`{fsharp}):
 
 ```fsharp map timeline
 let host = Graph.Current
@@ -95,22 +95,22 @@ controls [
 
 ## Dispatcher selection
 
-`GraphOptions.Dispatcher` controls how off-thread wakes reach the graph's owning thread:
+`GraphOptions.Dispatcher`{fsharp} controls how off-thread wakes reach the graph's owning thread:
 
-| `GraphOptions.Dispatcher` | Behavior |
+| `GraphOptions.Dispatcher`{fsharp} | Behavior |
 | --- | --- |
-| `None` (default) with `SynchronizationContext.Current` present | Captures a `SynchronizationContextDispatcher` (WPF, WinForms, Avalonia, MAUI, Blazor Server UI/circuit contexts drain automatically). |
-| `None` (default) with no `SynchronizationContext` | Falls back to `ManualDispatcher` (console apps, background workers, unit tests). |
-| `Some (ManualDispatcher ())` | Queues work until the owning thread calls `graph.Pump ()` (`graph.PendingWork` reports waiting items). |
-| `Some (ImmediateDispatcher ())` | Calls `Pump ()` inline on the posting thread — **unsafe** with off-thread settles under `Guarded` (raises `Pump ran on thread ...`); use only with externally serialized `Unchecked` graphs. |
+| `None`{fsharp} (default) with `SynchronizationContext.Current`{fsharp} present | Captures a `SynchronizationContextDispatcher`{fsharp} (WPF, WinForms, Avalonia, MAUI, Blazor Server UI/circuit contexts drain automatically). |
+| `None`{fsharp} (default) with no `SynchronizationContext`{fsharp} | Falls back to `ManualDispatcher`{fsharp} (console apps, background workers, unit tests). |
+| `Some (ManualDispatcher ())`{fsharp} | Queues work until the owning thread calls `graph.Pump ()`{fsharp} (`graph.PendingWork`{fsharp} reports waiting items). |
+| `Some (ImmediateDispatcher ())`{fsharp} | Calls `Pump ()`{fsharp} inline on the posting thread — **unsafe** with off-thread settles under `Guarded`{fsharp} (raises `Pump ran on thread ...`); use only with externally serialized `Unchecked`{fsharp} graphs. |
 
 :::warning Console and worker hosts must pump `ManualDispatcher`
-Without a `SynchronizationContext`, off-thread `Task.Run` / `HttpClient` completions wait in the inbox and `AsyncMemo` stays `Pending` until the owning thread calls `graph.Pump ()`.
+Without a `SynchronizationContext`{fsharp}, off-thread `Task.Run`{fsharp} / `HttpClient`{fsharp} completions wait in the inbox and `AsyncMemo`{fsharp} stays `Pending`{fsharp} until the owning thread calls `graph.Pump ()`{fsharp}.
 :::
 
 ## Awaiting work from outside the graph
 
-When an external request handler or tool host needs to mutate or query a graph from another thread and await the result, use `dispatch graph { ... return ... }` (or `graph.DispatchAsync(work, ct)`):
+When an external request handler or tool host needs to mutate or query a graph from another thread and await the result, use `dispatch graph { ... return ... }`{fsharp} (or `graph.DispatchAsync(work, ct)`{fsharp}):
 
 ```fsharp
 open System.Threading
@@ -126,12 +126,15 @@ let incrementAsync (g: Graph) (count: Signal<int>) (ct: CancellationToken) : Tas
     }
 ```
 
-On the owning thread, `DispatchAsync` executes inline and returns a completed `Task<'T>`. Off-thread, cancelling `ct` before the drain claims the item cancels the returned task and skips the work; disposing `g` faults queued items with `ObjectDisposedException` (see [Contracts](../concepts/contracts.md)). Never block synchronously (`.Result` / `.Wait()`) on `DispatchAsync` from the sole thread responsible for pumping `g`.
+On the owning thread, `DispatchAsync`{fsharp} executes inline and returns a completed `Task<'T>`{fsharp}. Off-thread, cancelling `ct`{fsharp} before the drain claims the item cancels the returned task and skips the work; disposing `g`{fsharp} faults queued items with `ObjectDisposedException`{fsharp} (see [Contracts](../concepts/contracts.md)). Never block synchronously (`.Result`{fsharp} / `.Wait()`{fsharp}) on `DispatchAsync`{fsharp} from the sole thread responsible for pumping `g`{fsharp}.
 
 ## Multi-graph and parallel topologies
 
-Keeping `sig.Value <- v` single-threaded preserves `0 B` owner writes, synchronous read-your-own-writes (`sig.Value <- x` immediately visible to `memo.Value`), and glitch-free `batched { ... }` transactions. Scale across CPU cores by matching the topology to the workload:
+Keeping `sig.Value <- v`{fsharp} single-threaded preserves `0 B` owner writes, synchronous read-your-own-writes (`sig.Value <- x`{fsharp} immediately visible to `memo.Value`{fsharp}), and glitch-free `batched { ... }`{fsharp} transactions. Scale across CPU cores by matching the topology to the workload:
 
-1. **Per-worker `Guarded` graphs feeding a UI/coordinator graph:** run an independent `new Graph ()` on each worker thread (`0 B` uncontended local reactivity) and publish outputs via `SignalPort<'T>` or `bridge uiSignal { ... }` for coalesced latest-value state, or `dispatch uiGraph { batched { ... } }` for multi-signal atomic transactions.
-2. **Multi-core demand-driven query pipelines (`Ranvier.Dag`):** when parallel workers share content-addressed incremental rules with `Fork` / `Join` and 128-bit hash firewall cutoff rather than push effects, run the parallel computation in [`Ranvier.Dag`](https://github.com/ranvier-org/Ranvier.Dag) and post the resulting snapshot into `Ranvier.Graph` via `SignalPort` or `dispatch`.
-3. **Single logical circuit across pool threads (`ThreadAffinity.Serialised`):** use `Serialised` only when a host framework (such as a [Blazor Server](blazor-server.md) circuit) already serializes turns across thread-pool threads via a `SynchronizationContext`.
+1. **Per-worker `Guarded`{fsharp} graphs feeding a UI/coordinator graph:** run an independent `new Graph ()`{fsharp} on each worker thread (`0 B` uncontended local reactivity) and publish outputs via `SignalPort<'T>`{fsharp} or `bridge uiSignal { ... }`{fsharp} for coalesced latest-value state, or `dispatch uiGraph { batched { ... } }`{fsharp} for multi-signal atomic transactions.
+2. **Multi-core demand-driven query pipelines (`Ranvier.Dag`{fsharp}):** when parallel workers share content-addressed incremental rules with `Fork`{fsharp} / `Join`{fsharp} and 128-bit hash firewall cutoff rather than push effects, run the parallel computation in [`Ranvier.Dag`](https://github.com/ranvier-org/Ranvier.Dag) and post the resulting snapshot into `Ranvier.Graph`{fsharp} via `SignalPort`{fsharp} or `dispatch`{fsharp}.
+3. **Single logical circuit across pool threads (`ThreadAffinity.Serialised`{fsharp}):** use `Serialised`{fsharp} only when a host framework (such as a [Blazor Server](blazor-server.md) circuit) already serializes turns across thread-pool threads via a `SynchronizationContext`{fsharp}.
+
+[^port-coalesce]: [`signal_port_inv_and_coalesce`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Concurrency.html#signal_port_inv_and_coalesce).
+[^inbox-fifo]: [`inbox_drain_fifo_fault_isolated`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Concurrency.html#inbox_drain_fifo_fault_isolated).

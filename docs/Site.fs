@@ -266,6 +266,7 @@ let site =
     |> Literate.registerWith (fun options -> { options with Extensions = [ ".fsx" ] })
     |> TreeSitter.registerWith csharpGrammar
     |> Docs.Directives.register
+    |> Docs.Math.register
     |> Sitemap.register
     |> FSharpApi.register apiOptions
     |> LinkValidator.register

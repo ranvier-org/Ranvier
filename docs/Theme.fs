@@ -1,4 +1,4 @@
-﻿module Docs.Theme
+module Docs.Theme
 
 open System.IO
 open Feliz.ViewEngine
@@ -107,6 +107,11 @@ let private fontLinks =
             [
                 prop.rel "stylesheet"
                 prop.href "https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400..600&display=swap"
+            ]
+        Html.link
+            [
+                prop.rel "stylesheet"
+                prop.href $"{Spec.baseUrl}_ranvier/katex/katex.min.css"
             ]
     ]
 

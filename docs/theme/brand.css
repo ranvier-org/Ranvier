@@ -566,6 +566,64 @@ nacara-tab > .nacara-code:only-child {
     white-space: nowrap;
 }
 
+/* ---- KaTeX math & Markdown footnotes ---- */
+.nacara-content .katex {
+    font-size: 1.02em;
+    color: inherit;
+}
+.nacara-content .rv-math--display {
+    display: block;
+    margin: 1.25rem 0;
+    padding: .25rem 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+.nacara-content .rv-math--display > .katex-display {
+    margin: 0;
+}
+.nacara-content a.footnote-ref {
+    color: var(--nacara-primary);
+    text-decoration: none;
+    font-weight: 600;
+    padding: 0 .1em;
+}
+.nacara-content a.footnote-ref > sup {
+    font-size: .75em;
+    line-height: 0;
+}
+.nacara-content a.footnote-ref:hover {
+    text-decoration: underline;
+}
+.nacara-content .footnotes {
+    margin-top: 3rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--nacara-border);
+    font-size: .8125rem;
+    line-height: 1.6;
+    color: var(--nacara-text-muted);
+}
+.nacara-content .footnotes > hr {
+    display: none;
+}
+.nacara-content .footnotes > ol {
+    margin: 0;
+    padding-inline-start: 1.375rem;
+}
+.nacara-content .footnotes li {
+    margin-bottom: .375rem;
+}
+.nacara-content .footnotes li > p {
+    margin: 0;
+}
+.nacara-content a.footnote-backref {
+    color: var(--nacara-text-muted);
+    text-decoration: none;
+    margin-inline-start: .25rem;
+}
+.nacara-content a.footnote-backref:hover {
+    color: var(--nacara-primary);
+}
+
 /* ---- Scrollbars: thin, rounded, tinted with the strong border token; contour on hover ----
    Chromium and Safari use the ::-webkit-scrollbar rules (no arrow buttons); Firefox uses the standard properties. */
 @supports not selector(::-webkit-scrollbar) {

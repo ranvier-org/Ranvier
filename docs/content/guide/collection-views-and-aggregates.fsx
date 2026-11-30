@@ -14,32 +14,32 @@ open Ranvier.Docs.Maps
 let graph = new Graph ()
 let active = graph.Activate ()
 (**
-Collection views derive live `Projection` instances from an upstream [projection or `KeyedCollection.Rows`](collections.fsx), re-running user functions only for changed rows. Aggregates fold a projection into a `Memo<'S>` owned by the calling scope. Both require row memos and raise `NotSupportedException` on `createProjectionOnce`.
+Collection views derive live `Projection`{fsharp} instances from an upstream [projection or `KeyedCollection.Rows`](collections.fsx), re-running user functions only for changed rows. Aggregates fold a projection into a `Memo<'S>`{fsharp} owned by the calling scope. Both require row memos and raise `NotSupportedException`{fsharp} on `createProjectionOnce`{fsharp}.
 
 ## Complexity
 
 | Operator | Output | Sparse row edit / small delta cost | Dense burst / full reorder | Space |
 | --- | --- | --- | --- | --- |
-| `Projection.map`, `mapWith` | `Projection<'K, 'U>` | $O(1)$ per demanded changed row; $O(\Delta)$ key delta | $O(N)$ on reset | $O(N)$ |
-| `Projection.filter`, `choose`, `partition` | `Projection` (or pair) | $O(\log N)$ Fenwick rank + `Keys` splice per flip ($O(1)$ `Some`→`Some` in `choose`) | $O(N)$ linear slot scan | $O(N)$ |
-| `Projection.distinctBy` | `Projection<'K, 'V>` | $O(1)$ non-leader edit; $O(\log N)$ two-bucket + Fenwick splice on leader change | $O(N)$ bucket rebuild | $O(N)$ |
-| `Projection.sortBy`, `sortByDescending` | `Projection<'K, 'V>` | $O(1)$ neighbour check if order holds; $O(\log N)$ binary search + slice shift per move | $O(N \log N)$ sort | $O(N)$ |
-| `Projection.take`, `skip`, `sub` | `Projection<'K, 'V>` | $O(\text{window})$; shifting by $d$ creates/disposes at most $d$ rows | $O(\text{window})$ | $O(\text{window})$ |
-| `Projection.groupBy` / `Grouping.aggregate` | `Grouping<'G, 'K, 'V>` / `Projection<'G, 'S>` | $O(1)$ untouched groups; $O(\lvert\text{src}\rvert + \lvert\text{dst}\rvert + G \log G)$ bucket move | $O(N + G)$ scan | $O(N + G)$ |
-| `Projection.foldGroup`, `foldGroupBy`, `sumBy`, `countBy`, `exists`, `forall`, `tryAverageBy` (`averageBy`) | `Memo<'S>` | $O(1)$ inverse update (`subtract` old, `add` new); $O(\Delta)$ key delta | $O(N)$ (`NaN`/`Infinity` float fallback or reset) | $O(N)$ |
-| `Projection.tryMinBy`, `tryMaxBy` (`minBy`, `maxBy`) | `Memo<'V option>` (`Memo<'V>`) | $O(1)$ when rank unchanged; $O(\log N)$ tournament tree sift on rank edit, removal, or tail append | $O(N)$ on non-tail insert or reorder | $O(N)$ |
-| `Projection.tryFind`, `tryFindKey`, `tryPick` (`find`, `findKey`, `pick`) | `Memo<_ option>` (`Memo<_>`) | $O(1)$ non-flipping edit; $O(\log N)$ internal `filter`/`choose` Fenwick splice on flip | $O(N)$ | $O(N)$ |
-| `Projection.fold` | `Memo<'S>` | $O(N)$ `folder` calls over cached values in `Keys` order (reads only changed rows) | $O(N)$ | $O(N)$ |
-| `Projection.length`, `isEmpty`, `tryHead`, `tryLast`, `tryItem` (`head`, `last`, `item`) | `Memo<_>` | $O(1)$ (`length`/`isEmpty` ignore row edits; positional memos read only the indexed row) | $O(1)$ | $O(1)$ |
+| `Projection.map`{fsharp}, `mapWith`{fsharp} | `Projection<'K, 'U>`{fsharp} | $O(1)$ per demanded changed row; $O(\Delta)$ key delta | $O(N)$ on reset | $O(N)$ |
+| `Projection.filter`{fsharp}, `choose`{fsharp}, `partition`{fsharp} | `Projection`{fsharp} (or pair) | $O(\log N)$ Fenwick rank + `Keys`{fsharp} splice per flip ($O(1)$ `Some`{fsharp}→`Some`{fsharp} in `choose`{fsharp}) | $O(N)$ linear slot scan | $O(N)$ |
+| `Projection.distinctBy`{fsharp} | `Projection<'K, 'V>`{fsharp} | $O(1)$ non-leader edit; $O(\log N)$ two-bucket + Fenwick splice on leader change | $O(N)$ bucket rebuild | $O(N)$ |
+| `Projection.sortBy`{fsharp}, `sortByDescending`{fsharp} | `Projection<'K, 'V>`{fsharp} | $O(1)$ neighbour check if order holds; $O(\log N)$ binary search + slice shift per move | $O(N \log N)$ sort | $O(N)$ |
+| `Projection.take`{fsharp}, `skip`{fsharp}, `sub`{fsharp} | `Projection<'K, 'V>`{fsharp} | $O(\text{window})$; shifting by $d$ creates/disposes at most $d$ rows | $O(\text{window})$ | $O(\text{window})$ |
+| `Projection.groupBy`{fsharp} / `Grouping.aggregate`{fsharp} | `Grouping<'G, 'K, 'V>`{fsharp} / `Projection<'G, 'S>`{fsharp} | $O(1)$ untouched groups; $O(\lvert\text{src}\rvert + \lvert\text{dst}\rvert + G \log G)$ bucket move | $O(N + G)$ scan | $O(N + G)$ |
+| `Projection.foldGroup`{fsharp}, `foldGroupBy`{fsharp}, `sumBy`{fsharp}, `countBy`{fsharp}, `exists`{fsharp}, `forall`{fsharp}, `tryAverageBy`{fsharp} (`averageBy`{fsharp}) | `Memo<'S>`{fsharp} | $O(1)$ inverse update (`subtract`{fsharp} old, `add`{fsharp} new); $O(\Delta)$ key delta | $O(N)$ (`NaN`{fsharp}/`Infinity`{fsharp} float fallback or reset) | $O(N)$ |
+| `Projection.tryMinBy`{fsharp}, `tryMaxBy`{fsharp} (`minBy`{fsharp}, `maxBy`{fsharp}) | `Memo<'V option>`{fsharp} (`Memo<'V>`{fsharp}) | $O(1)$ when rank unchanged; $O(\log N)$ tournament tree sift on rank edit, removal, or tail append | $O(N)$ on non-tail insert or reorder | $O(N)$ |
+| `Projection.tryFind`{fsharp}, `tryFindKey`{fsharp}, `tryPick`{fsharp} (`find`{fsharp}, `findKey`{fsharp}, `pick`{fsharp}) | `Memo<_ option>`{fsharp} (`Memo<_>`{fsharp}) | $O(1)$ non-flipping edit; $O(\log N)$ internal `filter`{fsharp}/`choose`{fsharp} Fenwick splice on flip | $O(N)$ | $O(N)$ |
+| `Projection.fold`{fsharp} | `Memo<'S>`{fsharp} | $O(N)$ `folder`{fsharp} calls over cached values in `Keys`{fsharp} order (reads only changed rows) | $O(N)$ | $O(N)$ |
+| `Projection.length`{fsharp}, `isEmpty`{fsharp}, `tryHead`{fsharp}, `tryLast`{fsharp}, `tryItem`{fsharp} (`head`{fsharp}, `last`{fsharp}, `item`{fsharp}) | `Memo<_>`{fsharp} | $O(1)$ (`length`{fsharp}/`isEmpty`{fsharp} ignore row edits; positional memos read only the indexed row) | $O(1)$ | $O(1)$ |
 
-Per-row check cutoffs ([`row_slot_check_cutoff_skips_pass`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#row_slot_check_cutoff_skips_pass)), Fenwick rank splicing ([`filter_incremental_step_refines_scan`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#filter_incremental_step_refines_scan), [`fenwick_sum_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Collections.html#fenwick_sum_spec)), local sort reinsertion ([`sortview_insert_remove_refines_sort`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#sortview_insert_remove_refines_sort)), distinct bucket updates ([`distinct_bucket_update_refines_scan`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#distinct_bucket_update_refines_scan)), group moves ([`grouping_move_refines_scan`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#grouping_move_refines_scan)), tournament winner maintenance ([`tournament_winner_optimal_and_first`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#tournament_winner_optimal_and_first), [`tournament_point_update_refines_eval`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#tournament_point_update_refines_eval), [`sticky_holder_refines_extreme_scan`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#sticky_holder_refines_extreme_scan)), and direct row observers / companion disposal ([`direct_link_is_sources_add`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#direct_link_is_sources_add), [`adopt_companion_disposed_once`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#adopt_companion_disposed_once)) are mechanically verified.
+Per-row check cutoffs,[^row-cutoff] Fenwick rank splicing,[^fenwick-rank] local sort reinsertion,[^sortview-reinsert] distinct bucket updates,[^distinct-bucket] group moves,[^grouping-move] tournament winner maintenance,[^tournament-winner] and direct row observers / companion disposal[^direct-observer] are mechanically verified.
 
 ## Filtered, sorted, and paged views
 
-- **Filtering & choosing:** `filter` keeps keys satisfying a predicate; `partition` splits a projection into matching and non-matching views over one shared predicate pass; `choose` unwraps `Some` values without waking `Keys` on `Some`-to-`Some` edits; `distinctBy` keeps the first key per projected bucket.
-- **Sorting:** `sortBy` and `sortByDescending` preserve upstream order among equal sort keys, place `NaN` last on both .NET and Fable, and order `None` before `Some` (`after` in `sortByDescending`).
-- **Mapping & paging:** `map` transforms changed rows lazily; `mapWith` runs once per key in a per-key scope and pairs with `row { ... }` to fuse external reactive inputs; `take`, `skip`, and `sub` track dynamic offset/count functions so a signal can drive paging.
-- **Pending & failed rows:** Pending predicates or sort keys retain last settled membership/order (never-settled keys appear in `PendingKeys`); throwing predicates or sort keys exclude the key from `Keys` and raise on `Get` / `TryGet` of that view.
+- **Filtering & choosing:** `filter`{fsharp} keeps keys satisfying a predicate; `partition`{fsharp} splits a projection into matching and non-matching views over one shared predicate pass; `choose`{fsharp} unwraps `Some`{fsharp} values without waking `Keys`{fsharp} on `Some`{fsharp}-to-`Some`{fsharp} edits; `distinctBy`{fsharp} keeps the first key per projected bucket.
+- **Sorting:** `sortBy`{fsharp} and `sortByDescending`{fsharp} preserve upstream order among equal sort keys, place `NaN`{fsharp} last on both .NET and Fable, and order `None`{fsharp} before `Some`{fsharp} (`after` in `sortByDescending`{fsharp}).
+- **Mapping & paging:** `map`{fsharp} transforms changed rows lazily; `mapWith`{fsharp} runs once per key in a per-key scope and pairs with `row { ... }`{fsharp} to fuse external reactive inputs; `take`{fsharp}, `skip`{fsharp}, and `sub`{fsharp} track dynamic offset/count functions so a signal can drive paging.
+- **Pending & failed rows:** Pending predicates or sort keys retain last settled membership/order (never-settled keys appear in `PendingKeys`{fsharp}); throwing predicates or sort keys exclude the key from `Keys`{fsharp} and raise on `Get`{fsharp} / `TryGet`{fsharp} of that view.
 *)
 type TaskItem = { Id: int; Title: string; Estimate: int; Done: bool }
 
@@ -83,9 +83,9 @@ byEstimate.Keys, onePerEstimate.Keys, (doneSide.Keys, openSide.Keys), visiblePag
 
 ## Group rows
 
-`Projection.groupBy` returns a `Grouping<'G, 'K, 'V>` (a `Projection<'G, Projection<'K, 'V>>`) ordered by each group's first upstream member. When a row changes group, it leaves its old inner view and joins its new one in a single pass while untouched groups stay asleep; emptied inner views are disposed, and never-settled or failed group keys appear in `UngroupedKeys` (`GroupOf key` queries a key's group).
+`Projection.groupBy`{fsharp} returns a `Grouping<'G, 'K, 'V>`{fsharp} (a `Projection<'G, Projection<'K, 'V>>`{fsharp}) ordered by each group's first upstream member. When a row changes group, it leaves its old inner view and joins its new one in a single pass while untouched groups stay asleep; emptied inner views are disposed, and never-settled or failed group keys appear in `UngroupedKeys`{fsharp} (`GroupOf key`{fsharp} queries a key's group).
 
-`Grouping.aggregate` builds one aggregate `Memo<'S>` per active group inside that group's scope, disposing the memo if the group empties:
+`Grouping.aggregate`{fsharp} builds one aggregate `Memo<'S>`{fsharp} per active group inside that group's scope, disposing the memo if the group empties:
 *)
 let byDone = rows |> Projection.groupBy _.Done
 let hoursByDone = byDone |> Grouping.aggregate (Projection.sumBy _.Estimate)
@@ -104,7 +104,7 @@ let openGroupHours =
 
 ## Incremental aggregates
 
-Change one row's estimate, then remove another row. `sumBy` updates in $O(1)$ via inverse subtraction and addition, while `countBy` changes only when membership or predicate truth changes:
+Change one row's estimate, then remove another row. `sumBy`{fsharp} updates in $O(1)$ via inverse subtraction and addition, while `countBy`{fsharp} changes only when membership or predicate truth changes:
 *)
 (*** map replay code=collapsed ***)
 let estimates = createSignal [ 1, 3; 2, 5; 3, 2 ]
@@ -129,8 +129,8 @@ controls
         |> expect "Removing the estimate of 5 leaves a total of 10 across two tasks." (fun () -> estimateTotal.Peek = 10 && estimateCount.Peek = 2)
     ]
 (**
-- **Abelian inverse folds (`O(1)` per edit):** `foldGroup add subtract zero` and `foldGroupBy projection add subtract zero result` require `subtract (add s v) v = s` and return to `zero` when empty. `sumBy`, `countBy`, `exists` (`false` when empty), `forall` (`true` when empty), and `tryAverageBy` (`float`, `float32`, `decimal`; `averageBy` raises when empty) build on `foldGroupBy`.
-- **Extremes, search, position, and general folds:** `tryMinBy` / `tryMaxBy` maintain a sticky-holder binary tournament winner tree in $O(\log N)$ (`minBy` / `maxBy` raise when empty). `tryFind`, `tryFindKey`, and `tryPick` return the first upstream match (`find`, `findKey`, `pick` raise). `length` and `isEmpty` track `Keys` alone, `tryHead` / `tryLast` / `tryItem` read a single position (`head` / `last` / `item` raise), and `fold` recomputes order-dependent results without an inverse in $O(N)$ over cached row values.
+- **Abelian inverse folds ($O(1)$ per edit):** `foldGroup add subtract zero`{fsharp} and `foldGroupBy projection add subtract zero result`{fsharp} require `subtract (add s v) v = s`{fsharp} and return to `zero`{fsharp} when empty. `sumBy`{fsharp}, `countBy`{fsharp}, `exists`{fsharp} (`false`{fsharp} when empty), `forall`{fsharp} (`true`{fsharp} when empty), and `tryAverageBy`{fsharp} (`float`{fsharp}, `float32`{fsharp}, `decimal`{fsharp}; `averageBy`{fsharp} raises when empty) build on `foldGroupBy`{fsharp}.
+- **Extremes, search, position, and general folds:** `tryMinBy`{fsharp} / `tryMaxBy`{fsharp} maintain a sticky-holder binary tournament winner tree in $O(\log N)$ (`minBy`{fsharp} / `maxBy`{fsharp} raise when empty). `tryFind`{fsharp}, `tryFindKey`{fsharp}, and `tryPick`{fsharp} return the first upstream match (`find`{fsharp}, `findKey`{fsharp}, `pick`{fsharp} raise). `length`{fsharp} and `isEmpty`{fsharp} track `Keys`{fsharp} alone, `tryHead`{fsharp} / `tryLast`{fsharp} / `tryItem`{fsharp} read a single position (`head`{fsharp} / `last`{fsharp} / `item`{fsharp} raise), and `fold`{fsharp} recomputes order-dependent results without an inverse in $O(N)$ over cached row values.
 *)
 let remainingHours = rows |> Projection.sumBy (fun t -> if t.Done then 0 else t.Estimate)
 let doneCount = rows |> Projection.countBy _.Done
@@ -150,7 +150,7 @@ remainingHours.Value, doneCount.Value, (anyDone.Value, allDone.Value), meanHours
 (10, 1, (true, false), Some 3.75, (Some 3, Some 2), [3; 1; 4], 4, Some 3, Some 2)
 ```
 
-External signals or memos read inside `add`, `subtract`, or `folder` are tracked and trigger an $O(N)$ re-fold of cached row values when they change; never create owned nodes inside aggregate callbacks (create them in the enclosing scope and read them inside):
+External signals or memos read inside `add`{fsharp}, `subtract`{fsharp}, or `folder`{fsharp} are tracked and trigger an $O(N)$ re-fold of cached row values when they change; never create owned nodes inside aggregate callbacks (create them in the enclosing scope and read them inside):
 *)
 let hourlyRate = signal { return 100 }
 
@@ -169,7 +169,15 @@ initialBudget, totalBudget.Value
 (1500, 2250)
 ```
 
-Pending rows retain their last settled contribution until their next settle, while failed rows raise on aggregate reads and recover once settled. Disposing the aggregate `Memo<'S>` (or its enclosing scope) detaches all row observers and disposes any internal helper views.
+Pending rows retain their last settled contribution until their next settle, while failed rows raise on aggregate reads and recover once settled. Disposing the aggregate `Memo<'S>`{fsharp} (or its enclosing scope) detaches all row observers and disposes any internal helper views.
+
+[^row-cutoff]: [`row_slot_check_cutoff_skips_pass`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#row_slot_check_cutoff_skips_pass).
+[^fenwick-rank]: [`filter_incremental_step_refines_scan`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#filter_incremental_step_refines_scan), [`fenwick_sum_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Collections.html#fenwick_sum_spec).
+[^sortview-reinsert]: [`sortview_insert_remove_refines_sort`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#sortview_insert_remove_refines_sort).
+[^distinct-bucket]: [`distinct_bucket_update_refines_scan`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#distinct_bucket_update_refines_scan).
+[^grouping-move]: [`grouping_move_refines_scan`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#grouping_move_refines_scan).
+[^tournament-winner]: [`tournament_winner_optimal_and_first`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#tournament_winner_optimal_and_first), [`tournament_point_update_refines_eval`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#tournament_point_update_refines_eval), [`sticky_holder_refines_extreme_scan`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#sticky_holder_refines_extreme_scan).
+[^direct-observer]: [`direct_link_is_sources_add`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#direct_link_is_sources_add), [`adopt_companion_disposed_once`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#adopt_companion_disposed_once).
 *)
 (*** hide ***)
 active.Dispose ()
