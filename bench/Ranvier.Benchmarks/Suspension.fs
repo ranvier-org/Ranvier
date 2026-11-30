@@ -229,7 +229,10 @@ type FlightBenchmarks() =
     let open' = ResizeArray<TaskCompletionSource<int>>()
     let mutable observedTrigger: Signal<int> = Unchecked.defaultof<Signal<int>>
     let mutable observing: AsyncMemo<int> = Unchecked.defaultof<AsyncMemo<int>>
-    let observed = ResizeArray<struct (TaskCompletionSource<int> * CancellationTokenRegistration)>()
+
+    let observed =
+        ResizeArray<struct (TaskCompletionSource<int> * CancellationTokenRegistration)>()
+
     let mutable tick = 0
 
     /// <summary>The case name of the graph's <c>FlightPolicy</c>.</summary>

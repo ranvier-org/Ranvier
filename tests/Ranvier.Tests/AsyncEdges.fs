@@ -625,8 +625,7 @@ let tests =
                 let a = Make.AsyncMemo<int>(g, (fun _ _ -> Task.FromCanceled<int> cts.Token))
 
                 match a.TryValue with
-                | Failed (:? TaskCanceledException as ex) ->
-                    Expect.equal ex.CancellationToken cts.Token "the token the task records"
+                | Failed (:? TaskCanceledException as ex) -> Expect.equal ex.CancellationToken cts.Token "the token the task records"
                 | other -> failtestf "expected Failed with a TaskCanceledException, got %A" other
             }
 #endif

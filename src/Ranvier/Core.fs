@@ -16469,6 +16469,7 @@ type AsyncMemo<'T>
                 | Platform.FlightOutcome.Canceled ex ->
                     let ex =
                         UntrackedPhase.wrapPending UntrackedPhase.asyncOnPending (Platform.reasonOf ex)
+
                     let masked = phase1Status <> Status.None
 
                     Tracer.FlightSettled (
