@@ -154,6 +154,19 @@ type internal ItemRow<'T, 'K, 'V> =
             Item = item
         }
 
+#if FABLE_COMPILER
+    // The class constructor takes every field of RowEntry and ItemRow, in declaration order.
+    [<Fable.Core.Emit("new $0(false, $1, null, null, null, false, null, true, $2)")>]
+    static member private Construct(_ctor: obj, _key: 'K, _item: Signal<'T>) : ItemRow<'T, 'K, 'V> = Fable.Core.Util.jsNative
+
+    /// <summary>A new row for <c>key</c> over <c>item</c>, allocated as one object.</summary>
+    static member Create(key: 'K, item: Signal<'T>) : ItemRow<'T, 'K, 'V> =
+        ItemRow<'T, 'K, 'V>.Construct (Fable.Core.JsInterop.jsConstructor<ItemRow<'T, 'K, 'V>>, key, item)
+#else
+    /// <summary>A new row for <c>key</c> over <c>item</c>.</summary>
+    static member inline Create(key: 'K, item: Signal<'T>) : ItemRow<'T, 'K, 'V> = ItemRow<'T, 'K, 'V>(key, item)
+#endif
+
 /// <summary>
 /// A row whose value is its factory's result, held without a row memo. <c>Row</c> is null. <c>Reader</c> is null,
 /// <c>Constructing</c> while the factory runs, or raises the factory's failure.
@@ -168,6 +181,19 @@ type internal OnceRow<'T, 'K, 'V> =
             inherit ItemRow<'T, 'K, 'V>(key, item)
             Value = Unchecked.defaultof<'V>
         }
+
+#if FABLE_COMPILER
+    // The class constructor takes every field of RowEntry, ItemRow and OnceRow, in declaration order.
+    [<Fable.Core.Emit("new $0(false, $1, null, null, null, false, null, true, $2, null)")>]
+    static member private Construct(_ctor: obj, _key: 'K, _item: Signal<'T>) : OnceRow<'T, 'K, 'V> = Fable.Core.Util.jsNative
+
+    /// <summary>A new row for <c>key</c> over <c>item</c>, allocated as one object.</summary>
+    static member Create(key: 'K, item: Signal<'T>) : OnceRow<'T, 'K, 'V> =
+        OnceRow<'T, 'K, 'V>.Construct (Fable.Core.JsInterop.jsConstructor<OnceRow<'T, 'K, 'V>>, key, item)
+#else
+    /// <summary>A new row for <c>key</c> over <c>item</c>.</summary>
+    static member inline Create(key: 'K, item: Signal<'T>) : OnceRow<'T, 'K, 'V> = OnceRow<'T, 'K, 'V>(key, item)
+#endif
 
     /// <summary>The <c>Reader</c> of a row whose factory is running.</summary>
     static member val Constructing: unit -> 'V = fun () -> Unchecked.defaultof<'V>
@@ -185,6 +211,19 @@ type internal KeyRow<'K, 'V> =
             inherit RowEntry<'K, 'V>(key)
             Tag = tag
         }
+
+#if FABLE_COMPILER
+    // The class constructor takes every field of RowEntry and KeyRow, in declaration order.
+    [<Fable.Core.Emit("new $0(false, $1, null, null, null, false, null, true, $2)")>]
+    static member private Construct(_ctor: obj, _key: 'K, _tag: obj) : KeyRow<'K, 'V> = Fable.Core.Util.jsNative
+
+    /// <summary>A new row for <c>key</c> tagged with <c>tag</c>, allocated as one object.</summary>
+    static member Create(key: 'K, tag: obj) : KeyRow<'K, 'V> =
+        KeyRow<'K, 'V>.Construct (Fable.Core.JsInterop.jsConstructor<KeyRow<'K, 'V>>, key, tag)
+#else
+    /// <summary>A new row for <c>key</c> tagged with <c>tag</c>.</summary>
+    static member inline Create(key: 'K, tag: obj) : KeyRow<'K, 'V> = KeyRow<'K, 'V>(key, tag)
+#endif
 
 /// <summary>
 /// The window of the key array at version <c>To</c> that can differ from the key array at version <c>From</c>: the
@@ -2672,7 +2711,7 @@ type internal RowsOf<'T, 'K, 'V when 'K: equality>(graph: Graph, map: 'T -> 'V, 
 
     member private this.NewRow(key: 'K, item: 'T) =
         let entry =
-            ItemRow<'T, 'K, 'V>(key, Signal<'T>.OfEncoded(graph, item, encodedItemEqual))
+            ItemRow<'T, 'K, 'V>.Create (key, Signal<'T>.OfEncoded(graph, item, encodedItemEqual))
 
         Tracer.Part (graph, (entry.Item :> INode).Id, (this :> INode).Id, box key)
         this.AddEntry (key, entry)
@@ -2769,7 +2808,7 @@ type internal RowsOf<'T, 'K, 'V when 'K: equality>(graph: Graph, map: 'T -> 'V, 
 
     member private this.CreateOnce(key: 'K, item: 'T) =
         let entry =
-            OnceRow<'T, 'K, 'V>(key, Signal<'T>.OfEncoded(graph, item, encodedItemEqual))
+            OnceRow<'T, 'K, 'V>.Create (key, Signal<'T>.OfEncoded(graph, item, encodedItemEqual))
 
         Tracer.Part (graph, (entry.Item :> INode).Id, (this :> INode).Id, box key)
         this.AddEntry (key, entry)
@@ -2959,7 +2998,7 @@ type internal RowsByKey<'K, 'V when 'K: equality>
             let struct (key, tag) = Platform.entryAt i adds
 
             if hasMapEntry then
-                let kr = KeyRow<'K, 'V>(key, tag)
+                let kr = KeyRow<'K, 'V>.Create (key, tag)
                 let entry = kr :> RowEntry<'K, 'V>
                 this.AddEntry (key, entry)
                 entry.Row <- Memo<'V>.CreateEncoded(graph, (fun _ -> this.RunMappedKeyRow kr), rowMode, encodedValueEqual)
@@ -2967,7 +3006,7 @@ type internal RowsByKey<'K, 'V when 'K: equality>
             else
                 let entry =
                     if tagged then
-                        KeyRow<'K, 'V>(key, tag) :> RowEntry<'K, 'V>
+                        KeyRow<'K, 'V>.Create (key, tag) :> RowEntry<'K, 'V>
                     else
                         RowEntry<'K, 'V> key
 
@@ -2978,7 +3017,7 @@ type internal RowsByKey<'K, 'V when 'K: equality>
     member private this.CreateFactored(key: 'K, tag: obj) =
         let entry =
             if tagged then
-                KeyRow<'K, 'V>(key, tag) :> RowEntry<'K, 'V>
+                KeyRow<'K, 'V>.Create (key, tag) :> RowEntry<'K, 'V>
             else
                 RowEntry<'K, 'V> key
 
