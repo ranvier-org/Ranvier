@@ -5,7 +5,7 @@
 //
 //   node fable/Ranvier.Tests.Fable/Report.mjs
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
@@ -203,6 +203,7 @@ for (const [file, keys] of byFile) {
 const header = builds.flatMap(b => [`${b.name}: run`, "inline", "promise"]);
 const totalCells = builds.flatMap(b => [totals[b.name].run, totals[b.name].inline, totals[b.name].promise]);
 
+mkdirSync(dirname(output), { recursive: true });
 writeFileSync(output, [
     "# Fable compatibility",
     "",
@@ -221,7 +222,7 @@ writeFileSync(output, [
     "  observes microtask delivery. A test of a settle that applies before `SetResult` returns is skipped here,",
     "  with its reason.",
     "",
-    "Each difference named below is described in [the Fable guide](../content/fable/index.md).",
+    "Each difference named below is described in [the Fable guide](../content/guide/fable.md).",
     "Excluded tests exercise a .NET-only facility and are compiled out with `#if !FABLE_COMPILER`.",
     "",
     `| File | ${header.join(" | ")} | Excluded | Partly excluded |`,

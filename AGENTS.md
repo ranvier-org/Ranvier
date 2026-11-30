@@ -17,7 +17,7 @@ as a tooling limitation; preserve the actual project build and analyzer gates.
 ## F# semantics — use `rfs`, not grep
 
 For semantic lookups in `.fs`, `.fsi`, `.fsproj`, and `.slnx` files, use `rfs` (`Ranvier.FSharp.Agent`,
-installed as `rfs` / `.mcp.json` still lists legacy `fslangmcp`, which `rfs` replaces). Reach for grep
+configured in `.mcp.json` as `rfs` and available on the CLI as `rfs`). Reach for grep
 only for prose, JSON, `.mts`/`.js` tooling, and other non-F# files.
 
 - `rfs check` — fast incremental compiler diagnostics across dependent projects in memory. Always ensure

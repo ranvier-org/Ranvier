@@ -64,8 +64,7 @@ documents its authoring conventions.
 Explicit builders, manual mounting and low-level operations remain appropriate when demonstrating
 those semantics, testing their contracts, or measuring them against another form. State that purpose
 in the example or fixture documentation. Preserve compiler diagnostic fixtures and benchmark baselines;
-changing their syntax can change the behavior they are intended to test. Runtime implementations under
-`experiments/` are not demo code and do not need cosmetic API rewrites.
+changing their syntax can change the behavior they are intended to test.
 
 ## Commit messages
 

@@ -19,13 +19,13 @@ node_modules/
 /.screenshots/
 !/docs/feed/*.nupkg
 
-# benchmark tooling
-/docs/.ai/benchmarks/*.log
+# benchmark and local report tooling
+/docs/.ai/benchmarks/
+/docs/.ai/fable-compat.md
 /BenchmarkDotNet.Artifacts/
 /fable/**/output/
 /fable/**/fable_modules/
 
-.superpowers/
 .worktrees/
 .serena/
 *.user
@@ -35,7 +35,6 @@ node_modules/
 
 # Fable test harness output
 /dist/
-/fable/Ranvier.Anime.Tests/generated-types/
 
 # Releases
 artifacts/

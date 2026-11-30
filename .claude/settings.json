@@ -1,12 +1,12 @@
 {
   "permissions": {
     "allow": [
-      "mcp__fslangmcp",
+      "mcp__rfs",
       "mcp__sagefs"
     ]
   },
   "enabledMcpjsonServers": [
-    "fslangmcp",
+    "rfs",
     "sagefs"
   ],
   "enabledPlugins": {

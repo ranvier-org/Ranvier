@@ -1,5 +1,5 @@
-// Gate 1 (zero Release cost), the Gate 2 sample dumps, the Gate 3 reconciliation and the source lint of the graph
-// provenance spec, docs/.ai/superpowers/specs/2026-09-27-graph-provenance-design.md section 7.
+// Gate 1 (zero Release cost), the Gate 2 sample dumps, the Gate 3 reconciliation and the source lint for graph
+// provenance.
 //
 //   dotnet fsi tools/verify-trace.fsx              every check
 //   dotnet fsi tools/verify-trace.fsx --lint       the source lint only
@@ -42,10 +42,6 @@ let runFable = not lintOnly && not (args.Contains "--no-fable")
 
 let root = Path.GetFullPath (Path.Combine (__SOURCE_DIRECTORY__, ".."))
 let src = Path.Combine (root, "src", "Ranvier")
-
-let spec =
-    Path.Combine (root, "docs", ".ai", "superpowers", "specs", "2026-09-27-graph-provenance-design.md")
-
 let baselineFile = Path.Combine (root, "docs", ".ai", "public-api-baseline.txt")
 
 let work =
@@ -508,6 +504,63 @@ let permittedAdditions =
             "member Ranvier.TraceModule static named<1>(String,Microsoft.FSharp.Core.FSharpFunc`2<Microsoft.FSharp.Core.Unit,!!0>) : !!0"
         ]
 
+let timedAdditions =
+    set
+        [
+            "member Ranvier.TimedClock .ctor() : Void"
+            "member Ranvier.TimedClock CreateTimer(System.Action) : Ranvier.TimedTimer"
+            "member Ranvier.TimedClock get_NowMilliseconds() : Double"
+            "member Ranvier.TimedClockModule static get_system() : Ranvier.TimedClock"
+            "member Ranvier.TimedClockModule static ofTimeProvider(System.TimeProvider) : Ranvier.TimedClock"
+            "member Ranvier.TimedCombinators static debounce<1>(System.TimeSpan,Microsoft.FSharp.Core.FSharpFunc`2<Microsoft.FSharp.Core.Unit,!!0>,Ranvier.Graph) : Ranvier.Timed`1<!!0>"
+            "member Ranvier.TimedCombinators static debounceWith<1>(Ranvier.TimedOptions`1<!!0>,System.TimeSpan,Microsoft.FSharp.Core.FSharpFunc`2<Microsoft.FSharp.Core.Unit,!!0>,Ranvier.Graph) : Ranvier.Timed`1<!!0>"
+            "member Ranvier.TimedCombinators static throttle<1>(System.TimeSpan,Microsoft.FSharp.Core.FSharpFunc`2<Microsoft.FSharp.Core.Unit,!!0>,Ranvier.Graph) : Ranvier.Timed`1<!!0>"
+            "member Ranvier.TimedCombinators static throttleFirst<1>(System.TimeSpan,Microsoft.FSharp.Core.FSharpFunc`2<Microsoft.FSharp.Core.Unit,!!0>,Ranvier.Graph) : Ranvier.Timed`1<!!0>"
+            "member Ranvier.TimedCombinators static throttleFirstWith<1>(Ranvier.TimedOptions`1<!!0>,System.TimeSpan,Microsoft.FSharp.Core.FSharpFunc`2<Microsoft.FSharp.Core.Unit,!!0>,Ranvier.Graph) : Ranvier.Timed`1<!!0>"
+            "member Ranvier.TimedCombinators static throttleLast<1>(System.TimeSpan,Microsoft.FSharp.Core.FSharpFunc`2<Microsoft.FSharp.Core.Unit,!!0>,Ranvier.Graph) : Ranvier.Timed`1<!!0>"
+            "member Ranvier.TimedCombinators static throttleLastWith<1>(Ranvier.TimedOptions`1<!!0>,System.TimeSpan,Microsoft.FSharp.Core.FSharpFunc`2<Microsoft.FSharp.Core.Unit,!!0>,Ranvier.Graph) : Ranvier.Timed`1<!!0>"
+            "member Ranvier.TimedCombinators static throttleWith<1>(Ranvier.TimedOptions`1<!!0>,System.TimeSpan,Microsoft.FSharp.Core.FSharpFunc`2<Microsoft.FSharp.Core.Unit,!!0>,Ranvier.Graph) : Ranvier.Timed`1<!!0>"
+            "member Ranvier.TimedOptions static defaults<1>() : Ranvier.TimedOptions`1<!!0>"
+            "member Ranvier.TimedOptions`1 .ctor(Ranvier.TimedClock,Microsoft.FSharp.Core.FSharpOption`1<System.Collections.Generic.IEqualityComparer`1<!0>>) : Void"
+            "member Ranvier.TimedOptions`1 Equals(Object) : Boolean"
+            "member Ranvier.TimedOptions`1 Equals(Object,System.Collections.IEqualityComparer) : Boolean"
+            "member Ranvier.TimedOptions`1 Equals(Ranvier.TimedOptions`1<!0>) : Boolean"
+            "member Ranvier.TimedOptions`1 Equals(Ranvier.TimedOptions`1<!0>,System.Collections.IEqualityComparer) : Boolean"
+            "member Ranvier.TimedOptions`1 GetHashCode() : Int32"
+            "member Ranvier.TimedOptions`1 GetHashCode(System.Collections.IEqualityComparer) : Int32"
+            "member Ranvier.TimedOptions`1 get_Clock() : Ranvier.TimedClock"
+            "member Ranvier.TimedOptions`1 get_Comparer() : Microsoft.FSharp.Core.FSharpOption`1<System.Collections.Generic.IEqualityComparer`1<!0>>"
+            "member Ranvier.TimedTimer .ctor() : Void"
+            "member Ranvier.TimedTimer Arm(System.TimeSpan) : Void"
+            "member Ranvier.TimedTimer Disarm() : Void"
+            "member Ranvier.TimedTimer Dispose() : Void"
+            "member Ranvier.Timed`1 Dispose() : Void"
+            "member Ranvier.Timed`1 get_ErrorOrigin() : Ranvier.INode"
+            "member Ranvier.Timed`1 get_Graph() : Ranvier.Graph"
+            "member Ranvier.Timed`1 get_Peek() : !0"
+            "member Ranvier.Timed`1 get_Runs() : Int32"
+            "member Ranvier.Timed`1 get_Status() : Ranvier.Status"
+            "member Ranvier.Timed`1 get_TryValue() : Ranvier.Reading`1<!0>"
+            "member Ranvier.Timed`1 get_Value() : !0"
+            "type Ranvier.TimedClock : System.Object"
+            "type Ranvier.TimedClockModule : System.Object"
+            "type Ranvier.TimedCombinators : System.Object"
+            "type Ranvier.TimedOptions : System.Object"
+            "type Ranvier.TimedOptions`1 : System.Object"
+            "type Ranvier.TimedOptions`1 implements System.Collections.IStructuralEquatable"
+            "type Ranvier.TimedOptions`1 implements System.IEquatable`1<Ranvier.TimedOptions`1<!0>>"
+            "type Ranvier.TimedTimer : System.Object"
+            "type Ranvier.TimedTimer implements System.IDisposable"
+            "type Ranvier.Timed`1 : System.Object"
+            "type Ranvier.Timed`1 implements Ranvier.IComputation"
+            "type Ranvier.Timed`1 implements Ranvier.INode"
+            "type Ranvier.Timed`1 implements Ranvier.IOwned"
+            "type Ranvier.Timed`1 implements Ranvier.IScheduled"
+            "type Ranvier.Timed`1 implements Ranvier.IScopeHost"
+            "type Ranvier.Timed`1 implements Ranvier.ISource"
+            "type Ranvier.Timed`1 implements System.IDisposable"
+        ]
+
 // ---------------------------------------------------------------------------------------------------------------
 // Gate 1: IL equality of the named sample
 
@@ -587,20 +640,29 @@ let declarationStart =
 let typeHeader =
     Regex @"^\s*(type|and)\s+(\[<[^>]*>\]\s*)?(internal\s+|private\s+)?(\[<[^>]*>\]\s*)?(\w+)"
 
-/// <summary>The (file, type) rows of the spec's Appendix A.</summary>
-let appendixA () =
-    let text = File.ReadAllText spec
-    let start = text.IndexOf "## Appendix A"
-
-    text.Substring(start).Split('\n')
-    |> Array.choose (fun l ->
-        let m = Regex.Match (l, @"^\|\s*`([^`]+\.fs)`\s*\|\s*`([^`]+)`\s*\|")
-
-        if m.Success then
-            Some (m.Groups[1].Value, m.Groups[2].Value)
-        else
-            None)
-    |> set
+/// <summary>Permitted (file, type) declaration blocks gated by <c>#if RANVIER_TRACE</c> in engine files.</summary>
+let permittedTraceBlocks =
+    set
+        [
+            "Core.fs", "Graph"
+            "Core.fs", "Owner"
+            "Core.fs", "ObserverSet"
+            "Core.fs", "SourceList"
+            "Core.fs", "Signal"
+            "Core.fs", "AsyncSource"
+            "Core.fs", "Memo"
+            "Core.fs", "Effect"
+            "Core.fs", "EffectOn"
+            "Core.fs", "AsyncMemo"
+            "Core.fs", "Boundary"
+            "Projections.fs", "RowWatch"
+            "Projections.fs", "ProjectionBeacon"
+            "Projections.fs", "Projection"
+            "Projections.fs", "LookupCell"
+            "Projections.fs", "Lookup"
+            "Bindings.fs", "Binding"
+            "Timed.fs", "Timed"
+        ]
 
 /// <summary>Hook-site violations in the engine files, and the (file, type) of each <c>#if RANVIER_TRACE</c> block.</summary>
 let lintEngine () : string list * Set<string * string> =
@@ -1002,15 +1064,14 @@ let isElevated () =
 
 let lint () =
     let violations, blocks = lintEngine ()
-    let appendix = appendixA ()
 
     let unlisted =
-        blocks - appendix
-        |> Seq.map (fun (f, t) -> $"%s{f}: a #if RANVIER_TRACE block in %s{t} is not listed in spec Appendix A")
+        blocks - permittedTraceBlocks
+        |> Seq.map (fun (f, t) -> $"%s{f}: a #if RANVIER_TRACE block in %s{t} is not listed in permittedTraceBlocks")
         |> List.ofSeq
 
     let pending =
-        appendix - blocks
+        permittedTraceBlocks - blocks
         |> Seq.map (fun (f, t) -> $"%s{f}/%s{t}")
         |> List.ofSeq
 
@@ -1018,7 +1079,7 @@ let lint () =
         if pending.IsEmpty then
             ""
         else
-            $" (Appendix A rows without a block yet: %s{String.Join (',', pending)})"
+            $" (permittedTraceBlocks entries without a block yet: %s{String.Join (',', pending)})"
 
     check "lint: hook sites and #if RANVIER_TRACE blocks" (violations @ unlisted) detail
     check "lint: Trace.fs and TraceEvents.fs" (lintTraceFiles ()) ""
@@ -1213,11 +1274,6 @@ let packGate () =
 
     let baseline =
         File.ReadAllLines baselineFile
-        |> Array.filter (fun l -> l <> "")
-        |> set
-
-    let timedAdditions =
-        File.ReadAllLines (Path.Combine (root, "docs", ".ai", "debounce-throttle-api-additions.txt"))
         |> Array.filter (fun l -> l <> "")
         |> set
 

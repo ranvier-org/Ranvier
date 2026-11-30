@@ -1,9 +1,9 @@
 {
   "mcpServers": {
-    "fslangmcp": {
+    "rfs": {
       "type": "stdio",
-      "command": "fslangmcp",
-      "args": ["--project", "Ranvier.slnx"],
+      "command": "rfs",
+      "args": ["mcp"],
       "env": {}
     },
     "sagefs": {

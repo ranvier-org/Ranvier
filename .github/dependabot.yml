@@ -17,9 +17,7 @@ registries:
 
 updates:
   - package-ecosystem: npm
-    directories:
-      - "/"
-      - "/bench/Ranvier.CoreListBench"
+    directory: "/"
     schedule:
       interval: monthly
     open-pull-requests-limit: 2
