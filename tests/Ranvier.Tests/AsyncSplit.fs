@@ -152,6 +152,26 @@ let tests =
                 Expect.equal syncRuns.Value 2 "compute ran twice"
             }
 
+            testCaseAsync "a flight cancelled after its first await keeps the cancellation's exception"
+            <| async {
+                use g = new Graph ()
+                let s = Signal (g, 1)
+                let gate = TaskCompletionSource<unit>()
+
+                let a =
+                    g.Run (fun () ->
+                        createAsyncOnWithPolicy KeepLatest (fun () -> s.Value) (fun _ _ _ ->
+                            task {
+                                do! gate.Task
+                                return raise (OperationCanceledException "http timeout")
+                            }))
+
+                Expect.equal a.TryValue Pending "in flight"
+                gate.SetResult ()
+                do! drained ()
+                Expect.equal (failedWith a.TryValue).Message "http timeout" "the body's exception"
+            }
+
             testCaseAsync "CancelPrevious and KeepLatest preserve active flights across equal keys and transient Phase 1 unready"
             <| async {
                 use g = new Graph ()

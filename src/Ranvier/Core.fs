@@ -16467,7 +16467,8 @@ type AsyncMemo<'T>
                                 this.Wake ()
                 | Platform.FlightOutcome.Faulted ex
                 | Platform.FlightOutcome.Canceled ex ->
-                    let ex = UntrackedPhase.wrapPending UntrackedPhase.asyncOnPending ex
+                    let ex =
+                        UntrackedPhase.wrapPending UntrackedPhase.asyncOnPending (Platform.reasonOf ex)
                     let masked = phase1Status <> Status.None
 
                     Tracer.FlightSettled (
@@ -16554,6 +16555,8 @@ type AsyncMemo<'T>
                 // A cancellation of the current flight is a failure.
                 | Platform.FlightOutcome.Faulted ex
                 | Platform.FlightOutcome.Canceled ex ->
+                    let ex = Platform.reasonOf ex
+
                     Tracer.FlightSettled (
                         graph,
                         id,
@@ -16881,7 +16884,7 @@ type AsyncMemo<'T>
             try
 #if !FABLE_COMPILER
                 if flight.IsCompleted && graph.IsOnGraphThread then
-                    let outcome = Platform.settledOutcome flight
+                    let outcome = Platform.deferredOutcome flight
 
                     match policy with
                     | FlightPolicy.Queue ->
@@ -17256,7 +17259,7 @@ type AsyncMemo<'T>
             try
 #if !FABLE_COMPILER
                 if flight.IsCompleted && graph.IsOnGraphThread then
-                    let outcome = Platform.settledOutcome flight
+                    let outcome = Platform.deferredOutcome flight
 
                     match policy with
                     | FlightPolicy.Queue ->

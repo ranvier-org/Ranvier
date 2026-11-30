@@ -181,6 +181,9 @@ module internal Platform =
         | :? OperationCanceledException -> FlightOutcome.Canceled reason
         | :? exn -> FlightOutcome.Faulted reason
         | other -> FlightOutcome.Faulted (Exception (jsString other))
+
+    /// <summary>Returns <c>error</c>: under Fable, every flight outcome holds its exception.</summary>
+    let inline reasonOf (error: exn) : exn = error
 #else
     /// <summary>The exception a cancelled task throws when awaited.</summary>
     let private cancellation (t: Task) : exn =
@@ -206,6 +209,36 @@ module internal Platform =
         else
             FlightOutcome.Completed ()
 
+    /// <summary>
+    /// The placeholder reason of a cancelled flight. <c>reasonOf</c> replaces it with the exception the task throws
+    /// when awaited.
+    /// </summary>
+    [<Sealed>]
+    type private DeferredCancellation(task: Task) =
+        inherit OperationCanceledException(null: string)
+        member _.Task = task
+
+    /// <summary>
+    /// The outcome of the settled task <c>t</c>, as <c>settledOutcome</c> returns it, except that a cancellation
+    /// carries a placeholder. <c>reasonOf</c> turns the placeholder into the exception the task throws when awaited.
+    /// </summary>
+    let internal deferredOutcome (t: Task<'T>) =
+        if t.IsCanceled then
+            FlightOutcome.Canceled (DeferredCancellation t)
+        elif t.IsFaulted then
+            FlightOutcome.Faulted (t.Exception.GetBaseException ())
+        else
+            FlightOutcome.Completed t.Result
+
+    /// <summary>
+    /// The exception a flight outcome's <c>error</c> stands for: for the placeholder of a <c>deferredOutcome</c>, the
+    /// exception the cancelled task throws when awaited; otherwise <c>error</c>.
+    /// </summary>
+    let reasonOf (error: exn) : exn =
+        match error with
+        | :? DeferredCancellation as deferred -> cancellation deferred.Task
+        | _ -> error
+
     let private invokeUnitSettled =
         Action<Task, obj>(fun t s -> (s :?> (FlightOutcome<unit> -> unit)) (settledUnitOutcome t))
 
@@ -213,6 +246,7 @@ module internal Platform =
         Func<Task, obj, Task>(fun _ s -> (s :?> (unit -> Task)) ())
 
     /// <summary>Typed receiver notified when an async flight task completes, without allocating a closure.</summary>
+    /// <remarks>The outcome is a <c>deferredOutcome</c>: pass a cancellation's reason through <c>reasonOf</c>.</remarks>
     type internal ISettledWaiter<'T> =
         abstract OnSettled: outcome: FlightOutcome<'T> * gen: int * seqNum: int -> unit
 
@@ -223,7 +257,7 @@ module internal Platform =
     [<Sealed>]
     type private FlightSettledWaiter<'T>(waiter: ISettledWaiter<'T>, gen: int, seqNum: int) =
         member _.Run(task: Task<'T>) =
-            waiter.OnSettled (settledOutcome task, gen, seqNum)
+            waiter.OnSettled (deferredOutcome task, gen, seqNum)
 
     [<Sealed>]
     type private StreamDoneWaiter(waiter: IDoneWaiter, gen: int) =

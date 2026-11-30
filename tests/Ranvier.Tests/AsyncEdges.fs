@@ -615,6 +615,22 @@ let tests =
                 | other -> failtestf "expected Failed, got %A" other
             }
 
+#if !FABLE_COMPILER
+            // .NET only: a task records the token it was cancelled with.
+            test "a flight cancelled with a token before launch fails with that token" {
+                let g = new Graph ()
+                use cts = new CancellationTokenSource ()
+                cts.Cancel ()
+
+                let a = Make.AsyncMemo<int>(g, (fun _ _ -> Task.FromCanceled<int> cts.Token))
+
+                match a.TryValue with
+                | Failed (:? TaskCanceledException as ex) ->
+                    Expect.equal ex.CancellationToken cts.Token "the token the task records"
+                | other -> failtestf "expected Failed with a TaskCanceledException, got %A" other
+            }
+#endif
+
             test "a superseded flight's cancellation publishes nothing" {
                 let g = new Graph ()
                 let trigger = Signal (g, 0)
