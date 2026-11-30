@@ -9,43 +9,43 @@ Forms and interactive editors mix owned inputs, optimistic overrides, derived va
 
 | Primitive | Builder / factory | Cost & footprint | Use when |
 | --- | --- | --- | --- |
-| `Signal<'T>` | `signal` / `createSignal` | $O(1)$ read, $O(\text{affected})$ write; `~48 B` node | Mutable source cell owned by this component or graph (see [Signals](signals.md)). |
-| `ReadOnlySignal<'T>` | `sig.AsReadOnly ()` / `Signal.readOnly` | **No perf win; adds wrapper indirection** (`0 B` heap node vs identity `Memo`) | Restricting callers to read-only access across a module boundary without allocating a `Memo`. |
-| `Editable<'T>` | `editable` / `createEditable` | $O(1)$ local edit; 1 signal + 2 memos | Optimistic local override that **resets automatically** when the upstream seed moves. |
-| `Editable<'T>` (draft) | `draft` / `createDraft` | $O(1)$ local edit; 1 signal + 2 memos | Buffered form input (`IsEdited`) that **preserves uncommitted edits** across upstream refreshes until `Reset ()` or commit. |
-| `Memo<'T>` | `memo` / `createMemo` | $O(1)$ clean hit; `0 B` struct `MergedPair` on `and!` | Pure cached derivation with Phase-1 key + Phase-2 output cutoff (see [Memos and computation expressions](memos-and-ce.md)). |
-| `Memo<'T>` (owning) | `memo { owning ... }` / `createMemoWith` | Owns a per-run child scope | Derived computation whose Phase-2 body creates child reactive nodes or `cleanup` blocks. |
-| `AsyncSource<'T>` | `createAsyncSource` | 3-state push cell; no equality cutoff | Externally settled `Pending` / `Ready` / `Failed` outcomes pushed from callbacks or tests. |
-| `AsyncMemo<'T>` | `asyncMemo` / `createAsync` | Reuses `CancellationTokenSource` (`TryReset`) | Cancellable `Task<'T>` / `ValueTask<'T>` flight with concurrency policy and settled-value cutoff (see [Async sources, flights and boundaries](async-and-boundaries.md)). |
-| `StreamMemo<'T>` | `stream` / `createStream*` | `0 B` coalesced off-thread burst wakeup | Folded push or `IAsyncEnumerable<'T>` accumulator that restarts when Phase-1 inputs change (see [Streams, threading and multi-graph dispatch](streams-and-threading.md)). |
-| `Boundary<'T>` | `boundary` / `createBoundary` | Owns body scope; output cutoff | Catches `Pending` and/or `Failed` reads into displayable `Ready` values (optionally retaining `last` via `'T voption`). |
-| `Timed<'T>` | `debounced` / `throttled` | $O(1)$ capture; $\le 1$ timer (`0` for `throttledFirst`) | Timed admission gate ahead of expensive memos, effects, or async flights (see [Equality, buffers and timing](equality-and-timing.md)). |
+| `Signal<'T>`{fsharp} | `signal`{fsharp} / `createSignal`{fsharp} | $O(1)$ read, $O(\text{affected})$ write; `~48 B` node | Mutable source cell owned by this component or graph (see [Signals](signals.md)). |
+| `ReadOnlySignal<'T>`{fsharp} | `sig.AsReadOnly ()`{fsharp} / `Signal.readOnly`{fsharp} | **No perf win; adds wrapper indirection** (`0 B` heap node vs identity `Memo`{fsharp}) | Restricting callers to read-only access across a module boundary without allocating a `Memo`{fsharp}. |
+| `Editable<'T>`{fsharp} | `editable`{fsharp} / `createEditable`{fsharp} | $O(1)$ local edit; 1 signal + 2 memos | Optimistic local override that **resets automatically** when the upstream seed moves. |
+| `Editable<'T>`{fsharp} (draft) | `draft`{fsharp} / `createDraft`{fsharp} | $O(1)$ local edit; 1 signal + 2 memos | Buffered form input (`IsEdited`{fsharp}) that **preserves uncommitted edits** across upstream refreshes until `Reset ()`{fsharp} or commit. |
+| `Memo<'T>`{fsharp} | `memo`{fsharp} / `createMemo`{fsharp} | $O(1)$ clean hit; `0 B` struct `MergedPair`{fsharp} on `and!`{fsharp} | Pure cached derivation with Phase-1 key + Phase-2 output cutoff (see [Memos and computation expressions](memos-and-ce.md)). |
+| `Memo<'T>`{fsharp} (owning) | `memo { owning ... }`{fsharp} / `createMemoWith`{fsharp} | Owns a per-run child scope | Derived computation whose Phase-2 body creates child reactive nodes or `cleanup`{fsharp} blocks. |
+| `AsyncSource<'T>`{fsharp} | `createAsyncSource`{fsharp} | 3-state push cell; no equality cutoff | Externally settled `Pending`{fsharp} / `Ready`{fsharp} / `Failed`{fsharp} outcomes pushed from callbacks or tests. |
+| `AsyncMemo<'T>`{fsharp} | `asyncMemo`{fsharp} / `createAsync`{fsharp} | Reuses `CancellationTokenSource`{fsharp} (`TryReset`{fsharp}) | Cancellable `Task<'T>`{fsharp} / `ValueTask<'T>`{fsharp} flight with concurrency policy and settled-value cutoff (see [Async sources, flights and boundaries](async-and-boundaries.md)). |
+| `StreamMemo<'T>`{fsharp} | `stream`{fsharp} / `createStream*`{fsharp} | `0 B` coalesced off-thread burst wakeup | Folded push or `IAsyncEnumerable<'T>`{fsharp} accumulator that restarts when Phase-1 inputs change (see [Streams, threading and multi-graph dispatch](streams-and-threading.md)). |
+| `Boundary<'T>`{fsharp} | `boundary`{fsharp} / `createBoundary`{fsharp} | Owns body scope; output cutoff | Catches `Pending`{fsharp} and/or `Failed`{fsharp} reads into displayable `Ready`{fsharp} values (optionally retaining `last`{fsharp} via `'T voption`{fsharp}). |
+| `Timed<'T>`{fsharp} | `debounced`{fsharp} / `throttled`{fsharp} | $O(1)$ capture; $\le 1$ timer (`0` for `throttledFirst`{fsharp}) | Timed admission gate ahead of expensive memos, effects, or async flights (see [Equality, buffers and timing](equality-and-timing.md)). |
 
 For shared key-indexed remote caches with lease retention and mutation invalidation, see [`Ranvier.Query`](queries.md); for open-key bounded caches, see [Memo tables](memo-tables.md).
 
 ## Editable values
 
-An `Editable<'T>` built with `editable` (or `createEditable`, C# `Reactive.Editable`) derives its initial value from upstream sources, accepts local assignments via `field.Value <- v`, and **drops its local edit** whenever the seed publishes an unequal value under the graph's equality policy (matching Solid 2's writable memo semantics).
+An `Editable<'T>`{fsharp} built with `editable`{fsharp} (or `createEditable`{fsharp}, C# `Reactive.Editable`{fsharp}) derives its initial value from upstream sources, accepts local assignments via `field.Value <- v`{fsharp}, and **drops its local edit** whenever the seed publishes an unequal value under the graph's equality policy (matching Solid 2's writable memo semantics).
 
 | Member / descriptor | Behavior |
 | --- | --- |
-| `field.Value` / `field.Value <- v` | Tracked read of the active edit or seed; setting records a local edit against the seed's current version. |
-| `field.IsEdited` / `Editable.isEdited field` | Tracked `bool` (`true` while a local edit is in force). |
-| `field.Upstream` / `Editable.upstream field` | Tracked read of the live upstream seed, ignoring any local edit. |
-| `field.Reset ()` | Clears the local edit and reveals `Upstream`. |
-| `TryValue`, `Peek`, `Status` | Non-throwing `Reading<'T>`, untracked read, and `Status` flags. |
+| `field.Value`{fsharp} / `field.Value <- v`{fsharp} | Tracked read of the active edit or seed; setting records a local edit against the seed's current version. |
+| `field.IsEdited`{fsharp} / `Editable.isEdited field`{fsharp} | Tracked `bool`{fsharp} (`true`{fsharp} while a local edit is in force). |
+| `field.Upstream`{fsharp} / `Editable.upstream field`{fsharp} | Tracked read of the live upstream seed, ignoring any local edit. |
+| `field.Reset ()`{fsharp} | Clears the local edit and reveals `Upstream`{fsharp}. |
+| `TryValue`{fsharp}, `Peek`{fsharp}, `Status`{fsharp} | Non-throwing `Reading<'T>`{fsharp}, untracked read, and `Status`{fsharp} flags. |
 
-Bind `let! prev = editable.previous` (`'T voption`) or `editable.previousOr seed` when the seed needs its own prior publication.
+Bind `let! prev = editable.previous`{fsharp} (`'T voption`{fsharp}) or `editable.previousOr seed`{fsharp} when the seed needs its own prior publication.
 
 :::warning Reference-type seeds under `JsIdentityPolicy`
-Under the default `JsIdentityPolicy`, returning a freshly allocated record on every run looks like a new value and drops local edits. Project a primitive/string field per `editable`, return `prev` when fields match, or configure equality (see [Equality, buffers and timing](equality-and-timing.md)).
+Under the default `JsIdentityPolicy`{fsharp}, returning a freshly allocated record on every run looks like a new value and drops local edits. Project a primitive/string field per `editable`{fsharp}, return `prev`{fsharp} when fields match, or configure equality (see [Equality, buffers and timing](equality-and-timing.md)).
 :::
 
 ## Drafts
 
-`draft` (or `createDraft`, C# `Reactive.Draft`) returns an `Editable<'T>` whose local edit **survives upstream reloads**, `Pending` refreshes, and `Failed` seeds until `Reset ()` is called. While edited, `field.Upstream` still tracks the latest server value so the UI can surface a reload banner without overwriting user input (`draft.previous` and `draft.previousOr seed` track the seed's own history).
+`draft`{fsharp} (or `createDraft`{fsharp}, C# `Reactive.Draft`{fsharp}) returns an `Editable<'T>`{fsharp} whose local edit **survives upstream reloads**, `Pending`{fsharp} refreshes, and `Failed`{fsharp} seeds until `Reset ()`{fsharp} is called. While edited, `field.Upstream`{fsharp} still tracks the latest server value so the UI can surface a reload banner without overwriting user input (`draft.previous`{fsharp} and `draft.previousOr seed`{fsharp} track the seed's own history).
 
-Edit both fields to `"Grace"`, then push `"Katherine"` to `savedName`: `quickEdit` adopts `"Katherine"`, while `formDraft` preserves `"Grace"` until **Reset draft**.
+Edit both fields to `"Grace"`{fsharp}, then push `"Katherine"`{fsharp} to `savedName`{fsharp}: `quickEdit`{fsharp} adopts `"Katherine"`{fsharp}, while `formDraft`{fsharp} preserves `"Grace"`{fsharp} until **Reset draft**.
 
 ```fsharp map timeline
 let savedName = signal { return "Ada" }
@@ -92,7 +92,7 @@ controls [
 
 ## Form validation
 
-Represent a form as a record of per-field `draft`s (or `signal`s for purely local forms) rather than one whole-record signal: typing in `Name` wakes only `Name`'s readers and validator without copying the record or running unrelated field selectors. Wrap multi-field resets and commits in `batched { ... }` so downstream observers flush once:
+Represent a form as a record of per-field `draft`{fsharp}s (or `signal`{fsharp}s for purely local forms) rather than one whole-record signal: typing in `Name`{fsharp} wakes only `Name`{fsharp}'s readers and validator without copying the record or running unrelated field selectors. Wrap multi-field resets and commits in `batched { ... }`{fsharp} so downstream observers flush once:
 
 ```fsharp
 open Ranvier

@@ -3,7 +3,7 @@ title: Signals
 description: Mutable reactive sources, pipe-last updates, capability wrappers, write batching, and untracked reads.
 ---
 
-A `Signal<'T>` holds synchronous mutable state on a [`Graph`](lifetimes.md). Unlike an [async source](async-and-boundaries.md), a signal is always settled (`Ready`). Construct one inside an active graph with `signal { return initial }` (`createSignal initial`), override its write comparer with `signal { comparer cmp; return initial }`, or pass an explicit graph via `Signal(graph, initial)`:
+A `Signal<'T>`{fsharp} holds synchronous mutable state on a [`Graph`](lifetimes.md). Unlike an [async source](async-and-boundaries.md), a signal is always settled (`Ready`{fsharp}). Construct one inside an active graph with `signal { return initial }`{fsharp} (`createSignal initial`{fsharp}), override its write comparer with `signal { comparer cmp; return initial }`{fsharp}, or pass an explicit graph via `Signal(graph, initial)`{fsharp}:
 
 ```fsharp
 open System
@@ -21,27 +21,27 @@ let tag =
 
 | Operation | Time | Allocation | Behaviour |
 | --- | --- | --- | --- |
-| `let! x = sig` / `sig.Value` / `sig.TryValue` | $O(1)$ | `0 B` | Returns value and links an observer edge when tracking is open. |
-| `sig.Peek` | $O(1)$ | `0 B` | Returns stored value without recording a dependency. |
-| `sig.Value <- v` / `sig |> Signal.update f` | $O(1)$ equal; $O(\text{observers})$ mark + $O(\text{affected})$ flush | `0 B` steady-state | Cuts off before marking if equal; otherwise marks observers and flushes effects. |
-| `sig |> Signal.post v` / `port.Post v` | $O(1)$ | `0 B` steady-state | Thread-safe single-slot inbox coalescing (see [Streams and threading](streams-and-threading.md)). |
+| `let! x = sig`{fsharp} / `sig.Value`{fsharp} / `sig.TryValue`{fsharp} | $O(1)$ | `0 B` | Returns value and links an observer edge when tracking is open. |
+| `sig.Peek`{fsharp} | $O(1)$ | `0 B` | Returns stored value without recording a dependency. |
+| `sig.Value <- v`{fsharp} / `sig |> Signal.update f`{fsharp} | $O(1)$ equal; $O(\text{observers})$ mark + $O(\text{affected})$ flush | `0 B` steady-state | Cuts off before marking if equal; otherwise marks observers and flushes effects. |
+| `sig |> Signal.post v`{fsharp} / `port.Post v`{fsharp} | $O(1)$ | `0 B` steady-state | Thread-safe single-slot inbox coalescing (see [Streams and threading](streams-and-threading.md)). |
 
 ## Reading and updating
 
-Inside [`Ranvier.CE`](memos-and-ce.md) builders, bind signals in Phase 1 with `let!` or `and!` so the body runs with tracking closed. Imperative code can also read `.Value`, read untracked via `.Peek`, or transform state with pipe-last `Signal.update`:
+Inside [`Ranvier.CE`](memos-and-ce.md) builders, bind signals in Phase 1 with `let!`{fsharp} or `and!`{fsharp} so the body runs with tracking closed. Imperative code can also read `.Value`{fsharp}, read untracked via `.Peek`{fsharp}, or transform state with pipe-last `Signal.update`{fsharp}:
 
 ```fsharp
 count |> Signal.update ((+) 1)            // reads via .Peek (untracked), then writes 1
 count |> Signal.update (fun n -> n * 10)  // writes 10
 ```
 
-Because `Signal.update` reads the current state via `.Peek`, calling `count |> Signal.update ((+) 1)` inside an event handler or effect body never subscribes the caller to `count`.
+Because `Signal.update`{fsharp} reads the current state via `.Peek`{fsharp}, calling `count |> Signal.update ((+) 1)`{fsharp} inside an event handler or effect body never subscribes the caller to `count`{fsharp}.
 
-Equality cutoff runs **before** observer notification: writing an equal value leaves the stored instance and every observer untouched. Under the default `JsIdentityPolicy`, primitives, strings, and structs compare by value while reference types (records, lists, arrays) compare by reference identity on .NET — prefer immutable copy-and-update (`{ state with ... }`, `List.updateBy`, or [keyed collections](collections.fsx)) rather than mutating an object in place and writing the same reference back. See [Equality and timing](equality-and-timing.md) and [Benchmarks → Signals](../benchmarks/signals.md).
+Equality cutoff runs **before** observer notification: writing an equal value leaves the stored instance and every observer untouched. Under the default `JsIdentityPolicy`{fsharp}, primitives, strings, and structs compare by value while reference types (records, lists, arrays) compare by reference identity on .NET — prefer immutable copy-and-update (`{ state with ... }`{fsharp}, `List.updateBy`{fsharp}, or [keyed collections](collections.fsx)) rather than mutating an object in place and writing the same reference back. See [Equality and timing](equality-and-timing.md) and [Benchmarks → Signals](../benchmarks/signals.md).
 
 ## Read-only signal wrappers
 
-Expose a signal across a module or component boundary without write or `Post` access by wrapping it in `ReadOnlySignal<'T>` via `src.AsReadOnly ()` or `Signal.readOnly src`:
+Expose a signal across a module or component boundary without write or `Post`{fsharp} access by wrapping it in `ReadOnlySignal<'T>`{fsharp} via `src.AsReadOnly ()`{fsharp} or `Signal.readOnly src`{fsharp}:
 
 ```fsharp
 type CounterModel() =
@@ -50,15 +50,15 @@ type CounterModel() =
     member _.Increment() = count |> Signal.update ((+) 1)
 ```
 
-`ReadOnlySignal<'T>` implements `IReactive<'T>` (so `let! n = model.Count` works directly in `memo`, `effect`, `asyncMemo`, and `boundary`) and provides `ReadOnlySignal.get`, `peek`, `tryRead`, `map`, `map2`, `zip`, and `bind`. To expose write-only cross-thread capability instead, return `Signal.createPort src` (`SignalPort<'T>`).
+`ReadOnlySignal<'T>`{fsharp} implements `IReactive<'T>`{fsharp} (so `let! n = model.Count`{fsharp} works directly in `memo`{fsharp}, `effect`{fsharp}, `asyncMemo`{fsharp}, and `boundary`{fsharp}) and provides `ReadOnlySignal.get`{fsharp}, `peek`{fsharp}, `tryRead`{fsharp}, `map`{fsharp}, `map2`{fsharp}, `zip`{fsharp}, and `bind`{fsharp}. To expose write-only cross-thread capability instead, return `Signal.createPort src`{fsharp} (`SignalPort<'T>`{fsharp}).
 
 :::warning Capability boundary only — not a performance optimisation
-`ReadOnlySignal<'T>` (`src.AsReadOnly ()`, `Signal.readOnly src`) provides **no performance optimisation** over `Signal<'T>` — in fact, it adds wrapper indirection and unwrapping cost on reads and combinator setup. Use it **only** to enforce stricter read-only API interfaces as a cheaper (`0 B` heap graph node, $O(1)$) alternative to allocating a full identity `Memo<'T>` (`Signal.map id`). Inside internal code, pass `Signal<'T>` directly.
+`ReadOnlySignal<'T>`{fsharp} (`src.AsReadOnly ()`{fsharp}, `Signal.readOnly src`{fsharp}) provides **no performance optimisation** over `Signal<'T>`{fsharp} — in fact, it adds wrapper indirection and unwrapping cost on reads and combinator setup. Use it **only** to enforce stricter read-only API interfaces as a cheaper (`0 B` heap graph node, $O(1)$) alternative to allocating a full identity `Memo<'T>`{fsharp} (`Signal.map id`{fsharp}). Inside internal code, pass `Signal<'T>`{fsharp} directly.
 :::
 
 ## Batching writes
 
-`batched { ... }` (`batch (fun () -> ...)`) groups multiple writes in $O(1)$ and defers collection passes and effects until the outermost batch exits ([`flush_returns_clean`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Scheduler.html#flush_returns_clean), [`queued_at_most_once_new_graph`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Scheduler.html#queued_at_most_once_new_graph), [`heap_flush_returns_clean`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Scheduler.html#heap_flush_returns_clean)). Each woken effect runs at most once against the final values:
+`batched { ... }`{fsharp} (`batch (fun () -> ...)`{fsharp}) groups multiple writes in $O(1)$ and defers collection passes and effects until the outermost batch exits.[^flush-clean] Each woken effect runs at most once against the final values:
 
 ```fsharp map timeline
 let a = signal { return 1 }
@@ -102,12 +102,12 @@ controls [
 ]
 ```
 
-- **Memos stay consistent inside a batch:** reading `memo.Value` inside `batched { ... }` pulls and refreshes stale upstream memos immediately against the writes made so far ([`glitch_free_read`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.WholeGraph.html#glitch_free_read)).
-- **Effects wait for exit:** mutable state written by an `effect` still holds its pre-batch value until the outermost `batched` exits (or `flush ()` is called explicitly). If a batch throws, the batch scope still closes cleanly and queued effects run on the next flush ([`failed_batch_leaves_queue`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#failed_batch_leaves_queue)).
+- **Memos stay consistent inside a batch:** reading `memo.Value`{fsharp} inside `batched { ... }`{fsharp} pulls and refreshes stale upstream memos immediately against the writes made so far.[^glitch-free]
+- **Effects wait for exit:** mutable state written by an `effect`{fsharp} still holds its pre-batch value until the outermost `batched`{fsharp} exits (or `flush ()`{fsharp} is called explicitly). If a batch throws, the batch scope still closes cleanly and queued effects run on the next flush.[^failed-batch]
 
 ## Untracked reads
 
-Inside Phase-2 `Ranvier.CE` bodies (everything after static `let!` / `and!` binds), dependency tracking is **already closed** automatically. When writing dynamic computations (`effect { ... }` without binds, sequential branching, or helpers called from tracked contexts), wrap reads that must not create dependency edges in `untracked { ... }` (`untrack (fun () -> ...)`), which enters and restores tracking state in $O(1)$ (`0 B` scope) ([`run_end_edges_are_latest_reads`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Runs.html#run_end_edges_are_latest_reads), [`untracked_read_reached`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.WholeGraph.html#untracked_read_reached)):
+Inside Phase-2 `Ranvier.CE`{fsharp} bodies (everything after static `let!`{fsharp} / `and!`{fsharp} binds), dependency tracking is **already closed** automatically. When writing dynamic computations (`effect { ... }`{fsharp} without binds, sequential branching, or helpers called from tracked contexts), wrap reads that must not create dependency edges in `untracked { ... }`{fsharp} (`untrack (fun () -> ...)`{fsharp}), which enters and restores tracking state in $O(1)$ (`0 B` scope)[^untracked-reads]:
 
 ```fsharp
 let audit (action: Signal<string>) (verbose: Signal<bool>) (detail: Memo<string>) =
@@ -121,4 +121,9 @@ let audit (action: Signal<string>) (verbose: Signal<bool>) (detail: Memo<string>
     }
 ```
 
-Unlike `detail.Peek` (which returns whatever cached value `detail` last computed, even if stale), `untracked { return detail.Value }` refreshes `detail` if stale while still recording zero observer edges on the caller. Nested `untracked` blocks compose cleanly, restoring outer tracking only when the outermost block exits.
+Unlike `detail.Peek`{fsharp} (which returns whatever cached value `detail`{fsharp} last computed, even if stale), `untracked { return detail.Value }`{fsharp} refreshes `detail`{fsharp} if stale while still recording zero observer edges on the caller. Nested `untracked`{fsharp} blocks compose cleanly, restoring outer tracking only when the outermost block exits.
+
+[^flush-clean]: [`flush_returns_clean`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Scheduler.html#flush_returns_clean), [`queued_at_most_once_new_graph`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Scheduler.html#queued_at_most_once_new_graph), [`heap_flush_returns_clean`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Scheduler.html#heap_flush_returns_clean).
+[^glitch-free]: [`glitch_free_read`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.WholeGraph.html#glitch_free_read).
+[^failed-batch]: [`failed_batch_leaves_queue`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#failed_batch_leaves_queue).
+[^untracked-reads]: [`run_end_edges_are_latest_reads`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Runs.html#run_end_edges_are_latest_reads), [`untracked_read_reached`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.WholeGraph.html#untracked_read_reached).

@@ -9,6 +9,7 @@
         <Compile Include="Spec.fs" />
         <Compile Include="Theme.fs" />
         <Compile Include="Directives.fs" />
+        <Compile Include="Math.fs" />
         <Compile Include="MenuCoverage.fs" />
         <Compile Include="Fickl.fs" />
         <Compile Include="Site.fs" />

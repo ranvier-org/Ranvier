@@ -3,18 +3,18 @@ title: Getting started
 order: 2
 ---
 
-Install the package for your language or host, create a `Graph`, and wire reactive state with `Ranvier.CE` computation expressions (or `Ranvier.CSharp` delegates).
+Install the package for your language or host, create a `Graph`{fsharp}, and wire reactive state with `Ranvier.CE`{fsharp} computation expressions (or `Ranvier.CSharp` delegates).
 
 ## From NuGet
 
-Runtime libraries target **`net10.0`** (recommended) and **`netstandard2.1`** (.NET 8/9 compatible; omits `TimedClock.ofTimeProvider` and AOT annotations), and embed Fable sources compiled with `dotnet fickl` (see [Fable](../fable/index.md)).
+Runtime libraries target **`net10.0`** (recommended) and **`netstandard2.1`** (.NET 8/9 compatible; omits `TimedClock.ofTimeProvider`{fsharp} and AOT annotations), and embed Fable sources compiled with `dotnet fickl` (see [Fable](../fable/index.md)).
 
 | Package | Version | Purpose | Guide |
 | --- | --- | --- | --- |
-| `Ranvier` / `Ranvier.Traced` | `0.2.6` | Core graph, `Ranvier.CE`, signals, memos, memo tables, async, streams, collections, journal | [Memos and CE](memos-and-ce.md) |
-| `Ranvier.CSharp` (`.Traced`) | `0.2.6` | C# delegates, LINQ operators, XAML `ReactiveBindings`, `ReactiveCommand` | [C#](csharp.md) |
+| `Ranvier` / `Ranvier.Traced` | `0.2.6` | Core graph, `Ranvier.CE`{fsharp}, signals, memos, memo tables, async, streams, collections, journal | [Memos and CE](memos-and-ce.md) |
+| `Ranvier.CSharp` (`.Traced`) | `0.2.6` | C# delegates, LINQ operators, XAML `ReactiveBindings`{fsharp}, `ReactiveCommand`{fsharp} | [C#](csharp.md) |
 | `Ranvier.Query` (`.Traced`) | `0.2.6` | Shared remote query cache, leases, staged mutations | [Queries](queries.md) |
-| `Ranvier.Elmish` (`.Traced`) | `0.2.6` | MVU bridge (`Mvu`), selector memos, message journaling | [Integrations](integrations.md#elmish) |
+| `Ranvier.Elmish` (`.Traced`) | `0.2.6` | MVU bridge (`Mvu`{fsharp}), selector memos, message journaling | [Integrations](integrations.md#elmish) |
 | `Ranvier.Dom` / `Fable.Ranvier.Dom` (`.Traced`) | `0.1.1` | Shared WebKit-derived DOM contracts and host services (.NET + Fable) | [Integrations](integrations.md#reactive-dom) |
 | `Ranvier.Wire` (`.Traced`) | `0.2.6` | Cross-target JSON wire codecs (.NET + Fable) with input bounds | [Integrations](integrations.md#wire-transport) |
 | `Ranvier.Mcp` | source | Expose live graph snapshots, MVU messages, and trace tools over MCP | [Integrations](integrations.md#model-context-protocol) |
@@ -50,11 +50,11 @@ dotnet add package Ranvier.Elmish
 
 All packable runtime libraries (`Ranvier`, `Ranvier.CSharp`, `Ranvier.Elmish`, `Ranvier.Query`, `Ranvier.Wire`, and `Ranvier.Dom`, plus their `.Traced` variants) carry trimming and Native AOT annotations on `net10.0` and publish cleanly with `<PublishAot>true</PublishAot>`. CI publishes traced and untraced Native AOT smoke apps with warnings as errors. View packages do not carry AOT annotations.
 
-Each runtime library ships an identical assembly under `<PackageId>.Traced` with the per-graph event log compiled in; switch between them behind an MSBuild condition without changing application code (see [Tracing and journal](tracing-and-journal.md)). In trimmed traced builds, payload previews format application values via `ToString` (up to 64 elements, 4 levels deep, 60 characters per line), so override `ToString` on custom records or unions when diagnostic text matters.
+Each runtime library ships an identical assembly under `<PackageId>.Traced` with the per-graph event log compiled in; switch between them behind an MSBuild condition without changing application code (see [Tracing and journal](tracing-and-journal.md)). In trimmed traced builds, payload previews format application values via `ToString`{fsharp} (up to 64 elements, 4 levels deep, 60 characters per line), so override `ToString`{fsharp} on custom records or unions when diagnostic text matters.
 
 ## First graph
 
-Open `Ranvier` and `Ranvier.CE`. Activate a `Graph` with `graph { ... }` (or `use _ = graph.Activate ()`) when creating ambient sources (`signal`, `createAsyncSource`); derived builders (`memo`, `effect`, `boundary`, `asyncMemo`, `stream`, `bridge`) infer the graph directly from their Phase-1 `let!` / `and!` inputs and run their Phase-2 `return` body with tracking closed:
+Open `Ranvier`{fsharp} and `Ranvier.CE`{fsharp}. Activate a `Graph`{fsharp} with `graph { ... }`{fsharp} (or `use _ = graph.Activate ()`{fsharp}) when creating ambient sources (`signal`{fsharp}, `createAsyncSource`{fsharp}); derived builders (`memo`{fsharp}, `effect`{fsharp}, `boundary`{fsharp}, `asyncMemo`{fsharp}, `stream`{fsharp}, `bridge`{fsharp}) infer the graph directly from their Phase-1 `let!`{fsharp} / `and!`{fsharp} inputs and run their Phase-2 `return`{fsharp} body with tracking closed:
 
 ```fsharp
 open Ranvier
@@ -93,7 +93,7 @@ graph {
 }
 ```
 
-Disposing `graph` tears down every node and runs registered `cleanup` actions. Step through a minimal `signal` → `memo` → `effect` update on the live signal map:
+Disposing `graph`{fsharp} tears down every node and runs registered `cleanup`{fsharp} actions. Step through a minimal `signal`{fsharp} → `memo`{fsharp} → `effect`{fsharp} update on the live signal map:
 
 ```fsharp map replay code=collapsed
 let count = signal { return 1 }

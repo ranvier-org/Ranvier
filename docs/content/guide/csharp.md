@@ -4,7 +4,7 @@ order: 3
 description: Using Ranvier from C# through the Ranvier.CSharp package.
 ---
 
-`Ranvier.CSharp` wraps the reactive engine in idiomatic `Func`/`Action` delegates, LINQ operators, XAML `INotifyPropertyChanged` / `INotifyDataErrorInfo` bindings, and `ICommand` implementations — returning the engine's native `Signal<T>`, `Memo<T>`, `MemoTable<K, V>`, `AsyncMemo<T>`, `Boundary<T>`, and `Projection<K, V>` nodes with no F# option types exposed.
+`Ranvier.CSharp` wraps the reactive engine in idiomatic `Func`{csharp}/`Action`{csharp} delegates, LINQ operators, XAML `INotifyPropertyChanged`{csharp} / `INotifyDataErrorInfo`{csharp} bindings, and `ICommand`{csharp} implementations — returning the engine's native `Signal<T>`{csharp}, `Memo<T>`{csharp}, `MemoTable<K, V>`{csharp}, `AsyncMemo<T>`{csharp}, `Boundary<T>`{csharp}, and `Projection<K, V>`{csharp} nodes with no F# option types exposed.
 
 ```bash
 dotnet add package Ranvier.CSharp
@@ -18,7 +18,7 @@ using static Ranvier.CSharp.Reactive;
 
 ## At a glance
 
-Every `Reactive.*` factory resolves the calling thread's ambient `Graph` (`graph.Run(...)` or `using var _ = graph.Activate()`):
+Every `Reactive.*`{csharp} factory resolves the calling thread's ambient `Graph`{csharp} (`graph.Run(...)`{csharp} or `using var _ = graph.Activate()`{csharp}):
 
 ```csharp
 using var graph = new Graph();
@@ -49,40 +49,40 @@ controls [
 ]
 ```
 
-Explicit constructors (`new Memo<int>(graph, _ => ...)`, `new Memo<int>(graph, seed, prev => ..., owning)`, `Boundary<T>.Suspense` / `Errors` / `Catching`) and `Graph.TryGetCurrent(out var current)` work without ambient activation.
+Explicit constructors (`new Memo<int>(graph, _ => ...)`{csharp}, `new Memo<int>(graph, seed, prev => ..., owning)`{csharp}, `Boundary<T>.Suspense`{csharp} / `Errors`{csharp} / `Catching`{csharp}) and `Graph.TryGetCurrent(out var current)`{csharp} work without ambient activation.
 
 ## Factories, capabilities, and LINQ
 
-| C# (`Reactive.*` & extensions) | F# equivalent / notes |
+| C# (`Reactive.*`{csharp} & extensions) | F# equivalent / notes |
 | --- | --- |
-| `Signal(initial, [comparer])`, `signal.Update(f)` | `signal`, `createSignal` |
-| `signal.AsReadOnly()` (`ReadOnlySignal<T>`) | `Signal.readOnly` — read-only capability handle (`Value`, `TryValue`, `Peek`) |
-| `signal.CreatePort()` (`SignalPort<T>`), `port.Post(v)`, `signal.Post(v)` | `Signal.createPort` — thread-safe single-slot coalescing write handle |
-| `BindSignalTo(src, targetOrPort)`, `BindMemoTo(src, targetOrPort)`, `src.BindTo(...)` | `bindSignalTo`, `bindMemoTo`, `SignalPort.bind*`; see [Effects and bindings](effects-and-bindings.md) |
-| `Memo(compute, [seed], [comparer])`, `OwningMemo(compute, [comparer])` | `memo`, `createMemo`, `createMemoWith` |
-| `MemoOn(read, compute, [comparer])`, `OwningMemoOn(read, compute, [comparer])` | Closed-window Phase 2: `compute` runs untracked on unequal settled keys |
-| `MemoTable`, `MemoTableWeighted`, `MemoTableByStamp`, `MemoTableByStampWeighted` | `memoTable`, `MemoTable.Create*`; see [Memo tables](memo-tables.md) |
-| `Editable(seed)`, `Draft(seed)` | `editable`, `draft`; see [Editable and forms](editable-and-forms.md) |
-| `Effect(body)` (`IDisposable`), `EffectOn(compute, act, [comparer])` | `effect`, `createEffect`, `createEffectOn` |
-| `Async(compute, [policy])`, `OwningAsync(compute, [policy])`, `AsyncSource<T>()` | `asyncMemo`, `createAsync*`, `createAsyncSource` |
-| `AsyncOn(read, compute, [policy])`, `OwningAsyncOn(read, compute, [policy])` | Closed-window async flights over settled keys `(key, [previous,] token)` |
-| `Stream(start)`, `StreamFold(seed, fold, start)`, `StreamOn`, `StreamFoldOn` | `stream`; see [Streams and threading](streams-and-threading.md#streams) for `StreamSources` |
-| `Debounce`, `Throttle`, `ThrottleFirst`, `ThrottleLast` | `debounced*`, `throttled*`; see [Equality and timing](equality-and-timing.md) |
-| `Suspense`, `ErrorBoundary`, `Boundary` (unseeded with `[comparer]`, or seeded with `previous`) | `boundary`, `createSuspense`, `createErrorBoundary`, `createBoundary` |
-| `Batch`, `Untrack`, `OnCleanup`, `Flush`, `Root`, `CurrentOwner`, `RunWithOwner` | `batched`, `untracked`, `cleanup`, `flush`, `root`, `getOwner`, `runWithOwner` |
-| `KeyedCollection<T, K>(keyOf)`, `Projection(src, keyOf, map)`, `IndexProjection(src, map)` | `createKeyedCollection`, `createProjection`, `createIndexProjection` |
-| `Lookup(src, f, affected)`, `Selector(src)` | `createLookup`, `createSelector`; see [Lookups and selectors](lookups-and-selectors.fsx) |
+| `Signal(initial, [comparer])`{csharp}, `signal.Update(f)`{csharp} | `signal`{fsharp}, `createSignal`{fsharp} |
+| `signal.AsReadOnly()`{csharp} (`ReadOnlySignal<T>`{csharp}) | `Signal.readOnly`{fsharp} — read-only capability handle (`Value`{csharp}, `TryValue`{csharp}, `Peek`{csharp}) |
+| `signal.CreatePort()`{csharp} (`SignalPort<T>`{csharp}), `port.Post(v)`{csharp}, `signal.Post(v)`{csharp} | `Signal.createPort`{fsharp} — thread-safe single-slot coalescing write handle |
+| `BindSignalTo(src, targetOrPort)`{csharp}, `BindMemoTo(src, targetOrPort)`{csharp}, `src.BindTo(...)`{csharp} | `bindSignalTo`{fsharp}, `bindMemoTo`{fsharp}, `SignalPort.bind*`{fsharp}; see [Effects and bindings](effects-and-bindings.md) |
+| `Memo(compute, [seed], [comparer])`{csharp}, `OwningMemo(compute, [comparer])`{csharp} | `memo`{fsharp}, `createMemo`{fsharp}, `createMemoWith`{fsharp} |
+| `MemoOn(read, compute, [comparer])`{csharp}, `OwningMemoOn(read, compute, [comparer])`{csharp} | Closed-window Phase 2: `compute`{csharp} runs untracked on unequal settled keys |
+| `MemoTable`{csharp}, `MemoTableWeighted`{csharp}, `MemoTableByStamp`{csharp}, `MemoTableByStampWeighted`{csharp} | `memoTable`{fsharp}, `MemoTable.Create*`{fsharp}; see [Memo tables](memo-tables.md) |
+| `Editable(seed)`{csharp}, `Draft(seed)`{csharp} | `editable`{fsharp}, `draft`{fsharp}; see [Editable and forms](editable-and-forms.md) |
+| `Effect(body)`{csharp} (`IDisposable`{csharp}), `EffectOn(compute, act, [comparer])`{csharp} | `effect`{fsharp}, `createEffect`{fsharp}, `createEffectOn`{fsharp} |
+| `Async(compute, [policy])`{csharp}, `OwningAsync(compute, [policy])`{csharp}, `AsyncSource<T>()`{csharp} | `asyncMemo`{fsharp}, `createAsync*`{fsharp}, `createAsyncSource`{fsharp} |
+| `AsyncOn(read, compute, [policy])`{csharp}, `OwningAsyncOn(read, compute, [policy])`{csharp} | Closed-window async flights over settled keys `(key, [previous,] token)`{csharp} |
+| `Stream(start)`{csharp}, `StreamFold(seed, fold, start)`{csharp}, `StreamOn`{csharp}, `StreamFoldOn`{csharp} | `stream`{fsharp}; see [Streams and threading](streams-and-threading.md#streams) for `StreamSources`{csharp} |
+| `Debounce`{csharp}, `Throttle`{csharp}, `ThrottleFirst`{csharp}, `ThrottleLast`{csharp} | `debounced*`{fsharp}, `throttled*`{fsharp}; see [Equality and timing](equality-and-timing.md) |
+| `Suspense`{csharp}, `ErrorBoundary`{csharp}, `Boundary`{csharp} (unseeded with `[comparer]`{csharp}, or seeded with `previous`{csharp}) | `boundary`{fsharp}, `createSuspense`{fsharp}, `createErrorBoundary`{fsharp}, `createBoundary`{fsharp} |
+| `Batch`{csharp}, `Untrack`{csharp}, `OnCleanup`{csharp}, `Flush`{csharp}, `Root`{csharp}, `CurrentOwner`{csharp}, `RunWithOwner`{csharp} | `batched`{fsharp}, `untracked`{fsharp}, `cleanup`{fsharp}, `flush`{fsharp}, `root`{fsharp}, `getOwner`{fsharp}, `runWithOwner`{fsharp} |
+| `KeyedCollection<T, K>(keyOf)`{csharp}, `Projection(src, keyOf, map)`{csharp}, `IndexProjection(src, map)`{csharp} | `createKeyedCollection`{fsharp}, `createProjection`{fsharp}, `createIndexProjection`{fsharp} |
+| `Lookup(src, f, affected)`{csharp}, `Selector(src)`{csharp} | `createLookup`{fsharp}, `createSelector`{fsharp}; see [Lookups and selectors](lookups-and-selectors.fsx) |
 
 ### Read-only and write-only signal capabilities
 
- Narrow a `Signal<T>` across API boundaries without allocating extra graph nodes:
+Narrow a `Signal<T>`{csharp} across API boundaries without allocating extra graph nodes:
 
-- **`ReadOnlySignal<T>` (`signal.AsReadOnly()`):** hides `.Value = ...`, `.Update(...)`, and `.Post(...)` behind a `struct` wrapper on .NET (`Id`, `Status`, `Graph`, `Value`, `TryValue`, `Peek`, `IReactive<T>`). **`ReadOnlySignal<T>` provides no performance gain over `Signal<T>`** — it adds thin wrapper/unwrapping indirection when passed through generic interfaces, and exists strictly to enforce a read-only API contract without allocating an identity `Memo<T>` (`signal.Select(x => x)`).
-- **`SignalPort<T>` (`signal.CreatePort()`):** thread-safe write capability. Calling `port.Post(value)` (or `signal.Post(value)`) writes inline in `O(1)` on the owning thread (superseding any un-drained off-thread post) and coalesces off-thread bursts into one single-slot inbox item in `O(1)` time and `0 B` steady-state allocation. Disposed target graphs ignore posts silently. Use `source.BindTo(port)` (or `BindSignalTo` / `BindMemoTo`) to bridge settled values across graphs or threads.
+- **`ReadOnlySignal<T>`{csharp} (`signal.AsReadOnly()`{csharp}):** hides `.Value = ...`{csharp}, `.Update(...)`{csharp}, and `.Post(...)`{csharp} behind a `struct`{csharp} wrapper on .NET (`Id`{csharp}, `Status`{csharp}, `Graph`{csharp}, `Value`{csharp}, `TryValue`{csharp}, `Peek`{csharp}, `IReactive<T>`{csharp}). **`ReadOnlySignal<T>`{csharp} provides no performance gain over `Signal<T>`{csharp}** — it adds thin wrapper/unwrapping indirection when passed through generic interfaces, and exists strictly to enforce a read-only API contract without allocating an identity `Memo<T>`{csharp} (`signal.Select(x => x)`{csharp}).
+- **`SignalPort<T>`{csharp} (`signal.CreatePort()`{csharp}):** thread-safe write capability. Calling `port.Post(value)`{csharp} (or `signal.Post(value)`{csharp}) writes inline in $O(1)$ on the owning thread (superseding any un-drained off-thread post) and coalesces off-thread bursts into one single-slot inbox item in $O(1)$ time and `0 B` steady-state allocation. Disposed target graphs ignore posts silently. Use `source.BindTo(port)`{csharp} (or `BindSignalTo`{csharp} / `BindMemoTo`{csharp}) to bridge settled values across graphs or threads.
 
 ### LINQ over reactive values
 
-`RanvierExtensions` provides `Select`, `Zip`, `SelectMany`, and `SelectManyFold` on `Signal<T>`, `Memo<T>`, `AsyncMemo<T>`, `AsyncSource<T>`, and `StreamMemo<T>` with dependency tracking closed inside selector callbacks:
+`RanvierExtensions`{csharp} provides `Select`{csharp}, `Zip`{csharp}, `SelectMany`{csharp}, and `SelectManyFold`{csharp} on `Signal<T>`{csharp}, `Memo<T>`{csharp}, `AsyncMemo<T>`{csharp}, `AsyncSource<T>`{csharp}, and `StreamMemo<T>`{csharp} with dependency tracking closed inside selector callbacks:
 
 ```csharp
 var active = Signal(true);
@@ -96,11 +96,11 @@ var selected =
     select price;
 ```
 
-For `AsyncMemo<T>` / `AsyncSource<T>`, `source.SelectMany((val, ct) => LoadAsync(val, ct), [policy])` launches flights on unequal settled inputs. For `StreamMemo<K>`, `SelectMany` switches `StreamSource<T>` subscriptions and `SelectManyFold(seed, fold, start)` restarts accumulators per key.
+For `AsyncMemo<T>`{csharp} / `AsyncSource<T>`{csharp}, `source.SelectMany((val, ct) => LoadAsync(val, ct), [policy])`{csharp} launches flights on unequal settled inputs. For `StreamMemo<K>`{csharp}, `SelectMany`{csharp} switches `StreamSource<T>`{csharp} subscriptions and `SelectManyFold(seed, fold, start)`{csharp} restarts accumulators per key.
 
 ## Per-node equality
 
-Pass an `IEqualityComparer<T>` to `Signal`, `Memo`, `MemoOn`, `OwningMemo`, `OwningMemoOn`, `EffectOn`, or unseeded `Suspense` / `ErrorBoundary` / `Boundary` (seeded boundary overloads use `GraphOptions.Equality`; `null` comparers throw `ArgumentNullException`):
+Pass an `IEqualityComparer<T>`{csharp} to `Signal`{csharp}, `Memo`{csharp}, `MemoOn`{csharp}, `OwningMemo`{csharp}, `OwningMemoOn`{csharp}, `EffectOn`{csharp}, or unseeded `Suspense`{csharp} / `ErrorBoundary`{csharp} / `Boundary`{csharp} (seeded boundary overloads use `GraphOptions.Equality`{csharp}; `null`{csharp} comparers throw `ArgumentNullException`{csharp}):
 
 ```csharp
 var name = Signal("Ada", StringComparer.OrdinalIgnoreCase);
@@ -112,7 +112,7 @@ Equal signal writes keep the existing value; equal memo outputs cache the new re
 
 ### Bounded memo tables
 
-Use `MemoTable`, `MemoTableWeighted`, `MemoTableByStamp`, or `MemoTableByStampWeighted` to cache per-key derivations under an entry or weight LRU budget (see [Memo tables](memo-tables.md)):
+Use `MemoTable`{csharp}, `MemoTableWeighted`{csharp}, `MemoTableByStamp`{csharp}, or `MemoTableByStampWeighted`{csharp} to cache per-key derivations under an entry or weight LRU budget (see [Memo tables](memo-tables.md)):
 
 ```csharp
 var revision = Signal(1);
@@ -124,11 +124,11 @@ var parsed = MemoTableByStamp<string, (int Rev, byte[] Bytes), int>(
 var length = Memo(() => parsed.Get("readme.md").Bytes.Length);
 ```
 
-Stamp variants retain `stampOf(value)` across payload eviction so downstream readers still cut off when an evicted key recomputes an equal stamp. Optional parameters configure `comparer` / `stampComparer`, `keyComparer`, `maxDormantNodes`, and `onCycle` (avoiding `CycleDetectedException` on recursive keys). Read via `Get(key)`, `TryGet(key)`, or `TryRead(key)`; manage residency via `Evict(key)` and `Trim()`.
+Stamp variants retain `stampOf(value)`{csharp} across payload eviction so downstream readers still cut off when an evicted key recomputes an equal stamp. Optional parameters configure `comparer`{csharp} / `stampComparer`{csharp}, `keyComparer`{csharp}, `maxDormantNodes`{csharp}, and `onCycle`{csharp} (avoiding `CycleDetectedException`{csharp} on recursive keys). Read via `Get(key)`{csharp}, `TryGet(key)`{csharp}, or `TryRead(key)`{csharp}; manage residency via `Evict(key)`{csharp} and `Trim()`{csharp}.
 
 ## Async values and boundaries
 
-`Async` and `AsyncSource<T>()` participate in the pending/error channel, caught by `Boundary`, `Suspense`, or `ErrorBoundary` (whose seeded overloads pass the last published value or `seed` to fallback/recovery handlers, e.g. `Suspense(() => name.Value, prev => prev, "Loading")`):
+`Async`{csharp} and `AsyncSource<T>()`{csharp} participate in the pending/error channel, caught by `Boundary`{csharp}, `Suspense`{csharp}, or `ErrorBoundary`{csharp} (whose seeded overloads pass the last published value or `seed`{csharp} to fallback/recovery handlers, e.g. `Suspense(() => name.Value, prev => prev, "Loading")`{csharp}):
 
 ```csharp
 var query = Signal("");
@@ -139,9 +139,9 @@ var summary = Boundary(
     error => $"Search failed: {error.Message}");
 ```
 
-- **Track before `await`:** read every reactive input before the first suspending `await` (or use `AsyncOn(read, (key, token) => ...)`).
-- **Previous settled value:** in `Async((previous, token) => ...)`, await `previous.SettledOr(seed)` or `previous.TrySettled()` (`(HasValue, Value)`), which complete synchronously except while waiting behind an earlier flight under `FlightPolicy.Queue`.
-- **Non-throwing reads & status:** inspect `Reading<T>` without boundaries via `TryValue`:
+- **Track before `await`{csharp}:** read every reactive input before the first suspending `await`{csharp} (or use `AsyncOn(read, (key, token) => ...)`{csharp}).
+- **Previous settled value:** in `Async((previous, token) => ...)`{csharp}, await `previous.SettledOr(seed)`{csharp} or `previous.TrySettled()`{csharp} (`(HasValue, Value)`{csharp}), which complete synchronously except while waiting behind an earlier flight under `FlightPolicy.Queue`{csharp}.
+- **Non-throwing reads & status:** inspect `Reading<T>`{csharp} without boundaries via `TryValue`{csharp}:
 
 ```csharp
 if (results.TryValue.TryGetValue(out var list)) Console.WriteLine(list.Count);
@@ -153,11 +153,11 @@ var loadingAny = AnyPending(results, otherAsyncNode); // uses graph.TrackStatus(
 
 ## Collections
 
-`Projection` and `IndexProjection` expose incremental LINQ-named operators (`Where`, `Select`, `OrderBy`, `GroupBy`, `Take`, `Skip`, `Slice`, `Sum`, `Count`, `Any`, `All`, `Aggregate(seed, folder)`, `Aggregate(zero, add, subtract)`), `TryGetValue(key, out var row)` (also on `Lookup`), and `AsObservableCollection()` for WPF, Avalonia, or MAUI list controls.
+`Projection`{csharp} and `IndexProjection`{csharp} expose incremental LINQ-named operators (`Where`{csharp}, `Select`{csharp}, `OrderBy`{csharp}, `GroupBy`{csharp}, `Take`{csharp}, `Skip`{csharp}, `Slice`{csharp}, `Sum`{csharp}, `Count`{csharp}, `Any`{csharp}, `All`{csharp}, `Aggregate(seed, folder)`{csharp}, `Aggregate(zero, add, subtract)`{csharp}), `TryGetValue(key, out var row)`{csharp} (also on `Lookup`{csharp}), and `AsObservableCollection()`{csharp} for WPF, Avalonia, or MAUI list controls.
 
 ## Editable keyed collections
 
-For item-by-item mutations without diffing a full snapshot sequence, construct `KeyedCollection<T, K>(keyOf)` inside an active graph:
+For item-by-item mutations without diffing a full snapshot sequence, construct `KeyedCollection<T, K>(keyOf)`{csharp} inside an active graph:
 
 ```csharp
 var items = KeyedCollection<(int Id, string Title), int>(item => item.Id);
@@ -170,11 +170,11 @@ var titles = items.Rows.Select(item => item.Title);
 items.AddOrUpdate((2, "Retest"));
 ```
 
-`AddOrUpdate` updates an existing key's row in place or appends new keys; `Remove(key)` runs in `O(1)`; `Edit` batches synchronous mutations. Consume incremental key or settled-value deltas directly with `using var reader = titles.NewKeyReader()` or `titles.NewValueReader()` (`delta.IsReset`, `delta.Keys`, `delta.Changes`, `delta.Positional`); see [Collections](collections.fsx) and [Collection views and aggregates](collection-views-and-aggregates.fsx).
+`AddOrUpdate`{csharp} updates an existing key's row in place or appends new keys; `Remove(key)`{csharp} runs in $O(1)$; `Edit`{csharp} batches synchronous mutations. Consume incremental key or settled-value deltas directly with `using var reader = titles.NewKeyReader()`{csharp} or `titles.NewValueReader()`{csharp} (`delta.IsReset`{csharp}, `delta.Keys`{csharp}, `delta.Changes`{csharp}, `delta.Positional`{csharp}); see [Collections](collections.fsx) and [Collection views and aggregates](collection-views-and-aggregates.fsx).
 
 ## Binding to XAML
 
-Derive view models from `ReactiveObject` (which implements `INotifyPropertyChanged`, `INotifyDataErrorInfo`, and `IDisposable`, exposing `IsLoading` and `HasErrors`), or compose `new ReactiveBindings(sender, graph)` into an existing base class:
+Derive view models from `ReactiveObject`{csharp} (which implements `INotifyPropertyChanged`{csharp}, `INotifyDataErrorInfo`{csharp}, and `IDisposable`{csharp}, exposing `IsLoading`{csharp} and `HasErrors`{csharp}), or compose `new ReactiveBindings(sender, graph)`{csharp} into an existing base class:
 
 ```csharp
 public sealed class WeatherViewModel : ReactiveObject
@@ -201,13 +201,13 @@ public sealed class WeatherViewModel : ReactiveObject
 }
 ```
 
-- **Loading & errors:** while a `Computed` property is pending, `Value` retains its last settled value (`default` before first settle) and `IsLoading` turns `true` (pass `loadingName` to `Computed(name, compute, loadingName)` for per-property loading notifications). On failure, `HasErrors` turns `true`, `ErrorsChanged` fires, and `GetErrors(name)` yields the exception message.
-- **Propagating vs retaining pending state:** reading another bound property's `.Value` on the graph thread tracks it while keeping its last settled value during reloads; read `.Memo.Value` instead when the dependent property should enter loading/error state alongside it.
-- **Cross-thread safety & lifetime:** handlers run on the `SynchronizationContext` captured at subscription; off-thread `Writable` setters marshal via `Graph.Dispatch`. Disposing `ReactiveBindings` disposes property memos, commands, and nodes created inside `Bindings.Run(...)`, leaving external signals passed to `Writable` intact.
+- **Loading & errors:** while a `Computed`{csharp} property is pending, `Value`{csharp} retains its last settled value (`default`{csharp} before first settle) and `IsLoading`{csharp} turns `true`{csharp} (pass `loadingName`{csharp} to `Computed(name, compute, loadingName)`{csharp} for per-property loading notifications). On failure, `HasErrors`{csharp} turns `true`{csharp}, `ErrorsChanged`{csharp} fires, and `GetErrors(name)`{csharp} yields the exception message.
+- **Propagating vs retaining pending state:** reading another bound property's `.Value`{csharp} on the graph thread tracks it while keeping its last settled value during reloads; read `.Memo.Value`{csharp} instead when the dependent property should enter loading/error state alongside it.
+- **Cross-thread safety & lifetime:** handlers run on the `SynchronizationContext`{csharp} captured at subscription; off-thread `Writable`{csharp} setters marshal via `Graph.Dispatch`{csharp}. Disposing `ReactiveBindings`{csharp} disposes property memos, commands, and nodes created inside `Bindings.Run(...)`{csharp}, leaving external signals passed to `Writable`{csharp} intact.
 
 ## Commands
 
-`Bindings.Command` (or standalone `Reactive.Command` on `Graph.Current`) creates a `ReactiveCommand` implementing `ICommand`:
+`Bindings.Command`{csharp} (or standalone `Reactive.Command`{csharp} on `Graph.Current`{csharp}) creates a `ReactiveCommand`{csharp} implementing `ICommand`{csharp}:
 
 ```csharp
 Save = Bindings.Command(
@@ -216,16 +216,16 @@ Save = Bindings.Command(
     CommandPolicy.Disable);
 ```
 
-- **Eligibility:** `CanExecute` (and tracked `CanRun` / `Enabled`, `IsRunning`, `Error`) evaluates lazily after construction, turning `false` when the predicate reads pending/failed state or while running under `CommandPolicy.Disable`. `CommandPolicy.CancelPrevious` keeps the command enabled and cancels the prior flight's token.
-- **Execution:** `ExecuteAsync(parameter)` marshals to the graph thread and awaits completion plus state updates; `ICommand.Execute` stores exceptions in `Error` rather than faulting the UI context. Synchronous `Bindings.Command(param => ...)` batches writes automatically.
+- **Eligibility:** `CanExecute`{csharp} (and tracked `CanRun`{csharp} / `Enabled`{csharp}, `IsRunning`{csharp}, `Error`{csharp}) evaluates lazily after construction, turning `false`{csharp} when the predicate reads pending/failed state or while running under `CommandPolicy.Disable`{csharp}. `CommandPolicy.CancelPrevious`{csharp} keeps the command enabled and cancels the prior flight's token.
+- **Execution:** `ExecuteAsync(parameter)`{csharp} marshals to the graph thread and awaits completion plus state updates; `ICommand.Execute`{csharp} stores exceptions in `Error`{csharp} rather than faulting the UI context. Synchronous `Bindings.Command(param => ...)`{csharp} batches writes automatically.
 
 ## Options and dispatch
 
-Configure graphs with `GraphOptions.Default.WithFlightPolicy(...).WithDispatcher(...).WithThreadAffinity(...).WithEquality(...).WithJournal(...)`. Marshal off-thread work with `graph.Dispatch(() => ...)` or await results via `await graph.DispatchAsync(() => ..., cancellationToken)` (see [Streams and threading](streams-and-threading.md) and [Contracts](../concepts/contracts.md#awaiting-dispatched-work)).
+Configure graphs with `GraphOptions.Default.WithFlightPolicy(...).WithDispatcher(...).WithThreadAffinity(...).WithEquality(...).WithJournal(...)`{csharp}. Marshal off-thread work with `graph.Dispatch(() => ...)`{csharp} or await results via `await graph.DispatchAsync(() => ..., cancellationToken)`{csharp} (see [Streams and threading](streams-and-threading.md) and [Contracts](../concepts/contracts.md#awaiting-dispatched-work)).
 
 ## Tracing
 
-For diagnostics (requiring `Ranvier.CSharp.Traced` or `-p:RanvierTrace=true` for queries; `Tracing.Named` compiles everywhere and `Tracing.Label` is `[Conditional("RANVIER_TRACE")]`):
+For diagnostics (requiring `Ranvier.CSharp.Traced` or `-p:RanvierTrace=true` for queries; `Tracing.Named`{csharp} compiles everywhere and `Tracing.Label`{csharp} is `[Conditional("RANVIER_TRACE")]`{csharp}):
 
 ```csharp
 var count = Tracing.Named("count", () => Signal(1));
@@ -235,4 +235,4 @@ var stateDoc = Tracing.StateDocument(graph, Tracing.Codecs());
 #endif
 ```
 
-`Tracing` mirrors F# `Trace` / `TraceJson` (`Origin`, `Why`, `WhyDepth`, `WhyNot`, `History`, `WaitingOn`, `Snapshot`, `EventsSince`, `Checkpoint`, `CheckpointOf`, `DumpText`, `Export`, `JsonlSink`, `MemorySink`, `Codec`, and `*Document`). See [Tracing and journal](tracing-and-journal.md).
+`Tracing`{csharp} mirrors F# `Trace`{fsharp} / `TraceJson`{fsharp} (`Origin`{csharp}, `Why`{csharp}, `WhyDepth`{csharp}, `WhyNot`{csharp}, `History`{csharp}, `WaitingOn`{csharp}, `Snapshot`{csharp}, `EventsSince`{csharp}, `Checkpoint`{csharp}, `CheckpointOf`{csharp}, `DumpText`{csharp}, `Export`{csharp}, `JsonlSink`{csharp}, `MemorySink`{csharp}, `Codec`{csharp}, and `*Document`{csharp}). See [Tracing and journal](tracing-and-journal.md).

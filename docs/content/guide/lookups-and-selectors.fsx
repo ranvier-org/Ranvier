@@ -14,11 +14,11 @@ open Ranvier.Docs.Maps
 let graph = new Graph ()
 let active = graph.Activate ()
 (**
-Unlike a [projection](collections.fsx), a `Lookup<'K, 'V>` maintains no `Keys` array: it creates per-key cells on demand over an open key domain, keeps them only while observed, and pushes targeted invalidations when a shared upstream state changes.
+Unlike a [projection](collections.fsx), a `Lookup<'K, 'V>`{fsharp} maintains no `Keys`{fsharp} array: it creates per-key cells on demand over an open key domain, keeps them only while observed, and pushes targeted invalidations when a shared upstream state changes.
 
 ## Selectors
 
-`createSelector source` returns a `Lookup<'K, bool>` where `Get key` is `true` for the currently selected key and `false` for every other key (keys compare structurally). A dedicated `SelectorLookup` tracks the previous selection and invalidates at most `{prev, next}` in $O(1)$ time with zero intermediate list or buffer allocations:
+`createSelector source`{fsharp} returns a `Lookup<'K, bool>`{fsharp} where `Get key`{fsharp} is `true`{fsharp} for the currently selected key and `false`{fsharp} for every other key (keys compare structurally). A dedicated `SelectorLookup`{fsharp} tracks the previous selection and invalidates at most `{prev, next}` in $O(1)$ time with zero intermediate list or buffer allocations:
 *)
 let selected = signal { return 1 }
 let isSelected = createSelector (fun () -> selected.Value)
@@ -55,19 +55,19 @@ controls [
 (**
 ## Lookups
 
-`createLookup f affected source` holds `source ()` in an internal state memo and computes `f state key` for each observed key. On each unequal state transition `prev -> next`, it recomputes only the live cells named by `affected prev next` in $O(\text{affected})$ time, ahead of woken effects ([`pass_runs_before_effect`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#pass_runs_before_effect), [`run_passes_returns_clean`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#run_passes_returns_clean), [`core_queue_drain_refines_priority`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#core_queue_drain_refines_priority)).
+`createLookup f affected source`{fsharp} holds `source ()`{fsharp} in an internal state memo and computes `f state key`{fsharp} for each observed key. On each unequal state transition `prev -> next`{fsharp}, it recomputes only the live cells named by `affected prev next`{fsharp} in $O(\text{affected})$ time, ahead of woken effects.[^lookup-pass]
 
 :::warning The `affected` function is a soundness contract
-`affected prev next` must yield every key whose result `f state key` can differ between `prev` and `next`. Omitting a changed key leaves its live cell stale; naming an unchanged key costs one extra recomputation that cuts off under the graph's equality policy. Both `f` and `affected` are pure (`source` is owning).
+`affected prev next`{fsharp} must yield every key whose result `f state key`{fsharp} can differ between `prev`{fsharp} and `next`{fsharp}. Omitting a changed key leaves its live cell stale; naming an unchanged key costs one extra recomputation that cuts off under the graph's equality policy. Both `f`{fsharp} and `affected`{fsharp} are pure (`source`{fsharp} is owning).
 :::
 
 Pointwise reads follow the unified naming across Ranvier's keyed primitives:
 
-- `lookup.Get key` / `Lookup.get key lookup` (`'V`): demand-creating tracked read; raises `NotReadyException` while `source` is pending or the cell/source exception on failure.
-- `lookup.TryGet key` / `Lookup.tryGet key lookup` (`'V voption`): reads an already-live cell tracked (`ValueSome v`), or returns `ValueNone` untracked without allocating a cell when cold.
-- `lookup.TryRead key` / `Lookup.tryRead key lookup` (`Reading<'V>`): non-throwing demand-creating tracked read returning `Ready v`, `Pending`, or `Failed ex`.
-- `Lookup.at key lookup` (`IReactive<'V>`) and `Lookup.tryAt key lookup` (`IReactive<'V voption>`): pointwise CE descriptors, both compatible with `tryRead`.
-- `lookup.CellCount`: untracked count of currently resident cells. Cells that lose their last observer are marked orphaned and evicted automatically on the next transition or read.
+- `lookup.Get key`{fsharp} / `Lookup.get key lookup`{fsharp} (`'V`{fsharp}): demand-creating tracked read; raises `NotReadyException`{fsharp} while `source`{fsharp} is pending or the cell/source exception on failure.
+- `lookup.TryGet key`{fsharp} / `Lookup.tryGet key lookup`{fsharp} (`'V voption`{fsharp}): reads an already-live cell tracked (`ValueSome v`{fsharp}), or returns `ValueNone`{fsharp} untracked without allocating a cell when cold.
+- `lookup.TryRead key`{fsharp} / `Lookup.tryRead key lookup`{fsharp} (`Reading<'V>`{fsharp}): non-throwing demand-creating tracked read returning `Ready v`{fsharp}, `Pending`{fsharp}, or `Failed ex`{fsharp}.
+- `Lookup.at key lookup`{fsharp} (`IReactive<'V>`{fsharp}) and `Lookup.tryAt key lookup`{fsharp} (`IReactive<'V voption>`{fsharp}): pointwise CE descriptors, both compatible with `tryRead`{fsharp}.
+- `lookup.CellCount`{fsharp}: untracked count of currently resident cells. Cells that lose their last observer are marked orphaned and evicted automatically on the next transition or read.
 *)
 let stock = signal { return Map [ "apples", 3; "pears", 0 ] }
 
@@ -99,17 +99,19 @@ coldPear.Value, appleCount.Value, warmApple.Value, plumReading, onHand.CellCount
 
 ## Lookup vs MemoTable
 
-Choose between `createSelector`, `createLookup`, and [`MemoTable<'K, 'V>`](memo-tables.md) based on how keys depend on upstream state and how memory is bounded:
+Choose between `createSelector`{fsharp}, `createLookup`{fsharp}, and [`MemoTable<'K, 'V>`](memo-tables.md) based on how keys depend on upstream state and how memory is bounded:
 
 | Primitive | Upstream dependency model | Invalidation & evaluation | Memory retention |
 | --- | --- | --- | --- |
-| `createSelector` (`Lookup<'K, bool>`) | One selected key `'K` | Push: $O(1)$ direct `2`-key invalidation (`prev` & `next`) | `0` unobserved cells; $O(\text{observed keys})$ |
-| `createLookup` (`Lookup<'K, 'V>`) | One shared state `'S` + `affected prev next` diff | Push: $O(\text{affected})$ targeted cell recomputation; `f` reads `'S` untracked | `0` unobserved cells; auto-evicts orphaned keys on next read/transition |
-| `memoTable` (`MemoTable<'K, 'V>`) | Arbitrary independent `IReactive` reads per key (`let! k = memoTable.key`) + recursive `table.Get` | Pull-lazy per-slot `Memo` nodes; $O(1)$ amortized hit; optional `onCycle` recovery | Bounded weighted-LRU payloads (`maxEntries` / `maxWeight`), eviction-invariant `stamp` cutoff, and `maxDormant` slot cap |
+| `createSelector`{fsharp} (`Lookup<'K, bool>`{fsharp}) | One selected key `'K`{fsharp} | Push: $O(1)$ direct `2`-key invalidation (`prev`{fsharp} & `next`{fsharp}) | `0` unobserved cells; $O(\text{observed keys})$ |
+| `createLookup`{fsharp} (`Lookup<'K, 'V>`{fsharp}) | One shared state `'S`{fsharp} + `affected prev next`{fsharp} diff | Push: $O(\text{affected})$ targeted cell recomputation; `f`{fsharp} reads `'S`{fsharp} untracked | `0` unobserved cells; auto-evicts orphaned keys on next read/transition |
+| `memoTable`{fsharp} (`MemoTable<'K, 'V>`{fsharp}) | Arbitrary independent `IReactive`{fsharp} reads per key (`let! k = memoTable.key`{fsharp}) + recursive `table.Get`{fsharp} | Pull-lazy per-slot `Memo`{fsharp} nodes; $O(1)$ amortized hit; optional `onCycle`{fsharp} recovery | Bounded weighted-LRU payloads (`maxEntries`{fsharp} / `maxWeight`{fsharp}), eviction-invariant `stamp`{fsharp} cutoff, and `maxDormant`{fsharp} slot cap |
 
-- Reach for **`createSelector`** whenever rows test equality against a single active ID (selection, focus, active tab, hovered item).
-- Reach for **`createLookup`** when one upstream map or state snapshot changes and `affected prev next` can name the touched keys without maintaining independent dependency lists per key.
-- Reach for **`MemoTable`** ([Memo tables](memo-tables.md)) when different keys read different signals or memos, when keys call each other recursively, or when unobserved heavy values should remain cached up to an explicit count or byte-weight budget.
+- Reach for **`createSelector`{fsharp}** whenever rows test equality against a single active ID (selection, focus, active tab, hovered item).
+- Reach for **`createLookup`{fsharp}** when one upstream map or state snapshot changes and `affected prev next`{fsharp} can name the touched keys without maintaining independent dependency lists per key.
+- Reach for **`MemoTable`{fsharp}** ([Memo tables](memo-tables.md)) when different keys read different signals or memos, when keys call each other recursively, or when unobserved heavy values should remain cached up to an explicit count or byte-weight budget.
+
+[^lookup-pass]: [`pass_runs_before_effect`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#pass_runs_before_effect), [`run_passes_returns_clean`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#run_passes_returns_clean), [`core_queue_drain_refines_priority`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#core_queue_drain_refines_priority).
 *)
 (*** hide ***)
 active.Dispose ()

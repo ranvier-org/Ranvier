@@ -3,19 +3,19 @@ title: Blazor Server
 order: 4
 ---
 
-Give each Blazor Server circuit its own `Graph` configured with `ThreadAffinity.Serialised`. A circuit processes one work item at a time on its renderer `SynchronizationContext`, while hopping across thread-pool threads between items; `Serialised` follows that context and rejects concurrent multi-thread entry ([`serialised_acquire_mutual_exclusion`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Concurrency.html#serialised_acquire_mutual_exclusion), [`serialised_acquire_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Concurrency.html#serialised_acquire_spec)).
+Give each Blazor Server circuit its own `Graph`{fsharp} configured with `ThreadAffinity.Serialised`{fsharp}. A circuit processes one work item at a time on its renderer `SynchronizationContext`{fsharp}, while hopping across thread-pool threads between items; `Serialised`{fsharp} follows that context and rejects concurrent multi-thread entry[^serialised-acquire].
 
 :::info Blazor WebAssembly
-Blazor WebAssembly runs on a single thread and works with the default `ThreadAffinity.Guarded`.
+Blazor WebAssembly runs on a single thread and works with the default `ThreadAffinity.Guarded`{fsharp}.
 :::
 
 ## One graph per circuit
 
-Register the circuit graph and shared stores as scoped DI services so the graph is constructed on the renderer's `SynchronizationContext`. Inside each component:
+Register the circuit graph and shared stores as scoped DI services so the graph is constructed on the renderer's `SynchronizationContext`{fsharp}. Inside each component:
 
-1. Create a `root` scope inside `graph { ... }` during `OnInitialized`.
-2. Trigger `InvokeAsync(StateHasChanged)` from an `effect` observing `tryRead` of displayed nodes.
-3. Dispose the component's `Owner` on `IDisposable.Dispose`, and marshal service-level `Graph.Dispose` through `graph.Dispatch`.
+1. Create a `root`{fsharp} scope inside `graph { ... }`{fsharp} during `OnInitialized`{fsharp}.
+2. Trigger `InvokeAsync(StateHasChanged)`{fsharp} from an `effect`{fsharp} observing `tryRead`{fsharp} of displayed nodes.
+3. Dispose the component's `Owner`{fsharp} on `IDisposable.Dispose`{fsharp}, and marshal service-level `Graph.Dispose`{fsharp} through `graph.Dispatch`{fsharp}.
 
 ```fsharp
 module Shop.Cart
@@ -135,7 +135,9 @@ controls [
 
 ## Threading, dispatch, and common traps
 
-- **Event handlers & rendering** run on the circuit's `SynchronizationContext`: direct signal writes (`cart.Add`) flush effects inline, and `BuildRenderTree` reads glitch-free `summary.Value` / `quote.TryValue`.
-- **Async continuations & off-context work:** `Task.Run` or `ConfigureAwait(false)` continuations run outside the circuit's context; direct graph writes/reads there throw `ran on thread N outside the synchronisation context this Serialised graph was constructed on`. Built-in `asyncMemo` settlements automatically post back through the graph dispatcher; marshal manual background callbacks with `graph.Dispatch` (or `SignalPort.Post` for coalesced latest-value updates; see [Streams and threading](streams-and-threading.md)).
-- **Concurrent circuit entry:** if two threads enter the circuit's context simultaneously (e.g. [dotnet/aspnetcore#69323](https://github.com/dotnet/aspnetcore/issues/69323)), `Serialised` throws `ran on thread N while thread M was inside this Serialised graph` without corrupting state (see [Contracts](../concepts/contracts.md#serialised-hosts)).
-- **Queued vs inline writes:** under `Serialised`, `Graph.Dispatch`, C# `BoundSignal` setters, `ReactiveCommand.Execute` ([C# commands](csharp.md#commands)), and `Mvu.Dispatch` ([Elmish](integrations.md#elmish)) execute inline *only* when a thread is already inside the graph; called from a Blazor event handler outside the graph, they queue for the next posted drain. Write a `Signal` directly when the handler needs the updated value immediately.
+- **Event handlers & rendering** run on the circuit's `SynchronizationContext`{fsharp}: direct signal writes (`cart.Add`{fsharp}) flush effects inline, and `BuildRenderTree`{fsharp} reads glitch-free `summary.Value`{fsharp} / `quote.TryValue`{fsharp}.
+- **Async continuations & off-context work:** `Task.Run`{fsharp} or `ConfigureAwait(false)`{fsharp} continuations run outside the circuit's context; direct graph writes/reads there throw `ran on thread N outside the synchronisation context this Serialised graph was constructed on`. Built-in `asyncMemo`{fsharp} settlements automatically post back through the graph dispatcher; marshal manual background callbacks with `graph.Dispatch`{fsharp} (or `SignalPort.Post`{fsharp} for coalesced latest-value updates; see [Streams and threading](streams-and-threading.md)).
+- **Concurrent circuit entry:** if two threads enter the circuit's context simultaneously (e.g. [dotnet/aspnetcore#69323](https://github.com/dotnet/aspnetcore/issues/69323)), `Serialised`{fsharp} throws `ran on thread N while thread M was inside this Serialised graph` without corrupting state (see [Contracts](../concepts/contracts.md#serialised-hosts)).
+- **Queued vs inline writes:** under `Serialised`{fsharp}, `Graph.Dispatch`{fsharp}, C# `BoundSignal`{fsharp} setters, `ReactiveCommand.Execute`{fsharp} ([C# commands](csharp.md#commands)), and `Mvu.Dispatch`{fsharp} ([Elmish](integrations.md#elmish)) execute inline *only* when a thread is already inside the graph; called from a Blazor event handler outside the graph, they queue for the next posted drain. Write a `Signal`{fsharp} directly when the handler needs the updated value immediately.
+
+[^serialised-acquire]: [`serialised_acquire_mutual_exclusion`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Concurrency.html#serialised_acquire_mutual_exclusion), [`serialised_acquire_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Concurrency.html#serialised_acquire_spec).
