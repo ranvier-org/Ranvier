@@ -5752,7 +5752,9 @@ type Grouping<'G, 'K, 'V when 'G: equality and 'K: equality> internal (graph: Gr
             let source =
                 Signal<Projection<'K, 'V>>.OfEncoded(graph, group.View, encodedGroupEqual)
 
-            let entry = ItemRow<Projection<'K, 'V>, 'G, Projection<'K, 'V>>.Create (groupKey, source)
+            let entry =
+                ItemRow<Projection<'K, 'V>, 'G, Projection<'K, 'V>>.Create(groupKey, source)
+
             this.AddEntry (groupKey, entry)
 
             entry.Row <- Memo<Projection<'K, 'V>>.CreateEncoded(graph, (fun _ -> this.RunGroupRow entry), ScopeMode.ValueRow, encodedGroupEqual)
