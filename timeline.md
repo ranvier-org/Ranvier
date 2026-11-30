@@ -213,6 +213,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 65,085 | 164,760 | 1,530,789 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 65,085 | 164,786 | 1,530,794 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 65,041 | 164,810 | 1,530,756 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 65,057 | 164,779 | 1,530,827 |
 
 ## app-table
 
@@ -427,6 +428,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 2,067,864 | 4,217,964 | 61,322,500 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 2,067,864 | 4,217,836 | 61,322,533 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 2,067,872 | 4,216,947 | 60,934,601 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 2,067,864 | 4,217,162 | 60,933,537 |
 
 ## async-recover
 
@@ -641,6 +643,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 92,241 | 25,739 | 311,836 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 92,241 | 25,741 | 311,829 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 92,241 | 25,737 | 311,821 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 92,241 | 25,742 | 311,841 |
 
 ## async-resolve
 
@@ -855,6 +858,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 2,707,263 | 614,697 | 7,631,150 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 2,707,262 | 614,682 | 7,631,183 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 2,707,262 | 614,738 | 7,631,119 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 2,707,263 | 614,803 | 7,631,154 |
 
 ## batch
 
@@ -1069,6 +1073,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 30,026 | 1,624 | 13,934 | 7,007 | 3,591 | 19,693 | 115,933 | 67,375 | 178,775 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 30,027 | 1,624 | 13,934 | 7,004 | 3,591 | 19,694 | 115,933 | 67,375 | 178,775 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 30,026 | 1,624 | 13,934 | 7,004 | 3,591 | 19,696 | 115,933 | 67,375 | 178,787 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 30,026 | 1,624 | 13,934 | 7,004 | 3,591 | 19,696 | 115,933 | 67,375 | 178,790 |
 
 ## chain
 
@@ -1283,6 +1288,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,217 | 80,917 | 58,609 | 174,255 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,217 | 80,917 | 58,609 | 174,255 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,217 | 80,917 | 58,609 | 174,331 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,218 | 80,917 | 58,609 | 174,321 |
 
 ## chain-affinity
 
@@ -1497,6 +1503,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 1,240 | 1,985 | 1,447 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 1,240 | 1,985 | 1,447 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 1,240 | 1,985 | 1,447 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 1,240 | 1,985 | 1,447 |
 
 ## chain-map
 
@@ -1711,6 +1718,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 468 | 4,700 | 726 | 82,024 | 18,900 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 468 | 4,700 | 726 | 82,024 | 18,900 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 468 | 4,700 | 726 | 82,024 | 18,900 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 468 | 4,700 | 726 | 82,024 | 18,900 |
 
 ## chain-on
 
@@ -1925,6 +1933,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 2,021 | 4,449 | 85,379 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 2,021 | 4,449 | 85,379 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 2,021 | 4,449 | 85,379 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 2,021 | 4,449 | 85,379 |
 
 ## control
 
@@ -2139,6 +2148,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 74,682 | 468,608 | 2,268,045 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 74,682 | 468,616 | 2,267,972 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 74,681 | 457,070 | 2,277,864 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 74,681 | 466,197 | 2,281,380 |
 
 ## create
 
@@ -2353,6 +2363,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 13,472,195 | 2,840,174 | 1,580,926 | 9,399,335 | 5,349,200 | 2,075,224 | 1,662,099 | 3,970,433 | 33,406,440 | 33,521,941 | 44,664,762 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 13,440,172 | 2,840,176 | 1,580,927 | 9,399,335 | 5,349,196 | 2,075,422 | 1,662,063 | 3,970,332 | 33,406,378 | 33,522,872 | 44,664,932 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 13,565,632 | 2,840,176 | 1,580,927 | 9,400,337 | 5,350,265 | 2,075,636 | 1,662,043 | 3,960,202 | 33,406,304 | 33,522,343 | 44,665,023 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 13,440,205 | 2,840,175 | 1,580,926 | 9,400,336 | 5,337,264 | 2,075,574 | 1,661,960 | 3,968,634 | 33,406,346 | 33,522,447 | 44,664,918 |
 
 ## create-on
 
@@ -2567,6 +2578,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 1,888,370 | 2,001,684 | 39,081,970 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 1,888,371 | 2,001,960 | 39,082,354 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 1,888,370 | 2,001,994 | 39,083,030 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 1,888,370 | 2,001,852 | 39,082,433 |
 
 ## cutoff
 
@@ -2781,6 +2793,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
 
 ## derive-effect
 
@@ -2995,6 +3008,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 268 | 5,174 | 1,542 | 597 | 21,723 | 12,928 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 268 | 5,174 | 1,542 | 597 | 21,723 | 12,928 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 268 | 5,174 | 1,539 | 597 | 21,723 | 12,928 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 268 | 5,174 | 1,542 | 597 | 21,723 | 12,928 |
 
 ## derive-on
 
@@ -3209,6 +3223,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 9,933 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,521 | 29,881 | 13,663 | 67,240 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 9,934 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,522 | 29,881 | 13,663 | 67,241 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 9,949 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,521 | 29,881 | 13,663 | 67,241 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 9,949 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,521 | 29,881 | 13,663 | 67,242 |
 
 ## dispose
 
@@ -3423,6 +3438,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 2,705,984 | 806,291 | 284,345 | 75,676,524 | 2,556,541 | 479,294 | 856,642 | 522,379 | 11,184,300 | 7,329,011 | 6,828,360 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 2,706,052 | 806,291 | 284,345 | 75,676,524 | 2,556,544 | 479,046 | 856,753 | 522,420 | 11,184,124 | 7,328,983 | 6,828,224 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 2,706,049 | 806,291 | 284,345 | 75,676,524 | 2,556,542 | 479,028 | 857,032 | 522,313 | 11,184,085 | 7,329,130 | 6,828,175 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 2,705,984 | 806,291 | 284,345 | 75,676,526 | 2,556,543 | 479,826 | 856,627 | 522,663 | 11,184,517 | 7,329,240 | 6,827,992 |
 
 ## dispose-on
 
@@ -3637,6 +3653,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 284,345 | 856,554 | 7,329,200 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 284,345 | 856,698 | 7,329,172 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 284,345 | 856,694 | 7,329,046 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 284,345 | 856,962 | 7,329,394 |
 
 ## editable-edit
 
@@ -3851,6 +3868,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 73,609 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 73,609 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 73,609 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 73,609 |
 
 ## editable-upstream
 
@@ -4065,6 +4083,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 128,809 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 128,809 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 128,809 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 128,809 |
 
 ## fail-recompute
 
@@ -4279,6 +4298,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 54,530 | 725 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 54,630 | 725 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 54,629 | 725 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 54,629 | 725 |
 
 ## flight
 
@@ -4493,6 +4513,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 4,040 | 8,589 | 9,165 | 9,357 | 9,369 | 5,283 | 5,290 | 9,640 | 9,172 | 9,792 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 4,040 | 8,589 | 9,165 | 9,361 | 9,370 | 5,284 | 5,291 | 9,642 | 9,173 | 9,795 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 4,038 | 8,589 | 9,165 | 9,365 | 9,370 | 5,284 | 5,291 | 9,642 | 9,173 | 9,795 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 4,038 | 8,589 | 9,165 | 9,365 | 9,425 | 5,300 | 5,307 | 9,674 | 9,205 | 9,827 |
 
 ## keyed-insert
 
@@ -4707,6 +4728,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 1,503,252 | 13,063,761 | 1,114,487 | 26,213 | 26,834 | 2,122,557 | 468,891 | 476,882 | 5,055,928 | 36,829,095 | 2,602,451 | 2,620,263 | 51,609,427 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 1,503,290 | 13,064,745 | 1,114,456 | 26,213 | 26,802 | 2,122,605 | 469,074 | 476,973 | 5,055,938 | 36,829,124 | 2,602,430 | 2,620,256 | 51,609,415 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 1,503,290 | 13,087,913 | 1,114,461 | 26,218 | 26,808 | 2,107,904 | 464,134 | 476,192 | 5,055,896 | 36,832,212 | 2,598,983 | 2,618,677 | 51,609,433 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 1,503,284 | 13,063,800 | 1,114,459 | 26,214 | 26,806 | 2,114,817 | 464,159 | 476,215 | 5,055,882 | 36,835,984 | 2,598,872 | 2,618,663 | 51,609,415 |
 
 ## keyed-remove
 
@@ -4921,6 +4943,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 1,501,982 | 13,054,989 | 1,114,109 | 23,533 | 24,672 | 2,140,055 | 412,808 | 425,156 | 4,758,025 | 36,799,370 | 1,907,713 | 1,937,874 | 47,854,943 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 1,502,020 | 13,024,093 | 1,114,077 | 23,532 | 24,640 | 2,140,134 | 413,089 | 425,093 | 4,758,084 | 36,799,387 | 1,907,648 | 1,937,850 | 47,854,995 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 1,502,020 | 13,055,189 | 1,114,104 | 23,509 | 24,663 | 2,140,596 | 411,207 | 423,589 | 4,758,256 | 36,805,654 | 1,904,200 | 1,936,215 | 47,855,010 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 1,502,014 | 13,007,085 | 1,114,104 | 23,509 | 24,662 | 2,140,706 | 411,269 | 423,504 | 4,758,322 | 36,802,878 | 1,904,275 | 1,936,207 | 47,854,970 |
 
 ## keyed-swap
 
@@ -5135,6 +5158,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 1,463,756 | 1,584,691 | 1,094,774 | 30,620 | 31,035 | 2,689,829 | 366,609 | 91,502 | 5,548,636 | 37,459,149 | 691,034 | 704,081 | 49,797,967 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 1,463,794 | 1,584,691 | 1,094,739 | 30,620 | 31,003 | 2,689,813 | 366,626 | 91,625 | 5,548,587 | 37,459,133 | 691,013 | 704,000 | 49,797,990 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 1,463,794 | 1,608,728 | 1,094,757 | 30,619 | 31,006 | 2,688,372 | 365,821 | 91,355 | 5,548,651 | 37,470,589 | 690,211 | 703,076 | 49,798,003 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 1,463,788 | 1,584,691 | 1,094,756 | 30,619 | 31,006 | 2,688,295 | 365,812 | 91,351 | 5,548,583 | 37,471,018 | 690,183 | 703,270 | 49,798,096 |
 
 ## memotable-churn
 
@@ -5349,6 +5373,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 2,451 | 6,625 | 82,667 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 2,451 | 6,625 | 82,667 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 2,451 | 6,627 | 82,796 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 2,450 | 5,773 | 77,491 |
 
 ## memotable-evict-cutoff
 
@@ -5563,6 +5588,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 56,607 | 74,894 | 127,967 | 163,652 | 2,630,648 | 3,228,944 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 56,607 | 74,894 | 127,785 | 163,651 | 2,630,648 | 3,228,944 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 56,607 | 74,894 | 127,972 | 163,645 | 2,630,631 | 3,228,944 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 56,415 | 74,574 | 97,685 | 132,917 | 2,312,352 | 2,907,329 |
 
 ## memotable-hit
 
@@ -5777,6 +5803,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 205 | 273 | 5,316 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 205 | 273 | 5,316 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 205 | 273 | 5,316 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 205 | 271 | 5,312 |
 
 ## mvu-dispatch
 
@@ -5991,6 +6018,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 32,486 | 345 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 32,486 | 345 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 32,486 | 345 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 32,486 | 345 |
 
 ## persist-write
 
@@ -6205,6 +6233,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | — | — |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | — | — |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | — | — |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | — | — |
 
 ## project-chain
 
@@ -6419,6 +6448,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 58,664 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 58,749 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 58,676 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 58,691 |
 
 ## project-churn
 
@@ -6633,6 +6663,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 23,213 | 21,227 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 23,213 | 21,227 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 23,219 | 21,233 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 23,219 | 21,233 |
 
 ## project-edit
 
@@ -6847,6 +6878,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 22,472 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 22,472 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 22,475 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 22,475 |
 
 ## project-reorder
 
@@ -7061,6 +7093,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 239,672 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 239,672 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 239,667 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 239,667 |
 
 ## select
 
@@ -7275,6 +7308,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 11,064,859 | 3,773 | 274,514 | 5,030,112 | 786,420 | 29,234 | 461,963 | 3,559,469 | 71,156 | 15,525,579 | 102,842 | 10,030,251 | 35,020,453 | 239,590 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 11,065,859 | 3,773 | 274,514 | 5,030,112 | 786,452 | 29,218 | 461,989 | 3,559,460 | 71,190 | 15,525,581 | 102,849 | 10,030,252 | 35,020,444 | 239,526 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 11,064,898 | 3,769 | 274,514 | 5,030,113 | 786,429 | 29,191 | 461,972 | 3,559,578 | 71,180 | 15,525,603 | 102,857 | 10,030,254 | 35,020,261 | 239,573 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 11,064,897 | 3,785 | 274,514 | 5,030,113 | 786,473 | 29,207 | 461,973 | 3,559,560 | 71,131 | 15,525,630 | 102,885 | 10,030,272 | 35,020,749 | 240,042 |
 
 ## server-render
 
@@ -7489,6 +7523,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | — | — | — |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | — | — | — |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | — | — | — |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | — | — | — |
 
 ## shape-diamond
 
@@ -7703,6 +7738,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 434,647 | 44,476 | 8,013,046 | 142,629 | 82,554 | 492,070 | 2,406,040 | 1,544,580 | 4,805,237 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 434,648 | 44,476 | 8,013,049 | 142,629 | 82,554 | 492,070 | 2,406,040 | 1,544,580 | 4,805,229 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 434,699 | 44,476 | 8,013,046 | 142,630 | 82,554 | 492,069 | 2,406,025 | 1,544,581 | 4,805,303 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 434,651 | 44,476 | 8,013,047 | 142,629 | 82,554 | 492,071 | 2,406,046 | 1,544,581 | 4,805,362 |
 
 ## shape-dynamic
 
@@ -7917,6 +7953,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 992,399 | 95,651 | 44,640 | 670,291 | 226,653 | 86,817 | 650,754 | 2,850,778 | 1,604,703 | 5,599,251 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 994,419 | 95,651 | 44,640 | 670,291 | 226,655 | 86,820 | 650,669 | 2,850,778 | 1,604,703 | 5,599,402 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 992,401 | 95,651 | 44,640 | 670,291 | 226,645 | 86,819 | 650,758 | 2,850,770 | 1,604,704 | 5,599,928 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 992,401 | 95,651 | 44,640 | 670,291 | 226,654 | 86,816 | 650,678 | 2,850,783 | 1,604,703 | 5,597,585 |
 
 ## stream-burst-1
 
@@ -8131,6 +8168,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 188 | 1,194 | 825 | 1,694 | 183 | 12,417 | 4,337 | 12,601 | 35,054 | 33,256 | 43,786 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 188 | 1,194 | 825 | 1,694 | 183 | 12,417 | 4,337 | 12,600 | 35,054 | 33,256 | 43,786 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 188 | 1,194 | 825 | 1,693 | 183 | 12,417 | 4,337 | 12,601 | 35,053 | 33,256 | 43,788 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 188 | 1,194 | 825 | 1,693 | 183 | 12,417 | 4,337 | 12,601 | 35,054 | 33,256 | 43,788 |
 
 ## stream-burst-16
 
@@ -8345,6 +8383,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 2,723 | 2,454 | 12,990 | 3,284 | 2,643 | 13,477 | 26,618 | 13,644 | 81,474 | 521,628 | 77,761 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 2,723 | 2,454 | 12,990 | 3,284 | 2,643 | 13,477 | 26,618 | 13,645 | 81,475 | 521,628 | 77,757 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 2,723 | 2,454 | 12,990 | 3,283 | 2,643 | 13,476 | 26,617 | 13,644 | 81,475 | 521,628 | 77,758 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 2,723 | 2,454 | 12,990 | 3,283 | 2,643 | 13,477 | 26,618 | 13,645 | 81,474 | 521,628 | 77,760 |
 
 ## stream-burst-256
 
@@ -8559,6 +8598,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 43,283 | 22,591 | 207,630 | 28,703 | 42,003 | 83,803 | 410,559 | 57,656 | 821,859 | 8,331,771 | 620,671 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 43,283 | 22,591 | 207,630 | 28,703 | 42,003 | 83,803 | 410,557 | 57,672 | 821,843 | 8,331,785 | 620,624 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 43,283 | 22,591 | 207,630 | 28,703 | 42,003 | 83,803 | 410,559 | 57,656 | 821,834 | 8,331,777 | 620,668 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 43,283 | 22,591 | 207,630 | 28,703 | 42,003 | 83,803 | 410,559 | 57,672 | 821,863 | 8,331,773 | 620,671 |
 
 ## stream-restart
 
@@ -8773,6 +8813,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 3,109 | 3,508 | 17,250 | 14,808 | 38,437 | 66,903 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 3,109 | 3,508 | 17,253 | 14,808 | 38,435 | 66,905 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 3,110 | 3,508 | 17,251 | 14,810 | 38,434 | 66,903 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 3,132 | 3,508 | 17,347 | 14,807 | 39,054 | 66,903 |
 
 ## timed-admit-both
 
@@ -8987,6 +9028,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 34,759 | 83,107 | 112,726 | 2,282,512 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 34,759 | 83,107 | 112,716 | 2,282,512 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 34,759 | 83,107 | 112,720 | 2,282,465 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 34,759 | 83,107 | 112,732 | 2,282,532 |
 
 ## timed-admit-debounce
 
@@ -9201,6 +9243,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 35,207 | 82,595 | 183,864 | 110,349 | 2,256,690 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 35,207 | 82,595 | 183,864 | 110,338 | 2,256,690 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 35,207 | 82,595 | 183,864 | 110,362 | 2,256,638 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 35,207 | 82,595 | 183,864 | 110,350 | 2,256,612 |
 
 ## timed-admit-first
 
@@ -9415,6 +9458,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 34,695 | 45,668 | 62,480 | 1,407,798 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 34,695 | 45,668 | 62,482 | 1,407,798 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 34,695 | 45,668 | 62,484 | 1,407,798 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 34,695 | 45,668 | 62,484 | 1,407,798 |
 
 ## timed-admit-last
 
@@ -9629,6 +9673,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 34,951 | 82,851 | 111,691 | 2,266,738 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 34,951 | 82,851 | 111,676 | 2,266,738 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 34,951 | 82,851 | 111,720 | 2,266,686 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 34,951 | 82,851 | 111,720 | 2,266,660 |
 
 ## timed-capture-both
 
@@ -9843,6 +9888,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 12,655 | 25,291 | 40,073 | 749,108 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 12,655 | 25,291 | 40,072 | 749,108 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 12,655 | 25,291 | 40,071 | 749,123 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 12,655 | 25,291 | 40,068 | 749,066 |
 
 ## timed-capture-debounce
 
@@ -10057,6 +10103,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 18,927 | 24,971 | 85,525 | 38,607 | 734,800 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 18,927 | 24,971 | 85,525 | 38,607 | 734,800 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 18,927 | 24,971 | 85,526 | 38,607 | 734,800 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 18,927 | 24,971 | 85,525 | 38,607 | 734,800 |
 
 ## timed-capture-first
 
@@ -10271,6 +10318,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 12,399 | 24,075 | 34,446 | 677,905 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 12,399 | 24,075 | 34,446 | 677,905 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 12,399 | 24,075 | 34,446 | 677,904 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 12,399 | 24,075 | 34,446 | 677,904 |
 
 ## timed-capture-last
 
@@ -10485,6 +10533,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 12,655 | 25,035 | 38,671 | 732,432 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 12,655 | 25,035 | 38,671 | 732,432 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 12,655 | 25,035 | 38,671 | 732,432 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 12,655 | 25,035 | 38,671 | 732,432 |
 
 ## update
 
@@ -10699,6 +10748,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 1,088,897 | 38,805 | 28,506 | 567,380 | 66,005 | 210,200 | 71,290 | 846,295 | 2,872,731 | 1,334,507 | 7,026,783 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 1,087,397 | 38,805 | 28,506 | 568,980 | 66,005 | 210,252 | 71,298 | 846,294 | 2,872,701 | 1,334,494 | 7,026,904 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 1,092,097 | 38,805 | 28,506 | 567,364 | 66,005 | 210,198 | 71,291 | 846,335 | 2,872,616 | 1,334,501 | 7,030,770 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 1,088,897 | 38,805 | 28,506 | 567,380 | 66,005 | 210,143 | 71,284 | 846,556 | 2,872,702 | 1,334,501 | 7,032,545 |
 
 ## update-on
 
@@ -10913,6 +10963,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 35,606 | 82,599 | 1,633,631 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 35,606 | 82,585 | 1,633,636 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 35,606 | 82,586 | 1,633,640 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 35,606 | 82,599 | 1,633,643 |
 
 ## work-form
 
@@ -11127,6 +11178,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 1,928,662 | 79,637 | 72,041 | 1,014,208 | 1,141,350 | 720,572 | 648,730 | 255,149 | 269,281 | 1,507,510 | 1,569,302 | 10,378,132 | 9,432,156 | 3,956,605 | 4,028,311 | 12,387,118 | 11,770,514 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 1,928,787 | 79,637 | 72,041 | 1,014,208 | 1,141,350 | 720,574 | 648,679 | 255,164 | 269,316 | 1,507,466 | 1,569,300 | 10,378,111 | 9,432,157 | 3,956,514 | 4,028,308 | 12,387,126 | 11,770,567 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 1,932,662 | 79,637 | 72,041 | 1,014,208 | 1,141,350 | 720,597 | 648,777 | 255,172 | 269,306 | 1,507,540 | 1,569,314 | 10,378,110 | 9,432,157 | 3,956,588 | 4,028,343 | 12,384,901 | 11,773,667 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 1,928,662 | 79,637 | 72,041 | 1,014,209 | 1,141,350 | 720,609 | 648,788 | 255,144 | 269,250 | 1,507,271 | 1,569,291 | 10,378,120 | 9,432,131 | 3,956,624 | 4,028,298 | 12,426,729 | 11,777,930 |
 
 ## work-status
 
@@ -11341,6 +11393,7 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 996,627 | 25,204 | 51,629 | 31,985 | 481,832 | 542,278 | 253,471 | 288,936 | 181,564 | 79,663 | 947,290 | 3,233,345 | 2,602,049 | 1,594,477 | 1,389,431 | 7,043,058 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 996,727 | 25,204 | 51,629 | 31,985 | 481,832 | 542,278 | 253,472 | 288,986 | 181,538 | 79,663 | 947,267 | 3,233,309 | 2,602,096 | 1,594,454 | 1,389,416 | 7,042,775 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 998,227 | 25,204 | 51,629 | 31,985 | 481,832 | 542,278 | 253,464 | 288,706 | 181,573 | 79,629 | 947,191 | 3,233,336 | 2,602,031 | 1,594,451 | 1,389,394 | 7,042,151 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 998,227 | 25,204 | 51,629 | 31,985 | 481,832 | 542,278 | 253,445 | 288,941 | 181,534 | 79,577 | 947,251 | 3,233,336 | 2,602,055 | 1,594,515 | 1,389,437 | 7,050,679 |
 
 ## work-value
 
@@ -11555,4 +11608,5 @@
 | `6e403c8` | 2026-11-29 | feat(maps): upgrade Ranvier.Traced and Signal Maps for CE, MemoTable, bridge, and SignalPort (#424) | 1,026,494 | 57,642 | 58,743 | 66,043 | 1,008,376 | 550,545 | 412,302 | 288,946 | 181,837 | 198,134 | 947,441 | 4,595,709 | 2,586,658 | 1,579,211 | 1,877,084 | 7,027,433 |
 | `b633cd4` | 2026-11-30 | perf(core): create a cancelled flight's exception only when it fails the memo (#431) | 1,026,594 | 57,642 | 58,743 | 66,042 | 1,008,376 | 550,545 | 412,336 | 288,926 | 181,818 | 198,173 | 947,396 | 4,595,705 | 2,586,619 | 1,579,087 | 1,877,038 | 7,027,501 |
 | `2a7dca9` | 2026-11-30 | perf(core): allocate fewer objects per projection row (#432) | 1,028,094 | 57,643 | 58,744 | 66,043 | 1,008,376 | 550,551 | 412,344 | 288,946 | 181,829 | 198,146 | 947,330 | 4,595,713 | 2,586,659 | 1,579,120 | 1,877,044 | 7,021,136 |
+| `74e019f` | 2026-11-30 | fix(core): harden float sum cancellation, MemoTable weights, AsyncMemo cancel, and DOM coordinates (#441) | 1,028,094 | 57,642 | 58,743 | 66,042 | 1,008,376 | 550,545 | 412,345 | 289,228 | 181,811 | 198,141 | 947,367 | 4,595,662 | 2,586,620 | 1,579,213 | 1,876,925 | 7,035,326 |
 
