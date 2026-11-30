@@ -154,6 +154,21 @@ type internal ItemRow<'T, 'K, 'V> =
             Item = item
         }
 
+#if FABLE_COMPILER
+    // The class constructor takes every field of RowEntry and ItemRow, in declaration order.
+    [<Fable.Core.Emit("new $0(false, $1, null, null, null, false, null, true, $2)")>]
+    static member private Construct(_ctor: obj, _key: 'K, _item: Signal<'T>) : ItemRow<'T, 'K, 'V> =
+        Fable.Core.Util.jsNative
+
+    /// <summary>A new row for <c>key</c> over <c>item</c>, allocated as one object.</summary>
+    static member Create(key: 'K, item: Signal<'T>) : ItemRow<'T, 'K, 'V> =
+        ItemRow<'T, 'K, 'V>.Construct(Fable.Core.JsInterop.jsConstructor<ItemRow<'T, 'K, 'V>>, key, item)
+#else
+    /// <summary>A new row for <c>key</c> over <c>item</c>.</summary>
+    static member inline Create(key: 'K, item: Signal<'T>) : ItemRow<'T, 'K, 'V> =
+        ItemRow<'T, 'K, 'V>(key, item)
+#endif
+
 /// <summary>
 /// A row whose value is its factory's result, held without a row memo. <c>Row</c> is null. <c>Reader</c> is null,
 /// <c>Constructing</c> while the factory runs, or raises the factory's failure.
@@ -168,6 +183,21 @@ type internal OnceRow<'T, 'K, 'V> =
             inherit ItemRow<'T, 'K, 'V>(key, item)
             Value = Unchecked.defaultof<'V>
         }
+
+#if FABLE_COMPILER
+    // The class constructor takes every field of RowEntry, ItemRow and OnceRow, in declaration order.
+    [<Fable.Core.Emit("new $0(false, $1, null, null, null, false, null, true, $2, null)")>]
+    static member private Construct(_ctor: obj, _key: 'K, _item: Signal<'T>) : OnceRow<'T, 'K, 'V> =
+        Fable.Core.Util.jsNative
+
+    /// <summary>A new row for <c>key</c> over <c>item</c>, allocated as one object.</summary>
+    static member Create(key: 'K, item: Signal<'T>) : OnceRow<'T, 'K, 'V> =
+        OnceRow<'T, 'K, 'V>.Construct(Fable.Core.JsInterop.jsConstructor<OnceRow<'T, 'K, 'V>>, key, item)
+#else
+    /// <summary>A new row for <c>key</c> over <c>item</c>.</summary>
+    static member inline Create(key: 'K, item: Signal<'T>) : OnceRow<'T, 'K, 'V> =
+        OnceRow<'T, 'K, 'V>(key, item)
+#endif
 
     /// <summary>The <c>Reader</c> of a row whose factory is running.</summary>
     static member val Constructing: unit -> 'V = fun () -> Unchecked.defaultof<'V>
@@ -185,6 +215,21 @@ type internal KeyRow<'K, 'V> =
             inherit RowEntry<'K, 'V>(key)
             Tag = tag
         }
+
+#if FABLE_COMPILER
+    // The class constructor takes every field of RowEntry and KeyRow, in declaration order.
+    [<Fable.Core.Emit("new $0(false, $1, null, null, null, false, null, true, $2)")>]
+    static member private Construct(_ctor: obj, _key: 'K, _tag: obj) : KeyRow<'K, 'V> =
+        Fable.Core.Util.jsNative
+
+    /// <summary>A new row for <c>key</c> tagged with <c>tag</c>, allocated as one object.</summary>
+    static member Create(key: 'K, tag: obj) : KeyRow<'K, 'V> =
+        KeyRow<'K, 'V>.Construct(Fable.Core.JsInterop.jsConstructor<KeyRow<'K, 'V>>, key, tag)
+#else
+    /// <summary>A new row for <c>key</c> tagged with <c>tag</c>.</summary>
+    static member inline Create(key: 'K, tag: obj) : KeyRow<'K, 'V> =
+        KeyRow<'K, 'V>(key, tag)
+#endif
 
 /// <summary>
 /// The window of the key array at version <c>To</c> that can differ from the key array at version <c>From</c>: the
@@ -2577,7 +2622,7 @@ type internal RowsOf<'T, 'K, 'V when 'K: equality>(graph: Graph, map: 'T -> 'V, 
         else
             ScopeMode.FactoryRow
 
-    let adds = ResizeArray<struct ('K * 'T)>()
+    let adds = Platform.PairList<'K, 'T>()
     let writes = ResizeArray<struct (Signal<'T> * 'T)>()
     let encodedItemEqual = graph.EncodedComparer<'T>()
     let encodedValueEqual = graph.EncodedComparer<'V>()
@@ -2596,8 +2641,7 @@ type internal RowsOf<'T, 'K, 'V when 'K: equality>(graph: Graph, map: 'T -> 'V, 
     let mutable once: (unit -> 'T) -> 'V = Unchecked.defaultof<_>
 
     /// <summary>Runs <c>once</c> for a memo-free row; null until <c>UseOnce</c>.</summary>
-    let mutable construct: struct (OnceRow<'T, 'K, 'V> * int) -> unit =
-        Unchecked.defaultof<_>
+    let mutable construct: OnceRow<'T, 'K, 'V> -> unit = Unchecked.defaultof<_>
 
     member inline internal _.CanSkipIdenticalWrites =
 #if !RANVIER_TRACE
@@ -2624,7 +2668,7 @@ type internal RowsOf<'T, 'K, 'V when 'K: equality>(graph: Graph, map: 'T -> 'V, 
         let entry = this.Entries.Find key
 
         if Platform.isNull entry then
-            adds.Add (struct (key, item))
+            adds.Add (key, item)
         else
             let itemSignal = (entry :?> ItemRow<'T, 'K, 'V>).Item
 #if !RANVIER_TRACE
@@ -2662,7 +2706,7 @@ type internal RowsOf<'T, 'K, 'V when 'K: equality>(graph: Graph, map: 'T -> 'V, 
     /// </summary>
     member internal this.Reserve(count: int) =
         this.ReservePass count
-        Platform.reserve adds (count - this.Entries.Count)
+        adds.Reserve (count - this.Entries.Count)
 
     abstract Applied: unit -> unit
     default _.Applied() = ()
@@ -2672,7 +2716,7 @@ type internal RowsOf<'T, 'K, 'V when 'K: equality>(graph: Graph, map: 'T -> 'V, 
 
     member private this.NewRow(key: 'K, item: 'T) =
         let entry =
-            ItemRow<'T, 'K, 'V>(key, Signal<'T>.OfEncoded(graph, item, encodedItemEqual))
+            ItemRow<'T, 'K, 'V>.Create(key, Signal<'T>.OfEncoded(graph, item, encodedItemEqual))
 
         Tracer.Part (graph, (entry.Item :> INode).Id, (this :> INode).Id, box key)
         this.AddEntry (key, entry)
@@ -2698,7 +2742,8 @@ type internal RowsOf<'T, 'K, 'V when 'K: equality>(graph: Graph, map: 'T -> 'V, 
         let direct = this.DirectBody
 
         for i in 0 .. adds.Count - 1 do
-            let struct (key, item) = Platform.entryAt i adds
+            let key = adds.First i
+            let item = adds.Second i
             let entry = this.NewRow (key, item)
 
 #if !RANVIER_TRACE
@@ -2754,7 +2799,7 @@ type internal RowsOf<'T, 'K, 'V when 'K: equality>(graph: Graph, map: 'T -> 'V, 
     /// <summary>Makes every row a memo-free row: the factory's result, stored once per key.</summary>
     member internal this.UseOnce(factory: (unit -> 'T) -> 'V) =
         once <- factory
-        construct <- fun (struct (entry, before)) -> this.ConstructOnce (entry, before)
+        construct <- fun entry -> this.ConstructOnce entry
 
         this.OnceValue <-
             Func<RowEntry<'K, 'V>, 'V>(fun entry ->
@@ -2769,7 +2814,7 @@ type internal RowsOf<'T, 'K, 'V when 'K: equality>(graph: Graph, map: 'T -> 'V, 
 
     member private this.CreateOnce(key: 'K, item: 'T) =
         let entry =
-            OnceRow<'T, 'K, 'V>(key, Signal<'T>.OfEncoded(graph, item, encodedItemEqual))
+            OnceRow<'T, 'K, 'V>.Create(key, Signal<'T>.OfEncoded(graph, item, encodedItemEqual))
 
         Tracer.Part (graph, (entry.Item :> INode).Id, (this :> INode).Id, box key)
         this.AddEntry (key, entry)
@@ -2780,10 +2825,11 @@ type internal RowsOf<'T, 'K, 'V when 'K: equality>(graph: Graph, map: 'T -> 'V, 
 #if RANVIER_COUNTERS
         Counters.OnceRowCreated ()
 #endif
-        graph.RunOwnedWith (keyScope, construct, struct (entry, this.Runs))
+        graph.RunOwnedWith (keyScope, construct, entry)
 
     /// <summary>Stores the result of <c>once</c> on <c>entry</c>, or a reader that raises its failure.</summary>
-    member private this.ConstructOnce(entry: OnceRow<'T, 'K, 'V>, before: int) =
+    member private this.ConstructOnce(entry: OnceRow<'T, 'K, 'V>) =
+        let before = this.Runs
         let source = entry.Item
         entry.Reader <- OnceRow<'T, 'K, 'V>.Constructing
 
@@ -2832,7 +2878,8 @@ type internal RowsOf<'T, 'K, 'V when 'K: equality>(graph: Graph, map: 'T -> 'V, 
                 let mutable i = 0
 
                 while i < adds.Count && this.Runs = mine do
-                    let struct (key, item) = Platform.entryAt i adds
+                    let key = adds.First i
+                    let item = adds.Second i
                     i <- i + 1
 
                     if memoFree then
@@ -2853,7 +2900,8 @@ type internal RowsOf<'T, 'K, 'V when 'K: equality>(graph: Graph, map: 'T -> 'V, 
             while started < adds.Count
                   && not this.IsDisposedInternal
                   && this.Runs = mine do
-                let struct (key, item) = Platform.entryAt started adds
+                let key = adds.First started
+                let item = adds.Second started
                 started <- started + 1
 
                 if memoFree then
@@ -2864,7 +2912,7 @@ type internal RowsOf<'T, 'K, 'V when 'K: equality>(graph: Graph, map: 'T -> 'V, 
             let mutable index = started - 1
 
             while index >= 0 && this.Runs = mine do
-                let struct (key, _) = adds[index]
+                let key = adds.First index
                 index <- index - 1
                 this.Discard key
 
@@ -2959,7 +3007,7 @@ type internal RowsByKey<'K, 'V when 'K: equality>
             let struct (key, tag) = Platform.entryAt i adds
 
             if hasMapEntry then
-                let kr = KeyRow<'K, 'V>(key, tag)
+                let kr = KeyRow<'K, 'V>.Create(key, tag)
                 let entry = kr :> RowEntry<'K, 'V>
                 this.AddEntry (key, entry)
                 entry.Row <- Memo<'V>.CreateEncoded(graph, (fun _ -> this.RunMappedKeyRow kr), rowMode, encodedValueEqual)
@@ -2967,7 +3015,7 @@ type internal RowsByKey<'K, 'V when 'K: equality>
             else
                 let entry =
                     if tagged then
-                        KeyRow<'K, 'V>(key, tag) :> RowEntry<'K, 'V>
+                        KeyRow<'K, 'V>.Create(key, tag) :> RowEntry<'K, 'V>
                     else
                         RowEntry<'K, 'V> key
 
@@ -2978,7 +3026,7 @@ type internal RowsByKey<'K, 'V when 'K: equality>
     member private this.CreateFactored(key: 'K, tag: obj) =
         let entry =
             if tagged then
-                KeyRow<'K, 'V>(key, tag) :> RowEntry<'K, 'V>
+                KeyRow<'K, 'V>.Create(key, tag) :> RowEntry<'K, 'V>
             else
                 RowEntry<'K, 'V> key
 
@@ -3886,6 +3934,10 @@ type internal ILookupSource<'K, 'V> =
     /// </summary>
     abstract Refresh: unit -> unit
 
+/// <summary>Receives the key of each of its lookup cells that loses its last observer.</summary>
+type internal ICellOrphans<'K> =
+    abstract Orphaned: key: 'K -> unit
+
 /// <summary>
 /// One live key of a <c>Lookup</c>: a value, the exception computing it raised, or
 /// a suspension while its source is pending.
@@ -3901,11 +3953,11 @@ type internal ILookupSource<'K, 'V> =
 /// while a flush is pending or running, and that flush runs the readers.
 /// </para>
 /// <para>
-/// <c>orphaned</c> runs each time the cell loses its last observer.
+/// <c>owner</c> receives <c>key</c> each time the cell loses its last observer.
 /// </para>
 /// </remarks>
 [<Sealed; NoEquality; NoComparison>]
-type internal LookupCell<'V>(graph: Graph, equal: IEqualityComparer<'V>, orphaned: unit -> unit) =
+type internal LookupCell<'K, 'V>(graph: Graph, equal: IEqualityComparer<'V>, owner: ICellOrphans<'K>, key: 'K) =
     let id = graph.NextId ()
     let observers = ObserverSet ()
     do Tracer.Bind (observers, graph, id)
@@ -3940,7 +3992,7 @@ type internal LookupCell<'V>(graph: Graph, equal: IEqualityComparer<'V>, orphane
             observers.RemoveAt (c, handle)
 
             if observers.Count = 0 then
-                orphaned ()
+                owner.Orphaned key
 
         member _.UpdateIfNecessary() = ()
 
@@ -4035,7 +4087,7 @@ type Lookup<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
 #endif
     let scope = new Owner (graph.Root)
     let equal = graph.EncodedComparer<'V>()
-    let cells = Platform.KeyMap<'K, LookupCell<'V>>()
+    let cells = Platform.KeyMap<'K, LookupCell<'K, 'V>>()
 
     /// <summary>
     /// Keys whose cell holds an exception or is suspended.
@@ -4113,14 +4165,7 @@ type Lookup<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
 #endif
 
     member private this.NewCell(key: 'K) =
-        let cell =
-            LookupCell<'V>(
-                graph,
-                equal,
-                (fun () ->
-                    if not disposed then
-                        orphans.Add key |> ignore)
-            )
+        let cell = LookupCell<'K, 'V>(graph, equal, this, key)
 
         Tracer.LookupPart (graph, this, (cell :> INode).Id, box key)
         cell
@@ -4214,7 +4259,7 @@ type Lookup<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
         this.RunPureWith (ScopeMessages.lookup, computeCached, key)
 #endif
 
-    member private this.Recompute(key: 'K, cell: LookupCell<'V>) =
+    member private this.Recompute(key: 'K, cell: LookupCell<'K, 'V>) =
         let mutable v = Unchecked.defaultof<'V>
         let mutable failure: exn = null
 
@@ -4562,6 +4607,11 @@ type Lookup<'K, 'V when 'K: equality> private (graph: Graph, _tag: int) =
         member this.Release() =
             link <- null
             this.Dispose ()
+
+    interface ICellOrphans<'K> with
+        member _.Orphaned(key) =
+            if not disposed then
+                orphans.Add key |> ignore
 
 // The constructor lives in an intrinsic augmentation, as on `Projection`.
 #if !FABLE_COMPILER

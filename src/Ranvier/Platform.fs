@@ -786,6 +786,72 @@ module internal Platform =
             slots.Capacity <- count
 #endif
 
+    /// <summary>Pairs in insertion order. <c>Clear</c> releases the pairs and keeps the list's capacity.</summary>
+#if FABLE_COMPILER
+    [<Sealed>]
+    type PairList<'A, 'B> =
+        // Pair i at slots 2i and 2i + 1: a struct tuple under Fable is an array allocated per pair.
+        val Slots: ResizeArray<obj>
+        val mutable Count: int
+
+        new() =
+            {
+                Slots = ResizeArray<obj>()
+                Count = 0
+            }
+
+        member this.Add(first: 'A, second: 'B) =
+            let slot = 2 * this.Count
+
+            if slot < this.Slots.Count then
+                setEntryAt slot this.Slots (box first)
+                setEntryAt (slot + 1) this.Slots (box second)
+            else
+                this.Slots.Add (box first)
+                this.Slots.Add (box second)
+
+            this.Count <- this.Count + 1
+
+        member inline this.First(index: int) : 'A =
+            unbox<'A>(entryAt (2 * index) this.Slots)
+
+        member inline this.Second(index: int) : 'B =
+            unbox<'B>(entryAt (2 * index + 1) this.Slots)
+
+        member this.Clear() =
+            for slot in 0 .. 2 * this.Count - 1 do
+                setEntryAt slot this.Slots null
+
+            this.Count <- 0
+
+        /// <summary>Holds at least <c>count</c> pairs without growing; does nothing under Fable.</summary>
+        member inline _.Reserve(_count: int) = ()
+#else
+    [<Sealed>]
+    type PairList<'A, 'B>() =
+        let pairs = ResizeArray<struct ('A * 'B)>()
+
+        member _.Count = pairs.Count
+
+        member _.Add(first: 'A, second: 'B) =
+            pairs.Add (struct (first, second))
+
+        member _.First(index: int) : 'A =
+            let struct (first, _) = pairs[index]
+            first
+
+        member _.Second(index: int) : 'B =
+            let struct (_, second) = pairs[index]
+            second
+
+        member _.Clear() =
+            pairs.Clear ()
+
+        /// <summary>Holds at least <c>count</c> pairs without growing.</summary>
+        member _.Reserve(count: int) =
+            reserve pairs count
+#endif
+
 #if FABLE_COMPILER
     [<Emit("$0.has($1)")>]
     let private tableHas (table: Dictionary<'K, 'V>) (key: 'K) : bool = jsNative
