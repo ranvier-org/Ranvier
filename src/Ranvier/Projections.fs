@@ -2623,7 +2623,7 @@ type internal RowsOf<'T, 'K, 'V when 'K: equality>(graph: Graph, map: 'T -> 'V, 
             ScopeMode.FactoryRow
 
     let adds = Platform.PairList<'K, 'T>()
-    let writes = Platform.PairList<Signal<'T>, 'T>()
+    let writes = ResizeArray<struct (Signal<'T> * 'T)>()
     let encodedItemEqual = graph.EncodedComparer<'T>()
     let encodedValueEqual = graph.EncodedComparer<'V>()
 
@@ -2678,9 +2678,9 @@ type internal RowsOf<'T, 'K, 'V when 'K: equality>(graph: Graph, map: 'T -> 'V, 
                     && obj.ReferenceEquals (box itemSignal.Peek, box item)
                 )
             then
-                writes.Add (itemSignal, item)
+                writes.Add (struct (itemSignal, item))
 #else
-            writes.Add (itemSignal, item)
+            writes.Add (struct (itemSignal, item))
 #endif
 
     /// <summary>
@@ -2852,8 +2852,8 @@ type internal RowsOf<'T, 'K, 'V when 'K: equality>(graph: Graph, map: 'T -> 'V, 
 
         member _.CommitWrites() =
             for i in 0 .. writes.Count - 1 do
-                let source = writes.First i
-                source.Value <- writes.Second i
+                let struct (source, item) = Platform.entryAt i writes
+                source.Value <- item
 
         member _.ClearStaged() =
             adds.Clear ()
