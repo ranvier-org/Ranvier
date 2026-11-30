@@ -5902,7 +5902,50 @@ type Graph(options: GraphOptions) =
     /// <c>O(queued passes + woken effects)</c>, while an exception leaves queued effects pending for the next flush.
     /// </remarks>
     member this.Batch(body: Func<'T>) =
-        this.RunBatch body.Invoke
+        this.RunBatchFunc body
+
+    member private this.RunBatchFunc(body: Func<'T>) =
+#if FABLE_COMPILER
+        batchDepth <- batchDepth + 1
+        Tracer.BatchEnter (this, batchDepth)
+
+        let result =
+            try
+                body.Invoke ()
+            finally
+                batchDepth <- batchDepth - 1
+                Tracer.BatchExit (this, batchDepth)
+
+        this.RequestFlushFromEntered ()
+        result
+#else
+        if not (this.Enter "A batch") then
+            this.RunBatchFuncCore body
+        else
+            this.RunBatchFuncAfterAcquire body
+
+    [<System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)>]
+    member private this.RunBatchFuncCore(body: Func<'T>) =
+        batchDepth <- batchDepth + 1
+        Tracer.BatchEnter (this, batchDepth)
+
+        let result =
+            try
+                body.Invoke ()
+            finally
+                batchDepth <- batchDepth - 1
+                Tracer.BatchExit (this, batchDepth)
+
+        this.RequestFlushFromEntered ()
+        result
+
+    [<System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)>]
+    member private this.RunBatchFuncAfterAcquire(body: Func<'T>) =
+        try
+            this.RunBatchFuncCore body
+        finally
+            this.Release ()
+#endif
 
     member internal this.RunBatch(body: unit -> 'T) =
 #if FABLE_COMPILER
@@ -6695,6 +6738,32 @@ type Graph(options: GraphOptions) =
 
             if not (obj.ReferenceEquals (raisedPending, previousRaised)) then
                 raisedPending <- previousRaised
+
+#if !RANVIER_TRACE
+    member internal this.RunTimedRead(host: IComputation, body: unit -> 'T) =
+        if this.CanEnterHostedTop () && not ownerPending then
+            let previousOwner = currentOwner
+            current <- host
+            ownerPending <- true
+
+            try
+                let result = body ()
+
+                if not (Platform.isNull (box raisedPending)) then
+                    raise (NotReadyException raisedPending)
+
+                result
+            finally
+                current <- Platform.nil ()
+
+                if not ownerPending then
+                    currentOwner <- previousOwner
+
+                ownerPending <- false
+                raisedPending <- Platform.nil ()
+        else
+            this.RunHosted (host, body)
+#endif
 
     /// <summary>
     /// Evaluates <c>body arg</c> as <c>RunHosted(host, body)</c> evaluates <c>body ()</c>.
@@ -12637,7 +12706,10 @@ type internal MemoOnState<'T, 'U>(read: unit -> 'T, compute: 'T -> 'U, ownerMode
             finally
                 if n.IsDisposed then
                     n.SourcesField.Clear (n :> IComputation)
-                else
+                elif
+                    not phase1Ok
+                    || n.SourcesField.Cursor < n.SourcesField.Count
+                then
                     n.SourcesField.EndRun (n :> IComputation)
         with ex ->
             this.RecordPhase1Failure (origin, n, ex, previousFailure)

@@ -201,7 +201,7 @@ type Mvu<'Model, 'Msg>
     /// <exception cref="T:System.InvalidOperationException">Called inside a pure body, such as a <c>createMemo</c> body.</exception>
     member _.Select(select: 'Model -> 'A) : Memo<'A> =
         let model = root
-        Memo<'A>.Create(graph, (fun _ -> select model.Value), ScopeMode.Pure)
+        Memo<'A>.CreateUnit(graph, (fun () -> select model.Value), ScopeMode.Pure)
 
 /// <summary>Constructors for <c>Mvu</c> over the current graph.</summary>
 [<RequireQualifiedAccess>]

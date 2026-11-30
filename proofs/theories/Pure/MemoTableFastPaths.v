@@ -298,6 +298,22 @@ Section WeightedLruPolicy.
     wlru_total wl = list_sum (snd <$> wlru_entries wl) /\
     NoDup (fst <$> wlru_entries wl).
 
+  (**md
+**Unit-weight resident entries exceed the budget exactly when their count does.**
+The weighted LRU invariant accounts for each resident payload once.
+*)
+  Theorem unit_weight_over_budget wl :
+    wlru_inv wl -> Forall (fun e => snd e = 1) (wlru_entries wl) ->
+    (wlru_max_weight wl < wlru_total wl <-> wlru_max_weight wl < length (wlru_entries wl)).
+  Proof.
+    intros [Htotal _] Hunit. rewrite Htotal.
+    assert (Hsum : list_sum (snd <$> wlru_entries wl) = length (wlru_entries wl)).
+    { clear Htotal. unfold list_sum. induction Hunit as [|e es He Hrest IH]; simpl.
+      - reflexivity.
+      - change (snd e + foldr Nat.add 0 (snd <$> es) = S (length es)). rewrite He, IH. reflexivity. }
+    now rewrite Hsum.
+  Qed.
+
   Definition wlru_empty (max_w : nat) : wlru_state :=
     {| wlru_max_weight := max_w; wlru_entries := []; wlru_total := 0 |}.
 

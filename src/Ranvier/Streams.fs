@@ -69,7 +69,11 @@ type internal IStreamRun<'S> =
     /// <summary>Captures the state as <c>Captured</c>; returns the number of items folded since the previous snapshot.</summary>
     abstract Snapshot: unit -> int
     /// <summary>Clears the graph-thread queue flag and captures <c>state</c> when an item has been folded; returns folded count.</summary>
+#if FABLE_COMPILER
     abstract SnapshotIfReceived: unit -> int
+#else
+    abstract TrySnapshot: snapshot: outref<'S> -> int
+#endif
     /// <summary>Clears the cached graph-thread queue flag when the owning <c>StreamMemo</c> dequeues.</summary>
     abstract OnDequeued: unit -> unit
     /// <summary>The state captured by the latest <c>Snapshot</c>.</summary>
@@ -256,9 +260,10 @@ type internal StreamRun<'S, 'T>
                 System.Threading.Monitor.Exit this
 #endif
 
+#if FABLE_COMPILER
         member this.SnapshotIfReceived() =
             onGraphQueued <- false
-#if FABLE_COMPILER
+
             if not received then
                 0
             else
@@ -267,15 +272,18 @@ type internal StreamRun<'S, 'T>
                 captured <- state
                 count
 #else
+        member this.TrySnapshot(snapshot) =
+            onGraphQueued <- false
             System.Threading.Monitor.Enter this
 
             try
+                snapshot <- state
+
                 if not received then
                     0
                 else
                     let count = folded
                     folded <- 0
-                    captured <- state
                     count
             finally
                 System.Threading.Monitor.Exit this
@@ -904,10 +912,18 @@ type StreamMemo<'S> internal (graph: Graph, seed: 'S, emptyFails: bool, starter:
                 phase1Failure <- Platform.nil ()
 
                 if running && not (Platform.isNull (box run)) then
+#if FABLE_COMPILER
                     let count = run.SnapshotIfReceived ()
+#else
+                    let mutable snapshot = Unchecked.defaultof<'S>
+                    let count = run.TrySnapshot &snapshot
+#endif
 
                     if count > 0 then
-                        this.Publish (run.Captured, count, StreamNotice.Silent)
+#if FABLE_COMPILER
+                        let snapshot = run.Captured
+#endif
+                        this.Publish (snapshot, count, StreamNotice.Silent)
                     else
                         this.SyncVisibleOn ()
                 else
@@ -925,10 +941,18 @@ type StreamMemo<'S> internal (graph: Graph, seed: 'S, emptyFails: bool, starter:
                 phase1Failure <- graph.FailureOf (err, this, prevFailure)
 
                 if running && not (Platform.isNull (box run)) then
+#if FABLE_COMPILER
                     let count = run.SnapshotIfReceived ()
+#else
+                    let mutable snapshot = Unchecked.defaultof<'S>
+                    let count = run.TrySnapshot &snapshot
+#endif
 
                     if count > 0 then
-                        this.Publish (run.Captured, count, StreamNotice.Silent)
+#if FABLE_COMPILER
+                        let snapshot = run.Captured
+#endif
+                        this.Publish (snapshot, count, StreamNotice.Silent)
                     else
                         this.SyncVisibleOn ()
                 else
@@ -940,11 +964,19 @@ type StreamMemo<'S> internal (graph: Graph, seed: 'S, emptyFails: bool, starter:
                 phase1Failure <- Platform.nil ()
 
                 if running && not (Platform.isNull (box run)) then
+#if FABLE_COMPILER
                     let count = run.SnapshotIfReceived ()
+#else
+                    let mutable snapshot = Unchecked.defaultof<'S>
+                    let count = run.TrySnapshot &snapshot
+#endif
 
                     if count > 0 then
                         syncPublished <- true
-                        this.Publish (run.Captured, count, StreamNotice.Silent)
+#if FABLE_COMPILER
+                        let snapshot = run.Captured
+#endif
+                        this.Publish (snapshot, count, StreamNotice.Silent)
 
                 if hadMaskedMove then
                     maskedMove <- true
@@ -1435,10 +1467,18 @@ type StreamMemo<'S> internal (graph: Graph, seed: 'S, emptyFails: bool, starter:
                     && running
                     && not disposed
                 then
+#if FABLE_COMPILER
                     let count = run.SnapshotIfReceived ()
+#else
+                    let mutable snapshot = Unchecked.defaultof<'S>
+                    let count = run.TrySnapshot &snapshot
+#endif
 
                     if count > 0 then
-                        this.PublishInFlush (run.Captured, count)
+#if FABLE_COMPILER
+                        let snapshot = run.Captured
+#endif
+                        this.PublishInFlush (snapshot, count)
                 elif not (Platform.isNull (box run)) then
                     run.OnDequeued ()
             elif not (Platform.isNull (box run)) then

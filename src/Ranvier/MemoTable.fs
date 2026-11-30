@@ -601,7 +601,7 @@ type MemoTable<'K, 'V when 'K: equality>
                     let prev = cur.LruPrev
 
                     if not cur.IsPinned && not cur.IsActiveOrRefilling then
-                        this.EvictSlotPayload cur |> ignore
+                        this.EvictResident cur
 
                     cur <- prev
 
@@ -699,6 +699,35 @@ type MemoTable<'K, 'V when 'K: equality>
 
     member internal _.SetOps(v: IMemoTableOps<'K, 'V>) = ops <- v
 
+    member private this.EvictResident(slot: TableSlot<'K, 'V>) =
+        this.UnlinkLru slot
+        slot.Value <- Unchecked.defaultof<'V>
+
+        if ops.KeepStampOnPayloadEvict then
+            slot.SlotFlags <-
+                (slot.SlotFlags &&& ~~~SlotBits.TagMask)
+                ||| SlotBits.TagEvicted
+        else
+            slot.ClearStampField ()
+
+            slot.SlotFlags <-
+                (slot.SlotFlags
+                 &&& ~~~(SlotBits.TagMask ||| SlotBits.HasStamp))
+                ||| SlotBits.TagEvicted
+
+        if slot.Node.ObserverCount = 0 then
+            this.PushDormant slot
+
+#if RANVIER_TRACE
+        let evictState =
+            if (slot.SlotFlags &&& SlotBits.HasStamp) <> 0 then
+                int TraceSlotState.StampEvicted
+            else
+                int TraceSlotState.Evicted
+
+        Tracer.SlotState (graph, slot.Node.NodeId, tableTraceId, evictState, false, slot.BoxedStamp)
+#endif
+
     member internal this.EvictSlotPayload(slot: TableSlot<'K, 'V>) : bool =
         if
             slot.IsPinned
@@ -707,33 +736,7 @@ type MemoTable<'K, 'V when 'K: equality>
         then
             false
         else
-            this.UnlinkLru slot
-            slot.Value <- Unchecked.defaultof<'V>
-
-            if ops.KeepStampOnPayloadEvict then
-                slot.SlotFlags <-
-                    (slot.SlotFlags &&& ~~~SlotBits.TagMask)
-                    ||| SlotBits.TagEvicted
-            else
-                slot.ClearStampField ()
-
-                slot.SlotFlags <-
-                    (slot.SlotFlags
-                     &&& ~~~(SlotBits.TagMask ||| SlotBits.HasStamp))
-                    ||| SlotBits.TagEvicted
-
-            if slot.Node.ObserverCount = 0 then
-                this.PushDormant slot
-
-#if RANVIER_TRACE
-            let evictState =
-                if (slot.SlotFlags &&& SlotBits.HasStamp) <> 0 then
-                    int TraceSlotState.StampEvicted
-                else
-                    int TraceSlotState.Evicted
-
-            Tracer.SlotState (graph, slot.Node.NodeId, tableTraceId, evictState, false, slot.BoxedStamp)
-#endif
+            this.EvictResident slot
             true
 
     member internal this.TrimLru() =
@@ -745,7 +748,7 @@ type MemoTable<'K, 'V when 'K: equality>
                 let prev = cur.LruPrev
 
                 if not cur.IsPinned && not cur.IsActiveOrRefilling then
-                    this.EvictSlotPayload cur |> ignore
+                    this.EvictResident cur
 
                 cur <- prev
         else
@@ -756,7 +759,7 @@ type MemoTable<'K, 'V when 'K: equality>
                 let prev = cur.LruPrev
 
                 if not cur.IsPinned && not cur.IsActiveOrRefilling then
-                    this.EvictSlotPayload cur |> ignore
+                    this.EvictResident cur
 
                 cur <- prev
 
@@ -1534,29 +1537,20 @@ module internal TableSlotExec =
 #endif
 #endif
 
+#if FABLE_COMPILER
+    let runHostedCompute (n: MemoNode) compute key =
+#if !RANVIER_TRACE
+        let result = n.Graph.RunHostedNode (n, compute, key)
+#else
+        let result = n.Graph.RunHosted (n :> IComputation, compute, key)
+#endif
+        if isViolated n then
+            raise (InvalidOperationException (ScopeMessages.forMode ScopeMode.Pure))
+
+        result
+#else
     let runHostedCompute<'K, 'V> (n: MemoNode) (compute: 'K -> 'V) (key: 'K) (outVal: byref<'V>) : exn =
         let g = n.Graph
-#if FABLE_COMPILER
-        let mutable computed = Unchecked.defaultof<'V>
-
-        let err =
-            try
-#if !RANVIER_TRACE
-                computed <- g.RunHostedNode (n, (fun () -> compute key), ())
-#else
-                computed <- g.RunHosted (n :> IComputation, (fun () -> compute key))
-#endif
-
-                if isViolated n then
-                    raise (InvalidOperationException (ScopeMessages.forMode ScopeMode.Pure))
-
-                null
-            with ex ->
-                ex
-
-        outVal <- computed
-        err
-#else
         let saved = g.EnterHostedNode n
         let mutable computed = Unchecked.defaultof<'V>
 
@@ -1781,7 +1775,16 @@ and [<Sealed>] internal ValueMemoTable<'K, 'V when 'K: equality>
 
             n.SourcesField.BeginRun ()
             let mutable nextVal = Unchecked.defaultof<'V>
+#if FABLE_COMPILER
+            let bodyEx =
+                try
+                    nextVal <- TableSlotExec.runHostedCompute n this.ComputeFn slot.Key
+                    null
+                with ex ->
+                    ex
+#else
             let bodyEx = TableSlotExec.runHostedCompute n this.ComputeFn slot.Key &nextVal
+#endif
             TableSlotExec.clearActive n
             TableSlotExec.finishSources n
 
@@ -1856,7 +1859,15 @@ and [<Sealed>] internal ValueMemoTable<'K, 'V when 'K: equality>
             let prevVal = slot.Value
             n.SourcesField.BeginRun ()
             let mutable nextVal = Unchecked.defaultof<'V>
-            let bodyEx = TableSlotExec.runHostedCompute n this.ComputeFn slot.Key &nextVal
+#if FABLE_COMPILER
+            let bodyEx =
+                try
+                    nextVal <- TableSlotExec.runHostedCompute n this.ComputeFn slot.Key
+                    null
+                with ex ->
+                    ex
+#else
+#endif
             TableSlotExec.clearActive n
             TableSlotExec.finishSources n
 
@@ -1912,7 +1923,16 @@ and [<Sealed>] internal ValueMemoTable<'K, 'V when 'K: equality>
         Tracer.RunStart (g, n.NodeId, 0)
         n.SourcesField.BeginRun ()
         let mutable nextVal = Unchecked.defaultof<'V>
+#if FABLE_COMPILER
+        let bodyEx =
+            try
+                nextVal <- TableSlotExec.runHostedCompute n this.ComputeFn slot.Key
+                null
+            with ex ->
+                ex
+#else
         let bodyEx = TableSlotExec.runHostedCompute n this.ComputeFn slot.Key &nextVal
+#endif
         slot.SlotFlags <- slot.SlotFlags &&& ~~~SlotBits.Refilling
         TableSlotExec.finishSources n
 
@@ -2098,7 +2118,16 @@ and [<Sealed>] internal StampMemoTable<'K, 'V, 'Stamp when 'K: equality>
 
             n.SourcesField.BeginRun ()
             let mutable nextVal = Unchecked.defaultof<'V>
+#if FABLE_COMPILER
+            let bodyEx =
+                try
+                    nextVal <- TableSlotExec.runHostedCompute n this.ComputeFn slot.Key
+                    null
+                with ex ->
+                    ex
+#else
             let bodyEx = TableSlotExec.runHostedCompute n this.ComputeFn slot.Key &nextVal
+#endif
             TableSlotExec.clearActive n
             TableSlotExec.finishSources n
 
@@ -2176,7 +2205,15 @@ and [<Sealed>] internal StampMemoTable<'K, 'V, 'Stamp when 'K: equality>
             let prevStamp = slot.Stamp
             n.SourcesField.BeginRun ()
             let mutable nextVal = Unchecked.defaultof<'V>
-            let bodyEx = TableSlotExec.runHostedCompute n this.ComputeFn slot.Key &nextVal
+#if FABLE_COMPILER
+            let bodyEx =
+                try
+                    nextVal <- TableSlotExec.runHostedCompute n this.ComputeFn slot.Key
+                    null
+                with ex ->
+                    ex
+#else
+#endif
             TableSlotExec.clearActive n
             TableSlotExec.finishSources n
 
@@ -2237,7 +2274,16 @@ and [<Sealed>] internal StampMemoTable<'K, 'V, 'Stamp when 'K: equality>
         Tracer.RunStart (g, n.NodeId, 0)
         n.SourcesField.BeginRun ()
         let mutable nextVal = Unchecked.defaultof<'V>
+#if FABLE_COMPILER
+        let bodyEx =
+            try
+                nextVal <- TableSlotExec.runHostedCompute n this.ComputeFn slot.Key
+                null
+            with ex ->
+                ex
+#else
         let bodyEx = TableSlotExec.runHostedCompute n this.ComputeFn slot.Key &nextVal
+#endif
         slot.SlotFlags <- slot.SlotFlags &&& ~~~SlotBits.Refilling
         TableSlotExec.finishSources n
 

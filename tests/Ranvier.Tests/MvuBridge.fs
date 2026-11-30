@@ -54,6 +54,28 @@ let tests =
     testList
         "MvuBridge"
         [
+            test "selector switches its tracked signal with the model" {
+                use g = new Graph ()
+                use _active = g.Activate ()
+                let app = Mvu.create init update
+                let left, right = createSignal 1, createSignal 2
+                let mutable runs = 0
+
+                let selected =
+                    app.Select (fun m ->
+                        runs <- runs + 1
+                        if m.Count = init.Count then left.Value else right.Value)
+
+                Expect.equal selected.Value 1 "left branch"
+                app.Dispatch Increment
+                Expect.equal selected.Value 2 "right branch"
+                left.Value <- 3
+                Expect.equal selected.Value 2 "old branch detached"
+                Expect.equal runs 2 "old source did not invalidate selector"
+                right.Value <- 4
+                Expect.equal selected.Value 4 "new branch tracked"
+            }
+
             test "Dispatch applies update to the model" {
                 use g = new Graph ()
                 use _ = g.Activate ()

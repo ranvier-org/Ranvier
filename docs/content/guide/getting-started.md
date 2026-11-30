@@ -11,12 +11,12 @@ Runtime libraries target **`net10.0`** (recommended) and **`netstandard2.1`** (.
 
 | Package | Version | Purpose | Guide |
 | --- | --- | --- | --- |
-| `Ranvier` / `Ranvier.Traced` | `0.2.6` | Core graph, `Ranvier.CE`{fsharp}, signals, memos, memo tables, async, streams, collections, journal | [Memos and CE](memos-and-ce.md) |
-| `Ranvier.CSharp` (`.Traced`) | `0.2.6` | C# delegates, LINQ operators, XAML `ReactiveBindings`{fsharp}, `ReactiveCommand`{fsharp} | [C#](csharp.md) |
-| `Ranvier.Query` (`.Traced`) | `0.2.6` | Shared remote query cache, leases, staged mutations | [Queries](queries.md) |
-| `Ranvier.Elmish` (`.Traced`) | `0.2.6` | MVU bridge (`Mvu`{fsharp}), selector memos, message journaling | [Integrations](integrations.md#elmish) |
-| `Ranvier.Dom` / `Fable.Ranvier.Dom` (`.Traced`) | `0.1.1` | Shared WebKit-derived DOM contracts and host services (.NET + Fable) | [Integrations](integrations.md#reactive-dom) |
-| `Ranvier.Wire` (`.Traced`) | `0.2.6` | Cross-target JSON wire codecs (.NET + Fable) with input bounds | [Integrations](integrations.md#wire-transport) |
+| `Ranvier` / `Ranvier.Traced` | `0.2.7` | Core graph, `Ranvier.CE`{fsharp}, signals, memos, memo tables, async, streams, collections, journal | [Memos and CE](memos-and-ce.md) |
+| `Ranvier.CSharp` (`.Traced`) | `0.2.7` | C# delegates, LINQ operators, XAML `ReactiveBindings`{fsharp}, `ReactiveCommand`{fsharp} | [C#](csharp.md) |
+| `Ranvier.Query` (`.Traced`) | `0.2.7` | Shared remote query cache, leases, staged mutations | [Queries](queries.md) |
+| `Ranvier.Elmish` (`.Traced`) | `0.2.7` | MVU bridge (`Mvu`{fsharp}), selector memos, message journaling | [Integrations](integrations.md#elmish) |
+| `Ranvier.Dom` / `Fable.Ranvier.Dom` (`.Traced`) | `0.1.2` | Shared WebKit-derived DOM contracts and host services (.NET + Fable) | [Integrations](integrations.md#reactive-dom) |
+| `Ranvier.Wire` (`.Traced`) | `0.2.7` | Cross-target JSON wire codecs (.NET + Fable) with input bounds | [Integrations](integrations.md#wire-transport) |
 | `Ranvier.Mcp` | source | Expose live graph snapshots, MVU messages, and trace tools over MCP | [Integrations](integrations.md#model-context-protocol) |
 | `Ranvier.AutoComplete` / `Ranvier.FSharp.Agent` | `0.1.6` | Incremental F# LSP (`ranvierautocomplete`), Ionide `RanvierAnalysis`, and `rfs` CLI/MCP | [Editor tooling and analyzers](tooling.md) |
 | `Ranvier.View` (+ `.Dom`, `.Anime`, `Ranvier.Analyzers`) | sibling | Reactive views, SSR/hydration, motion, and compile-time F# analyzers | [Ranvier.View](https://ranvier-org.github.io/Ranvier.View/) |
@@ -49,7 +49,7 @@ dotnet add package Ranvier.Elmish
   <DefineConstants Condition="'$(RanvierTrace)' == 'true'">$(DefineConstants);RANVIER_TRACE</DefineConstants>
 </PropertyGroup>
 <ItemGroup>
-  <PackageReference Include="Ranvier$(RanvierSuffix)" Version="0.2.6" />
+  <PackageReference Include="Ranvier$(RanvierSuffix)" Version="0.2.7" />
 </ItemGroup>
 ```
 :::

@@ -284,6 +284,9 @@ type Timed<'T> internal (graph: Graph, options: TimedOptions<'T>, duration: Time
         try
             try
                 let next =
+#if !RANVIER_TRACE
+                    graph.RunTimedRead (this :> IComputation, read)
+#else
 #if FABLE_COMPILER
                     graph.RunHosted (this :> IComputation, read)
 #else
@@ -295,6 +298,7 @@ type Timed<'T> internal (graph: Graph, options: TimedOptions<'T>, duration: Time
                         r
                     finally
                         graph.LeaveHosted saved
+#endif
 #endif
 
                 if violated then
@@ -436,7 +440,18 @@ type Timed<'T> internal (graph: Graph, options: TimedOptions<'T>, duration: Time
 
     interface IComputation with
         member this.AddSource source =
+#if !RANVIER_TRACE
+            if
+                sources.cursor = 0
+                && sources.count > 0
+                && obj.ReferenceEquals (sources.first, source)
+            then
+                sources.cursor <- 1
+            else
+                sources.Add (this :> IComputation, source)
+#else
             sources.Add (this :> IComputation, source)
+#endif
 
         member _.MovedIn(slot, handle) =
             sources.MovedIn (slot, handle)

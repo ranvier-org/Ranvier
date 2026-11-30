@@ -76,6 +76,28 @@ let tests =
     testList
         "MemoTables"
         [
+            test "unit weights evict the same LRU keys as the count budget" {
+                use g = new Graph ()
+                use _active = g.Activate ()
+                let mutable calls = 0
+
+                let compute k =
+                    calls <- calls + 1
+                    k
+
+                let counted = MemoTable.Create (2, compute)
+                let weighted = MemoTable.CreateWeighted (2L, (fun _ -> 1L), compute)
+
+                for table in [ counted; weighted ] do
+                    calls <- 0
+
+                    for key in [ 1; 2; 1; 3; 1; 2 ] do
+                        Expect.equal (table.Get key) key "payload"
+
+                    Expect.equal calls 4 "recently touched key survived"
+                    Expect.equal table.ResidentCount 2 "two resident keys"
+            }
+
             test "hot cache hit, LRU eviction, and Clean refill keep live observers subscribed (T3, T6, T19, T23)" {
                 use g = new Graph ()
                 use _ = g.Activate ()
