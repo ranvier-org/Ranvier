@@ -2219,3 +2219,12 @@ Proof.
   - intros Hnone. unfold keyed_live_try_get, keyed_try_read_existing.
     unfold keyed_live_try_get. rewrite Hnone. split; reflexivity.
 Qed.
+
+(**md **Publishing a nonempty stream snapshot uses the accumulator paired with its folded count.**
+    The count and captured state are observed under the same stream lock. *)
+Theorem stream_snapshot_delivery {S : Type} received (folded : nat) (state cached : S) :
+  (let count := if received : bool then folded else 0 in
+   let captured := if received then state else cached in
+   if Nat.eqb count 0 then None else Some (captured, count)) =
+  (if received && negb (Nat.eqb folded 0) then Some (state, folded) else None).
+Proof. destruct received, folded; reflexivity. Qed.

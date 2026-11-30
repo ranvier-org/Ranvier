@@ -82,6 +82,25 @@ let tests =
     testList
         "Stream memos"
         [
+            test "two batches deliver their last stream item in order" {
+                use graph = new Graph ()
+                use _active = graph.Activate ()
+                let feed = ManualStream<int>()
+                let memo = Api.createStream (fun _ -> feed.Source)
+                let seen = ResizeArray<Reading<int>>()
+                let _effect = createEffect (fun () -> seen.Add memo.TryValue)
+
+                graph.Batch (fun () ->
+                    feed.Push 1
+                    feed.Push 2)
+
+                graph.Batch (fun () ->
+                    feed.Push 3
+                    feed.Push 4)
+
+                Expect.sequenceEqual seen [ Pending; Ready 2; Ready 4 ] "one publication per burst"
+            }
+
             testCase "a stream starts on its first read, not at creation"
             <| fun _ ->
                 use graph = new Graph ()

@@ -1664,3 +1664,11 @@ Proof.
   induction blocks as [|b bs IH]; simpl; [reflexivity|].
   rewrite IH, wire_block_stop_app, app_assoc. reflexivity.
 Qed.
+
+(**md **A unit selector preserves the result and tracked reads across model updates.**
+    The selector returns both its value and the sources it read for that model. *)
+Theorem mvu_select_unit_history {A : Type} (select : Z -> A * list node_id)
+    (states : list mvu_state) (previous : option A) :
+  fold_right (fun st tail => (fun _ : option A => select (mvu_model st)) previous :: tail) [] states =
+  map (fun st => (fun _ : unit => select (mvu_model st)) tt) states.
+Proof. induction states; simpl; congruence. Qed.

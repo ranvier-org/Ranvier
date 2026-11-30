@@ -618,3 +618,7 @@ Print Assumptions small_slot_swap_remove.
 Print Assumptions compact_survivor_prefix.
 Print Assumptions excluded_tail_preserves_splice.
 Print Assumptions wire_vector_stop_eq.
+Print Assumptions end_run_matched_cursor.
+Print Assumptions unit_weight_over_budget.
+Print Assumptions stream_snapshot_delivery.
+Print Assumptions mvu_select_unit_history.

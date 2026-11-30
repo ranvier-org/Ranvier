@@ -20,7 +20,7 @@ Debug source builds enable tracing by default; Release builds compile it out unl
     <DefineConstants Condition="'$(RanvierTrace)' == 'true'">$(DefineConstants);RANVIER_TRACE</DefineConstants>
 </PropertyGroup>
 <ItemGroup>
-    <PackageReference Include="Ranvier$(RanvierSuffix)" Version="0.2.6" />
+    <PackageReference Include="Ranvier$(RanvierSuffix)" Version="0.2.7" />
 </ItemGroup>
 ```
 

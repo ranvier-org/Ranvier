@@ -8,7 +8,7 @@ Ranvier compiles its F# engine directly to JavaScript via [Fable](https://fable.
 
 ## Packaging and setup
 
-`Ranvier`, `Ranvier.Elmish`, `Ranvier.Query`, `Ranvier.Wire` (`0.2.6`), `Fable.Ranvier.Dom` (`0.1.1`), and the sibling `Ranvier.View` packages — along with their `.Traced` variants — embed Fable sources and a standalone `fable/<package>.fsproj`. Core packages do not pin `Fable.Core`; reference `Fable.Core` in your Fable project alongside `Ranvier$(RanvierSuffix)` and compile with `dotnet fickl`:
+`Ranvier`, `Ranvier.Elmish`, `Ranvier.Query`, `Ranvier.Wire` (`0.2.7`), `Fable.Ranvier.Dom` (`0.1.2`), and the sibling `Ranvier.View` packages — along with their `.Traced` variants — embed Fable sources and a standalone `fable/<package>.fsproj`. Core packages do not pin `Fable.Core`; reference `Fable.Core` in your Fable project alongside `Ranvier$(RanvierSuffix)` and compile with `dotnet fickl`:
 
 ```xml
 <PropertyGroup>
@@ -18,7 +18,7 @@ Ranvier compiles its F# engine directly to JavaScript via [Fable](https://fable.
 </PropertyGroup>
 <ItemGroup>
   <PackageReference Include="Fable.Core" Version="5.3.0" />
-  <PackageReference Include="Ranvier$(RanvierSuffix)" Version="0.2.6" />
+  <PackageReference Include="Ranvier$(RanvierSuffix)" Version="0.2.7" />
 </ItemGroup>
 ```
 

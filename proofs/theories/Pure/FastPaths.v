@@ -10954,3 +10954,12 @@ Proof.
       * rewrite bool_decide_eq_true_2 by (intro H; apply Hne; symmetry; exact H). reflexivity.
     + intros err H. discriminate.
 Qed.
+
+(**md
+**A completed source scan leaves the edge world unchanged.**
+MemoOn Phase 1 skips finalization when every slot matched in place.
+*)
+Theorem end_run_matched_cursor self w :
+  source_cursor (sources_of w self) = length (source_slots (sources_of w self)) ->
+  sources_end_run self w = Some w.
+Proof. intro H. unfold sources_end_run. rewrite decide_False by lia. reflexivity. Qed.

@@ -22,6 +22,53 @@ let tests =
     testList
         "Batching"
         [
+            test "CreateOn removes a trailing source when its key stays equal" {
+                use g = new Graph ()
+                use _active = g.Activate ()
+                let enabled, trailing = createSignal true, createSignal 1
+                let mutable reads = 0
+
+                let memo =
+                    createMemoOn
+                        (fun () ->
+                            reads <- reads + 1
+                            if enabled.Value then trailing.Value else 1)
+                        id
+
+                Expect.equal memo.Value 1 "initial key"
+                enabled.Value <- false
+                Expect.equal memo.Value 1 "equal key with shorter dependency list"
+                trailing.Value <- 2
+                Expect.equal memo.Value 1 "detached source"
+                Expect.equal reads 2 "no third key evaluation"
+            }
+
+            test "a failed nested delegate leaves flushing to its outer batch" {
+                use g = new Graph ()
+                let source = Signal (g, 0)
+                let seen = ResizeArray<int>()
+                use _active = g.Activate ()
+                let _effect = createEffect (fun () -> seen.Add source.Value)
+
+                let result =
+                    g.Batch (fun () ->
+                        try
+                            g.Batch (fun () ->
+                                source.Value <- 1
+                                invalidOp "body")
+                        with :? System.InvalidOperationException ->
+                            ()
+
+                        Expect.sequenceEqual seen [ 0 ] "inner failure deferred delivery"
+
+                        g.Batch (fun () ->
+                            source.Value <- 2
+                            17))
+
+                Expect.equal result 17 "nested result"
+                Expect.sequenceEqual seen [ 0; 2 ] "outer batch flushed once"
+            }
+
             test "a batch returns what its body returned" {
                 let g = new Graph ()
                 let s = Signal (g, 1)
