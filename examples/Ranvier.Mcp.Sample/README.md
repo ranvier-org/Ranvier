@@ -40,9 +40,7 @@ The process speaks MCP (JSON-RPC, protocol `2025-11-25`) on stdin and stdout and
 Nothing else is written to stdout.
 
 `--defect` builds the cart with a seeded defect: the `total` memo reads the discount untracked, so a discount
-change leaves the total stale until the next line change. The validation experiment
-([docs/.ai/research/2026-10-24-issue-168-experiment.md](../../docs/.ai/research/2026-10-24-issue-168-experiment.md))
-uses it.
+change leaves the total stale until the next line change.
 
 ### The traced build
 
