@@ -560,6 +560,45 @@ let tests =
                 Expect.equal a.TryValue (Ready 20) "only the current flight publishes"
             }
 
+            for split in [ false; true ] do
+                testCaseAsync $"CancelPrevious recovers from a throwing callback (split = {split}) (#439)"
+                <| async {
+                    use g = policyGraph CancelPrevious
+                    let trigger = Signal (g, 0)
+                    let flights = ResizeArray<Flight<int>>()
+                    let tokens = ResizeArray<CancellationToken>()
+
+                    let start (token: CancellationToken) =
+                        if flights.Count = 0 then
+                            token.Register (fun () -> failwith "superseded")
+                            |> ignore
+
+                        tokens.Add token
+                        let flight = Flight<int>()
+                        flights.Add flight
+                        flight.Task
+
+                    let a =
+                        g.Run (fun () ->
+                            if split then
+                                createAsyncOnWithPolicy CancelPrevious (fun () -> trigger.Value) (fun _ _ token -> start token)
+                            else
+                                createAsyncWithPolicy CancelPrevious (fun _ token ->
+                                    trigger.Value |> ignore
+                                    start token))
+
+                    Expect.equal a.TryValue Pending "first flight"
+                    trigger.Value <- 1
+                    Expect.equal a.TryValue Pending "replacement flight"
+                    Expect.equal g.Root.ErrorCount 1 "callback failure recorded"
+                    Expect.isTrue tokens[0].IsCancellationRequested "old token cancelled"
+                    Expect.isFalse tokens[1].IsCancellationRequested "replacement token usable"
+                    flights[1].Settle 2
+                    flights[0].Settle 1
+                    do! drained ()
+                    Expect.equal a.TryValue (Ready 2) "only the replacement publishes"
+                }
+
             test "CancelPrevious cancels the superseded token" {
                 let g = new Graph ()
                 let s = Signal (g, 1)

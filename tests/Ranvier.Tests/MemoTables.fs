@@ -55,6 +55,22 @@ type private Rng(seed: uint32) =
     member this.Next(maxExclusive: int) =
         int (this.NextUInt32 () % uint32 maxExclusive)
 
+let private captureSlots (table: MemoTable<'K, 'V>) (capture: TableSlot<'K, 'V> -> unit) =
+    let ops = box table :?> IMemoTableOps<'K, 'V>
+
+    table.SetOps
+        { new IMemoTableOps<'K, 'V> with
+            member _.KeepStampOnPayloadEvict = ops.KeepStampOnPayloadEvict
+
+            member _.RefillCleanSlot(slot) =
+                ops.RefillCleanSlot slot
+
+            member _.CreateTypedSlot(key, node) =
+                let slot = ops.CreateTypedSlot (key, node)
+                capture slot
+                slot
+        }
+
 [<Tests>]
 let tests =
     testList
@@ -416,6 +432,135 @@ let tests =
 
                 scale.Value <- 3
                 Expect.sequenceEqual zeroObs [ 6; 8 ] "maxWeight = 0 still propagates reactive updates and stamp cutoffs!"
+            }
+
+            test "adding one to the maximum resident weight evicts the older payload (#438)" {
+                use g = new Graph ()
+                use _ = g.Activate ()
+                let table = MemoTable.CreateWeighted (Int64.MaxValue, id, id)
+                Expect.equal (table.Get Int64.MaxValue) Int64.MaxValue "maximum weight fits"
+                Expect.equal (table.Get 1L) 1L "second value is admitted"
+                Expect.equal (table.PeekResident Int64.MaxValue) ValueNone "older payload evicted"
+                Expect.equal (table.PeekResident 1L) (ValueSome 1L) "new payload retained"
+                Expect.equal table.TotalWeight 1L "remaining weight is exact"
+                Expect.equal table.ResidentCount 1 "only the new payload is resident"
+            }
+
+            test "pinned resident weights retain carry across updates and eviction (#438)" {
+                use g = new Graph ()
+                use _ = g.Activate ()
+                let weight = createSignal Int64.MaxValue
+
+                let table =
+                    MemoTable.CreateWeighted (Int64.MaxValue, id, (fun key -> if key = 3 then weight.Value else Int64.MaxValue))
+
+                let slots = ResizeArray<TableSlot<int, int64>>()
+
+                captureSlots table (fun slot ->
+                    slot.SlotFlags <- SlotBits.PinStep
+                    slots.Add slot)
+
+                for key in 1..3 do
+                    table.Get key |> ignore
+
+                Expect.equal table.ResidentCount 3 "pinned entries survive trimming"
+                Expect.equal table.TotalWeight Int64.MaxValue "three maximum weights saturate"
+                weight.Value <- 2L
+                Expect.equal (table.Get 3) 2L "updated total is exactly 2^64"
+                Expect.equal table.TotalWeight Int64.MaxValue "nonzero high word saturates even when low word is zero"
+                slots[0].SlotFlags <- slots[0].SlotFlags - SlotBits.PinStep
+                table.Trim ()
+                Expect.equal table.ResidentCount 2 "zero low word remains over budget"
+                slots[1].SlotFlags <- slots[1].SlotFlags - SlotBits.PinStep
+                table.Trim ()
+                Expect.equal table.ResidentCount 1 "borrow leaves the exact outstanding excess"
+                Expect.equal table.TotalWeight 2L "the final resident retains its weight"
+                slots[2].SlotFlags <- slots[2].SlotFlags - SlotBits.PinStep
+            }
+
+            test "disposal in a cutoff or weight callback ends a dirty read or clean refill (#438)" {
+                for stamped, callback, refill in
+                    [
+                        false, "weigh", false
+                        false, "weigh", true
+                        false, "equals", false
+                        true, "stamp", false
+                        true, "stamp", true
+                        true, "equals", false
+                        true, "equals", true
+                        true, "weigh", false
+                        true, "weigh", true
+                    ] do
+                    for throws in [ false; true ] do
+                        use g = new Graph ()
+                        use _ = g.Activate ()
+                        let src = createSignal 1
+                        let mutable table = Unchecked.defaultof<MemoTable<int, int>>
+                        let mutable armed = false
+                        let mutable lateCalls = 0
+
+                        let invoke name =
+                            if table.IsDisposed then
+                                lateCalls <- lateCalls + 1
+                            elif armed && name = callback then
+                                table.Dispose ()
+
+                                if throws then
+                                    invalidOp "callback failure after disposal"
+
+                        let comparer =
+                            { new IEqualityComparer<int> with
+                                member _.Equals(a, b) =
+                                    invoke "equals"
+                                    a = b
+
+                                member _.GetHashCode(x) = x
+                            }
+
+                        let weigh _ =
+                            invoke "weigh"
+                            1L
+
+                        let stamp v =
+                            invoke "stamp"
+                            v
+
+                        let compute key =
+                            key + src.Value
+
+                        table <-
+                            if stamped then
+                                MemoTable.CreateByStampWeighted (1L, weigh, stamp, compute, stampComparer = comparer)
+                            else
+                                MemoTable.CreateWeighted (1L, weigh, compute, comparer = comparer)
+
+                        let mutable retained = Unchecked.defaultof<TableSlot<int, int>>
+                        captureSlots table (fun slot -> retained <- slot)
+                        table.Get 1 |> ignore
+
+                        if refill then
+                            Expect.isTrue (table.Evict 1) "clean payload evicted"
+                        else
+                            src.Value <- 2
+
+                        armed <- true
+                        let mutable observedDisposal = false
+
+                        try
+                            if throws then
+                                table.TryRead 1 |> ignore
+                            else
+                                table.Get 1 |> ignore
+                        with ex when isDisposedError ex ->
+                            observedDisposal <- true
+
+                        Expect.isTrue observedDisposal $"disposed during {callback}, stamped={stamped}, refill={refill}, throws={throws}"
+                        Expect.equal retained.Value unset<int> "detached slot released its payload"
+                        Expect.equal retained.SlotFlags SlotBits.TagNonValue "pins and residency cleared"
+                        Expect.equal lateCalls 0 "no later callback ran"
+                        Expect.equal table.SlotCount 0 "slot map cleared"
+                        Expect.equal table.ResidentCount 0 "no payload readmitted"
+                        Expect.equal table.TotalWeight 0L "weight cleared"
             }
 
             test "exceptions in compute, stampOf, weigh, comparer, Pending async, and Ok->Evict->Error->Ok stamp clearing (T16, T17, T18, W5)" {

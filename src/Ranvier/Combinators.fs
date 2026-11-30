@@ -454,9 +454,9 @@ module internal Fenwick =
     let add (tree: int[]) (n: int) (idx0: int) (delta: int) =
         let mutable i = idx0 + 1
 
-        while i <= n do
+        while i > 0 && i <= n do
             Platform.setItemAt i tree (Platform.itemAt i tree + delta)
-            i <- i + (i &&& (0 - i))
+            i <- FenwickIndex.parentOrZero n i
 
     let append (tree: int[]) (idx0: int) (bit: int) =
         let idx1 = idx0 + 1
@@ -475,9 +475,9 @@ module internal Fenwick =
     let propagate (tree: int[]) (count: int) =
         for i in 1..count do
             let v = Platform.itemAt i tree
-            let parent = i + (i &&& (0 - i))
+            let parent = FenwickIndex.parentOrZero count i
 
-            if parent <= count then
+            if parent <> 0 then
                 Platform.setItemAt parent tree (Platform.itemAt parent tree + v)
 
 type internal InclusionState =
@@ -8094,10 +8094,70 @@ module Projection =
 
         d
 
+    [<NoDynamicInvocation>]
+    let inline private compensatedOperations (zero: ^F) half magnitude =
+        let finite n =
+            n - n = zero
+
+        let update (struct (sum, compensation)) n =
+            let next = sum + n
+
+            if finite next then
+                let error =
+                    if magnitude sum >= magnitude n then
+                        (sum - next) + n
+                    else
+                        (n - next) + sum
+
+                struct (next, compensation + error)
+            else
+                struct (next, zero)
+
+        let remove state n =
+            let struct (next, correction) as updated = update state (zero - n)
+
+            if
+                not (finite (next + correction))
+                || (n <> zero && magnitude next <= magnitude n * half)
+            then
+                raise (System.ArithmeticException ())
+
+            updated
+
+        update, remove, (fun (struct (sum: ^F, correction: ^F)) -> (sum + correction: ^F))
+
+    [<NoDynamicInvocation>]
+    let inline private sumOperations (zero: ^N) =
+        let precision =
+#if FABLE_COMPILER
+            // Fable represents integer and floating-point scalars as JavaScript numbers.
+            let witness = Array.zeroCreate< ^N> 0
+
+            Fable.Core.JsInterop.emitJsExpr
+                (witness, zero)
+                "($0 instanceof Float64Array ? 64 : $0 instanceof Float32Array ? 32 : Array.isArray($0) && typeof $1 === 'number' ? 1 : 0)"
+#else
+            match box (System.Array.Empty< ^N>()) with
+            | :? (float array) -> 64
+            | :? (float32 array) -> 32
+            | _ -> 0
+#endif
+
+        match precision with
+        | 64 -> unbox (box (compensatedOperations 0.0 0.5 abs))
+        | 32 -> unbox (box (compensatedOperations 0.0f 0.5f abs))
+#if FABLE_COMPILER
+        | 1 -> compensatedOperations zero 0.5 (fun n -> abs (unbox<float>(box n)))
+#endif
+        | _ ->
+            (fun (struct (sum: ^N, _: ^N)) (n: ^N) -> struct ((sum + n: ^N), zero)),
+            (fun (struct (sum: ^N, _: ^N)) (n: ^N) -> struct (subtractFinite sum n, zero)),
+            (fun (struct (sum: ^N, _: ^N)) -> sum)
+
     /// <summary>A memo of the sum of <c>projection</c> over the settled values of <c>upstream</c>.</summary>
     /// <remarks>
-    /// Time: <c>O(1)</c> per row edit and <c>O(Δ)</c> per key delta (<c>O(N)</c> fallback only when the running sum hits
-    /// <c>NaN</c> or <c>Infinity</c>); space: <c>O(N)</c>. Pending and failed rows follow <c>foldGroup</c>.
+    /// Time: <c>O(1)</c> per row edit and <c>O(Δ)</c> per key delta (<c>O(N)</c> re-fold on non-finite subtraction or
+    /// severe floating-point cancellation); space: <c>O(N)</c>. Pending and failed rows follow <c>foldGroup</c>.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">
@@ -8107,8 +8167,9 @@ module Projection =
     /// </example>
     [<NoDynamicInvocation>]
     let inline sumBy (projection: 'V -> ^N) (upstream: Projection<'K, 'V>) : Memo< ^N > =
-        upstream
-        |> foldGroupBy projection (fun s n -> s + n) subtractFinite LanguagePrimitives.GenericZero id
+        let zero = LanguagePrimitives.GenericZero< ^N>
+        let add, remove, finish = sumOperations zero
+        foldGroupBy projection add remove (struct (zero, zero)) finish upstream
 
     /// <summary>A memo of how many settled values of <c>upstream</c> satisfy <c>predicate</c>.</summary>
     /// <remarks>
@@ -8311,27 +8372,26 @@ module Projection =
         else
             Some (LanguagePrimitives.DivideByInt sum count)
 
-    /// <summary>
-    /// A memo of <c>result</c> applied to the running <c>struct (sum, count)</c> of <c>projection</c> over the values of
-    /// <c>upstream</c>.
-    /// </summary>
     [<NoDynamicInvocation>]
-    let inline private meanBy (projection: 'V -> ^N) (result: struct (^N * int) -> 'R) (upstream: Projection<'K, 'V>) : Memo<'R> =
-        upstream
-        |> foldGroupBy
+    let inline private meanBy (projection: 'V -> ^N) result upstream =
+        let zero = LanguagePrimitives.GenericZero< ^N>
+        let add, remove, finish = sumOperations zero
+
+        foldGroupBy
             projection
-            (fun (struct (sum, count)) n -> struct (sum + n, count + 1))
-            (fun (struct (sum, count)) n -> struct (subtractFinite sum n, count - 1))
-            (struct (LanguagePrimitives.GenericZero, 0))
-            result
+            (fun (struct (state, count)) n -> struct (add state n, count + 1))
+            (fun (struct (state, count)) n -> struct (remove state n, count - 1))
+            (struct (struct (zero, zero), 0))
+            (fun (struct (state, count)) -> result (struct (finish state, count)))
+            upstream
 
     /// <summary>
     /// A memo of the mean of <c>projection</c> over the settled values of <c>upstream</c>, or <c>None</c> while no value has
     /// settled.
     /// </summary>
     /// <remarks>
-    /// Time: <c>O(1)</c> per row edit and <c>O(Δ)</c> per key delta (<c>O(N)</c> fallback only on <c>NaN</c> or
-    /// <c>Infinity</c>); space: <c>O(N)</c>. Readers wake only when the mean changes.
+    /// Time: <c>O(1)</c> per row edit and <c>O(Δ)</c> per key delta (<c>O(N)</c> re-fold on non-finite subtraction or
+    /// severe floating-point cancellation); space: <c>O(N)</c>. Readers wake only when the mean changes.
     /// </remarks>
     /// <example>
     /// <code lang="fsharp">
@@ -8355,8 +8415,8 @@ module Projection =
 
     /// <summary><c>tryAverageBy</c>, raising <c>KeyNotFoundException</c> while no value has settled.</summary>
     /// <remarks>
-    /// Time: <c>O(1)</c> per row edit and <c>O(Δ)</c> per key delta (<c>O(N)</c> fallback only on <c>NaN</c> or
-    /// <c>Infinity</c>); space: <c>O(N)</c>. Fails while empty and recovers as <c>head</c> does.
+    /// Time: <c>O(1)</c> per row edit and <c>O(Δ)</c> per key delta (<c>O(N)</c> re-fold on non-finite subtraction or
+    /// severe floating-point cancellation); space: <c>O(N)</c>. Fails while empty and recovers as <c>head</c> does.
     /// </remarks>
     [<NoDynamicInvocation>]
     let inline averageBy (projection: 'V -> ^N) (upstream: Projection<'K, 'V>) : Memo< ^N > =

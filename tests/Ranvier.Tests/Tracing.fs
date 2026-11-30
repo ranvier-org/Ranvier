@@ -2639,6 +2639,34 @@ let tests =
                         Expect.equal snap.Nodes[pid].Status TraceNodeStatus.Disposed "projection snapshot status is Disposed"
                     }
 
+                    test "Signal.Post supersedes queued port posts and records the shared slot (#439)" {
+                        use g = new Graph ()
+                        let signal = Signal (g, 0)
+                        let port = signal.CreatePort ()
+
+                        Trace.simulateOffThread g (fun () ->
+                            signal.Post 1
+                            port.Post 2)
+
+                        Expect.equal signal.Peek 0 "both posts wait for the inbox"
+                        signal.Post 3
+                        Expect.equal signal.Peek 3 "inline post applies immediately"
+                        g.Pump () |> ignore
+                        Expect.equal signal.Peek 3 "the stale drain leaves the inline value intact"
+                        Expect.isEmpty (ofKind TraceEventKind.PortDrained g) "no stale drain event"
+                        let posted = ofKind TraceEventKind.PortPosted g
+                        Expect.equal posted.Length 1 "one inline post"
+                        Expect.equal posted[0].Flag 2 "both queued posts were superseded"
+                        Expect.equal posted[0].Payload (box 3) "inline winner"
+
+                        Trace.simulateOffThread g (fun () -> signal.Post 4)
+                        g.Pump () |> ignore
+                        Expect.equal signal.Peek 4 "the port can queue again"
+                        let drained = ofKind TraceEventKind.PortDrained g
+                        Expect.equal drained.Length 1 "one effective drain"
+                        Expect.equal drained[0].Arg 1 "fresh post count"
+                    }
+
                     test "MemoTable, SignalPort, and bridge emit traced events and round-trip JSONL dumps" {
                         use g = new Graph ()
                         use _ = g.Activate ()

@@ -27,7 +27,7 @@ module BrowserCoordinates =
         if (el.getClientRects().length === 0 || s.display === 'contents' || (html && s.display === 'inline' && !replaced)
             || (el.namespaceURI === 'http://www.w3.org/2000/svg' && el.ownerSVGElement)) return null;
         let a = 1, b = 0, c = 0, d = 1;
-        for (let e = el; e; e = e.parentElement) {
+        for (let e = el; e; e = e.assignedSlot || e.parentElement || (e.parentNode && e.parentNode.nodeType === 11 ? e.parentNode.host : null)) {
           const t = w.getComputedStyle(e);
           if (t.rotate !== 'none' || t.scale !== 'none' || t.translate !== 'none' || (t.offsetPath && t.offsetPath !== 'none')) return 'individual';
           if (t.zoom && parseFloat(t.zoom) !== 1) return 'zoom';
@@ -92,7 +92,9 @@ module BrowserCoordinates =
 
         // An element map's conversions to and from client coordinates.
         let elementSpace (m: float array) =
-            let determinant = m[0] * m[3] - m[1] * m[2]
+            let scale = max (max (abs m[0]) (abs m[1])) (max (abs m[2]) (abs m[3]))
+            let a, b, c, d = m[0] / scale, m[1] / scale, m[2] / scale, m[3] / scale
+            let determinant = a * d - b * c
 
             (fun (p: CoordinatePoint) ->
                 Ok
@@ -101,15 +103,15 @@ module BrowserCoordinates =
                         Y = m[1] * p.X + m[3] * p.Y + m[5]
                     }),
             (fun (q: CoordinatePoint) ->
-                if abs determinant < 1e-12 then
+                if scale = 0.0 || abs determinant < 1e-12 then
                     Error CoordinateUnavailable.NonInvertible
                 else
-                    let x, y = q.X - m[4], q.Y - m[5]
+                    let x, y = (q.X - m[4]) / scale, (q.Y - m[5]) / scale
 
                     Ok
                         {
-                            X = (m[3] * x - m[2] * y) / determinant
-                            Y = (m[0] * y - m[1] * x) / determinant
+                            X = (d * x - c * y) / determinant
+                            Y = (a * y - b * x) / determinant
                         })
 
         // A space's map to and from client coordinates.

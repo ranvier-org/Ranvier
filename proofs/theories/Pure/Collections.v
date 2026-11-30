@@ -1744,6 +1744,17 @@ Fixpoint fenwick_add_go (fuel : nat) (tree : list Z) (n i : nat) (delta : Z) : l
 Definition fenwick_add_pure (tree : list Z) (n i : nat) (delta : Z) : list Z :=
   fenwick_add_go (S n - i) tree n i delta.
 
+(**md
+**The subtraction guard accepts exactly the in-range Fenwick parents, each representable as a signed 32-bit index.**
+*)
+Theorem fenwick_parent_guard_int32 (i count : nat) :
+  i <= count -> count <= 2 ^ 31 - 1 ->
+  (nat_lsb i <= count - i <-> i + nat_lsb i <= count) /\
+  (nat_lsb i <= count - i -> i + nat_lsb i <= 2 ^ 31 - 1).
+Proof.
+  generalize (2 ^ 31 - 1). intros bound Hi Hcount. lia.
+Qed.
+
 Lemma fenwick_add_go_fuel_irrel (f1 f2 : nat) (tree : list Z) (n i : nat) (delta : Z) :
   (1 <= i)%nat -> (S n - i <= f1)%nat -> (S n - i <= f2)%nat ->
   fenwick_add_go f1 tree n i delta = fenwick_add_go f2 tree n i delta.

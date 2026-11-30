@@ -10,21 +10,28 @@ type PositionalChange<'K> =
     /// <summary>Removes the key at <c>oldIndex</c>, then inserts it at <c>newIndex</c> of the shortened list.</summary>
     | Move of OldIndex: int * NewIndex: int
 
-module internal Positional =
-    let inline private lowBit (i: int) =
+module internal FenwickIndex =
+    let inline lowBit (i: int) =
 #if FABLE_COMPILER
         i &&& (~~~i + 1)
 #else
         i &&& -i
 #endif
 
+    let parentOrZero count i =
+        let step = lowBit i
+        if step <= count - i then i + step else 0
+
+module internal Positional =
+    open FenwickIndex
+
     /// <summary>Adds <c>delta</c> at zero-based <c>index</c> of a Fenwick tree.</summary>
     let private addAt (tree: int[]) (index: int) (delta: int) =
         let mutable i = index + 1
 
-        while i < tree.Length do
+        while i > 0 && i < tree.Length do
             Platform.setItemAt i tree (Platform.itemAt i tree + delta)
-            i <- i + (lowBit i)
+            i <- parentOrZero (tree.Length - 1) i
 
     /// <summary>The sum of a Fenwick tree's entries at zero-based indices below <c>index</c>.</summary>
     let private sumBelow (tree: int[]) (index: int) =

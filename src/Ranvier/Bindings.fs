@@ -36,6 +36,9 @@ type internal Binding<'Target, 'T>
 #endif
 
     static member internal OfSignal(graph: Graph, source: Signal<'T>, target: 'Target, write: 'Target -> 'T -> unit) =
+        if not (obj.ReferenceEquals (graph, source.Graph)) then
+            invalidOp "bindSignal requires a source on the current graph. Use bindSignalTo for a cross-graph target."
+
         let binding =
             new Binding<'Target, 'T> (graph, source :> ISource, source, Platform.nil (), target, write)
 
@@ -43,6 +46,9 @@ type internal Binding<'Target, 'T>
         binding
 
     static member internal OfMemo(graph: Graph, source: Memo<'T>, target: 'Target, write: 'Target -> 'T -> unit) =
+        if not (obj.ReferenceEquals (graph, source.Graph)) then
+            invalidOp "bindMemo requires a source on the current graph. Use bindMemoTo for a cross-graph target."
+
         let binding =
             new Binding<'Target, 'T> (graph, source.Node :> ISource, Platform.nil (), source, target, write)
 

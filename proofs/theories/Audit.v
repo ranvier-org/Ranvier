@@ -608,3 +608,6 @@ Print Assumptions bridge_ce_projected_cutoff_and_unready_guard.
 Print Assumptions Ranvier.Heap.Concurrency.signal_port_post_off_spec.
 Print Assumptions Ranvier.Heap.Concurrency.signal_port_post_inline_spec.
 Print Assumptions Ranvier.Heap.Concurrency.signal_port_drain_spec.
+Print Assumptions fenwick_parent_guard_int32.
+Print Assumptions two_word_weight_carry_borrow.
+Print Assumptions two_word_weight_exceeds_budget.
