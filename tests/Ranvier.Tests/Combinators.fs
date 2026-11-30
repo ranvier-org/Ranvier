@@ -54,6 +54,34 @@ let filterTests =
     testList
         "Projection.filter"
         [
+            test "excluded appends preserve the dirty prefix range for filter and choose" {
+                for choose in [ false; true ] do
+                    use g = new Graph ()
+                    use _ = g.Activate ()
+                    let initial = items [ for i in 1..48 -> i, 2 ]
+                    let source = createSignal initial
+                    let upstream = rows source
+
+                    let view =
+                        if choose then
+                            upstream
+                            |> Projection.choose (fun n -> if n = 2 then Some n else None)
+                        else
+                            upstream |> Projection.filter ((=) 2)
+
+                    use reader = view.NewKeyReader ()
+                    let first = reader.Read ()
+                    let version = view.PublishedVersion
+                    source.Value <- setN 10 1 initial @ items [ 49, 1 ]
+                    let changed = reader.Read ()
+                    Expect.isTrue changed.OrderChanged "prefix row disappeared"
+                    Expect.sequenceEqual changed.Keys (first.Keys |> Array.filter ((<>) 10)) "excluded tail"
+                    let r = view.Range
+                    Expect.equal (r.From, r.Start, r.PreviousEnd, r.End) (version, 9, 9, 8) "only the splice changed"
+                    source.Value <- source.Peek @ items [ 50, 1 ]
+                    Expect.isFalse (reader.Read ()).OrderChanged "excluded append reuses the published keys"
+            }
+
             test "200 single edits at N=1000 make 200 predicate calls" {
                 use g = new Graph ()
                 use _ = g.Activate ()

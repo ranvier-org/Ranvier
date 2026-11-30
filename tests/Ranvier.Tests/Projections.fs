@@ -22,6 +22,20 @@ type private Lcg(seed: int) =
         state <- (state * 48271.0) % 2147483647.0
         int (state % float bound)
 
+type private DeltaTestKey(value: int, observe: string -> unit) =
+    member _.Value = value
+
+    override _.GetHashCode() =
+        observe "hash"
+        0
+
+    override _.Equals(other) =
+        observe "equals"
+
+        match other with
+        | :? DeltaTestKey as key -> value = key.Value
+        | _ -> false
+
 let private shuffle (rng: Lcg) (items: 'T[]) =
     let copy = Array.copy items
 
@@ -1132,6 +1146,58 @@ let tests =
                 Expect.sequenceEqual snapshot.Values [ 2; 0; 1 ] "values in key order"
 
                 Expect.sequenceEqual (snapshot |> Seq.map (fun p -> p.Key, p.Value)) [ Some 2, 2; None, 0; Some 1, 1 ] "pairs in key order"
+            }
+
+            test "mixed middle edits replay with a compacted survivor prefix" {
+                let previous = [| 0; 1; 2; 3; 4; 5; 6; 7; 8 |]
+                let next = [| 0; 6; 9; 3; 1; 10; 8 |]
+                Expect.sequenceEqual (replay previous (Positional.diff previous next)) next "trimmed frame and survivor ranks"
+            }
+
+            test "cancellation updates the moved slot before and after promotion" {
+                let exercise a b c =
+                    let changes = KeyChanges<_>()
+
+                    let record k v =
+                        changes.Record (k, v)
+
+                    record a KeyChange.Added
+                    record b KeyChange.Removed
+                    record a KeyChange.Removed
+                    record b KeyChange.Added
+                    Expect.equal (changes.EntryAt 0).Value KeyChange.Replaced "unpromoted moved slot"
+                    record a KeyChange.Added
+                    record c KeyChange.Removed
+                    record a KeyChange.Removed
+                    record c KeyChange.Added
+                    Expect.equal changes.Size 2 "promoted cancellation"
+                    Expect.equal (changes.EntryAt 1).Key c "last key moved into the hole"
+                    Expect.equal (changes.EntryAt 1).Value KeyChange.Replaced "promoted moved slot"
+
+                exercise 1 2 3
+                exercise (DeltaTestKey (1, ignore)) (DeltaTestKey (2, ignore)) (DeltaTestKey (3, ignore))
+
+                let calls = ResizeArray<string>()
+
+                let a, b, alias =
+                    DeltaTestKey (1, calls.Add), DeltaTestKey (2, calls.Add), DeltaTestKey (1, calls.Add)
+
+                let reference = Platform.KeyMap<DeltaTestKey, int>()
+                reference.Find a |> ignore
+                reference.Set (a, 1)
+                reference.Find b |> ignore
+                reference.Set (b, 2)
+                reference.Find alias |> ignore
+                reference.Set (b, 1)
+                reference.Remove alias
+                let expected = calls.ToArray ()
+                calls.Clear ()
+                let custom = KeyChanges<DeltaTestKey>()
+                custom.Record (a, KeyChange.Added)
+                custom.Record (b, KeyChange.Added)
+                custom.Record (alias, KeyChange.Removed)
+                Expect.sequenceEqual calls expected "custom hash and equality callback sequence"
+                Expect.equal custom.Size 1 "equal instance cancelled"
             }
 
             test "a positional diff turns previous into next, moving at most the survivors outside the longest ordered run" {

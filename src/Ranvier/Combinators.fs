@@ -833,7 +833,7 @@ type internal InclusionCore<'K, 'V, 'U, 'T when 'K: equality>
 
     let applyDirtySplice (prevKeys: 'K[]) (treeCount: int) =
         if dirtySlots.Count = 0 then
-            struct (false, prevKeys)
+            null
         else
             ensureFenwick treeCount
             let mutable flipCount = 0
@@ -865,7 +865,7 @@ type internal InclusionCore<'K, 'V, 'U, 'T when 'K: equality>
             queue.DirtyNotified <- false
 
             if flipCount = 0 then
-                struct (false, prevKeys)
+                null
             else
                 for i in 1 .. flipCount - 1 do
                     let idx = Platform.itemAt i flipIndices
@@ -959,7 +959,7 @@ type internal InclusionCore<'K, 'V, 'U, 'T when 'K: equality>
                 pendingRangePrevEnd <- endOldPos - 1
                 pendingRangeEnd <- endNewPos - 1
                 pendingRangeValid <- true
-                struct (true, nextKeys)
+                nextKeys
 
     let runDenseBulk () =
         clearQueues ()
@@ -1178,8 +1178,8 @@ type internal InclusionCore<'K, 'V, 'U, 'T when 'K: equality>
                     else
                         let oldCount = count
                         let prevKeys = view.PublishedKeys
-                        let struct (baseChanged, baseKeys) = applyDirtySplice prevKeys oldCount
-                        let addedIncluded = ResizeArray<'K>(addedCount)
+                        let spliceKeys = applyDirtySplice prevKeys oldCount
+                        let mutable addedIncluded: ResizeArray<'K> = Platform.nil ()
 
                         ensureSlotsCapacity (oldCount + addedCount)
                         ensureFenwick (oldCount + addedCount)
@@ -1219,6 +1219,10 @@ type internal InclusionCore<'K, 'V, 'U, 'T when 'K: equality>
                                     let bit =
                                         if nextState = InclusionState.Included then
                                             view.StageAdd key
+
+                                            if Platform.isNull addedIncluded then
+                                                addedIncluded <- ResizeArray<'K>(addedCount)
+
                                             addedIncluded.Add key
                                             1
                                         elif nextState = InclusionState.Failed then
@@ -1235,9 +1239,11 @@ type internal InclusionCore<'K, 'V, 'U, 'T when 'K: equality>
 
                         count <- nextCount
 
-                        if not baseChanged && addedIncluded.Count = 0 then
-                            view.StageKeys null
+                        if Platform.isNull addedIncluded then
+                            view.StageKeys spliceKeys
                         else
+                            let baseChanged = not (Platform.isNull spliceKeys)
+                            let baseKeys = if baseChanged then spliceKeys else prevKeys
                             let nextKeys = Array.zeroCreate<'K>(baseKeys.Length + addedIncluded.Count)
 
                             if baseKeys.Length > 0 then
@@ -1249,16 +1255,15 @@ type internal InclusionCore<'K, 'V, 'U, 'T when 'K: equality>
                             includedCount <- nextKeys.Length
                             view.StageKeys nextKeys
 
-                            if addedIncluded.Count > 0 then
-                                if baseChanged then
-                                    pendingRangePrevEnd <- prevKeys.Length - 1
-                                    pendingRangeEnd <- nextKeys.Length - 1
-                                else
-                                    pendingRangeFrom <- view.PublishedVersion
-                                    pendingRangeStart <- prevKeys.Length
-                                    pendingRangePrevEnd <- prevKeys.Length - 1
-                                    pendingRangeEnd <- nextKeys.Length - 1
-                                    pendingRangeValid <- true
+                            if baseChanged then
+                                pendingRangePrevEnd <- prevKeys.Length - 1
+                                pendingRangeEnd <- nextKeys.Length - 1
+                            else
+                                pendingRangeFrom <- view.PublishedVersion
+                                pendingRangeStart <- prevKeys.Length
+                                pendingRangePrevEnd <- prevKeys.Length - 1
+                                pendingRangeEnd <- nextKeys.Length - 1
+                                pendingRangeValid <- true
 
                         view.StageRemovals ()
                         true
@@ -1523,9 +1528,9 @@ type internal InclusionCore<'K, 'V, 'U, 'T when 'K: equality>
                 drainCheckSlots limit
 
                 if dirtySlots.Count <= limit then
-                    let struct (changed, nextKeys) = applyDirtySplice view.PublishedKeys count
+                    let nextKeys = applyDirtySplice view.PublishedKeys count
                     view.StageRemovals ()
-                    view.StageKeys (if changed then nextKeys else null)
+                    view.StageKeys nextKeys
                 else
                     runDenseBulk ()
         else
@@ -2210,7 +2215,7 @@ type internal DistinctView<'K, 'V, 'G when 'K: equality and 'G: equality>(graph:
 
     let applyDirtySplice (prevKeys: 'K[]) (treeCount: int) =
         if dirtySlots.Count = 0 then
-            struct (false, prevKeys)
+            null
         else
             clearTouched ()
 
@@ -2231,7 +2236,7 @@ type internal DistinctView<'K, 'V, 'G when 'K: equality and 'G: equality>(graph:
             queue.DirtyNotified <- false
 
             if touchedSlots.Count = 0 then
-                struct (false, prevKeys)
+                null
             else
                 let mutable flipCount = 0
                 let mutable deltaIncluded = 0
@@ -2266,7 +2271,7 @@ type internal DistinctView<'K, 'V, 'G when 'K: equality and 'G: equality>(graph:
                 touchedSlots.Clear ()
 
                 if flipCount = 0 then
-                    struct (false, prevKeys)
+                    null
                 else
 
                     for i in 1 .. flipCount - 1 do
@@ -2361,7 +2366,7 @@ type internal DistinctView<'K, 'V, 'G when 'K: equality and 'G: equality>(graph:
                     pendingRangePrevEnd <- endOldPos - 1
                     pendingRangeEnd <- endNewPos - 1
                     pendingRangeValid <- true
-                    struct (true, nextKeys)
+                    nextKeys
 
     let publishPassKeysIfChanged () =
         let prevKeys = this.PublishedKeys
@@ -2611,8 +2616,8 @@ type internal DistinctView<'K, 'V, 'G when 'K: equality and 'G: equality>(graph:
                     else
                         let oldCount = upCount
                         let prevKeys = this.PublishedKeys
-                        let struct (baseChanged, baseKeys) = applyDirtySplice prevKeys oldCount
-                        let addedIncluded = ResizeArray<'K>(addedCount)
+                        let spliceKeys = applyDirtySplice prevKeys oldCount
+                        let mutable addedIncluded: ResizeArray<'K> = Platform.nil ()
                         let rows = values.Value
 
                         ensureUpCapacity (oldCount + addedCount)
@@ -2645,6 +2650,10 @@ type internal DistinctView<'K, 'V, 'G when 'K: equality and 'G: equality>(graph:
                                     let bit =
                                         if nextState = InclusionState.Included then
                                             this.StageAdd key
+
+                                            if Platform.isNull addedIncluded then
+                                                addedIncluded <- ResizeArray<'K>(addedCount)
+
                                             addedIncluded.Add key
                                             1
                                         elif nextState = InclusionState.Failed then
@@ -2662,9 +2671,11 @@ type internal DistinctView<'K, 'V, 'G when 'K: equality and 'G: equality>(graph:
                         upCount <- nextCount
                         this.StageRemovals ()
 
-                        if not baseChanged && addedIncluded.Count = 0 then
-                            this.StageKeys null
+                        if Platform.isNull addedIncluded then
+                            this.StageKeys spliceKeys
                         else
+                            let baseChanged = not (Platform.isNull spliceKeys)
+                            let baseKeys = if baseChanged then spliceKeys else prevKeys
                             let nextKeys = Array.zeroCreate<'K>(baseKeys.Length + addedIncluded.Count)
 
                             if baseKeys.Length > 0 then
@@ -2676,16 +2687,15 @@ type internal DistinctView<'K, 'V, 'G when 'K: equality and 'G: equality>(graph:
                             includedCount <- nextKeys.Length
                             this.StageKeys nextKeys
 
-                            if addedIncluded.Count > 0 then
-                                if baseChanged then
-                                    pendingRangePrevEnd <- prevKeys.Length - 1
-                                    pendingRangeEnd <- nextKeys.Length - 1
-                                else
-                                    pendingRangeFrom <- this.PublishedVersion
-                                    pendingRangeStart <- prevKeys.Length
-                                    pendingRangePrevEnd <- prevKeys.Length - 1
-                                    pendingRangeEnd <- nextKeys.Length - 1
-                                    pendingRangeValid <- true
+                            if baseChanged then
+                                pendingRangePrevEnd <- prevKeys.Length - 1
+                                pendingRangeEnd <- nextKeys.Length - 1
+                            else
+                                pendingRangeFrom <- this.PublishedVersion
+                                pendingRangeStart <- prevKeys.Length
+                                pendingRangePrevEnd <- prevKeys.Length - 1
+                                pendingRangeEnd <- nextKeys.Length - 1
+                                pendingRangeValid <- true
 
                         true
 
@@ -2995,9 +3005,9 @@ type internal DistinctView<'K, 'V, 'G when 'K: equality and 'G: equality>(graph:
                 drainCheckSlots limit
 
                 if dirtySlots.Count <= limit then
-                    let struct (changed, nextKeys) = applyDirtySplice this.PublishedKeys upCount
+                    let nextKeys = applyDirtySplice this.PublishedKeys upCount
                     this.StageRemovals ()
-                    this.StageKeys (if changed then nextKeys else null)
+                    this.StageKeys nextKeys
                 else
                     runDenseDistinct ()
         else

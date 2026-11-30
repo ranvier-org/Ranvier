@@ -26,7 +26,21 @@ type internal KeyChanges<'K when 'K: equality>() =
     let pairs = ResizeArray<KeyValuePair<'K, KeyChange>>()
 
     /// <summary>One past each key's index in <c>pairs</c>, and 0 for an absent key.</summary>
-    let slots = Platform.KeyMap<'K, int>()
+    let mutable slots =
+#if FABLE_COMPILER
+        Platform.nil<Platform.KeyMap<'K, int>>()
+#else
+        if Platform.DefaultKeyTrait<'K>.UseDefault then
+            Platform.nil ()
+        else
+            Platform.KeyMap<'K, int>()
+#endif
+
+    member private _.Promote() =
+        slots <- Platform.KeyMap<'K, int>()
+
+        for i in 0 .. pairs.Count - 1 do
+            slots.Set ((Platform.entryAt i pairs).Key, i + 1)
 
     member _.Size = pairs.Count
 
@@ -37,8 +51,27 @@ type internal KeyChanges<'K when 'K: equality>() =
     /// Merges <c>change</c> into the key's pending change: <c>Added</c> then <c>Removed</c> drops the key, and <c>Removed</c>
     /// then <c>Added</c> gives <c>Replaced</c>.
     /// </summary>
-    member _.Record(key: 'K, change: KeyChange) =
-        let slot = slots.Find key
+    member this.Record(key: 'K, change: KeyChange) =
+        let slot =
+            if not (Platform.isNull (box slots)) then
+                slots.Find key
+#if FABLE_COMPILER
+            elif not (Platform.primitiveKey key) then
+                this.Promote ()
+                slots.Find key
+#endif
+            elif
+                pairs.Count > 0
+                && Platform.primitiveKeyEquals (Platform.entryAt 0 pairs).Key key
+            then
+                1
+            elif
+                pairs.Count > 1
+                && Platform.primitiveKeyEquals (Platform.entryAt 1 pairs).Key key
+            then
+                2
+            else
+                0
 
         if slot > 0 then
             let previous = (Platform.entryAt (slot - 1) pairs).Value
@@ -52,10 +85,14 @@ type internal KeyChanges<'K when 'K: equality>() =
                 if slot - 1 < last then
                     let moved = Platform.entryAt last pairs
                     Platform.setEntryAt (slot - 1) pairs moved
-                    slots.Set (moved.Key, slot)
+
+                    if not (Platform.isNull (box slots)) then
+                        slots.Set (moved.Key, slot)
 
                 pairs.RemoveAt last
-                slots.Remove key
+
+                if not (Platform.isNull (box slots)) then
+                    slots.Remove key
             elif
                 change = KeyChange.Added
                 && previous = KeyChange.Removed
@@ -64,13 +101,20 @@ type internal KeyChanges<'K when 'K: equality>() =
             elif change <> KeyChange.Changed then
                 Platform.setEntryAt (slot - 1) pairs (KeyValuePair (key, change))
         else
+            if pairs.Count = 2 && Platform.isNull (box slots) then
+                this.Promote ()
+
             pairs.Add (KeyValuePair (key, change))
-            slots.Set (key, pairs.Count)
+
+            if not (Platform.isNull (box slots)) then
+                slots.Set (key, pairs.Count)
 
     member _.Clear() =
         if pairs.Count > 0 then
             pairs.Clear ()
-            slots.Clear ()
+
+            if not (Platform.isNull (box slots)) then
+                slots.Clear ()
 
     interface IReadOnlyCollection<KeyValuePair<'K, KeyChange>> with
         member _.Count = pairs.Count

@@ -1626,3 +1626,41 @@ Proof.
       exact (Hcmp_ds _ [] max_digits 0%Z Hm_no46 (or_intror Hm_nz) Eeq). }
     rewrite Hcmp_m. reflexivity.
 Qed.
+
+Definition wire_stop_lane (c : Z) :=
+  Z.eqb c 34 || Z.eqb c 92 || Z.leb 55296 c.
+
+Fixpoint wire_scalar_stop (xs : list Z) :=
+  match xs with
+  | [] => 0
+  | c :: rest => if wire_stop_lane c then 0 else S (wire_scalar_stop rest)
+  end.
+
+Fixpoint trailing_clear (bits : list bool) :=
+  match bits with
+  | [] => 0
+  | true :: _ => 0
+  | false :: rest => S (trailing_clear rest)
+  end.
+
+Definition wire_block_stop (block : list Z) next :=
+  let mask := map wire_stop_lane block in
+  if existsb id mask then trailing_clear mask else length block + next.
+
+Lemma wire_block_stop_app block rest :
+  wire_block_stop block (wire_scalar_stop rest) = wire_scalar_stop (block ++ rest).
+Proof.
+  unfold wire_block_stop. induction block as [|c cs IH]; simpl; [reflexivity|].
+  destruct (wire_stop_lane c); simpl; [reflexivity|].
+  destruct (existsb id (map wire_stop_lane cs)); simpl in *; by rewrite IH.
+Qed.
+
+(**md **Scanning successive vector masks and a scalar tail returns the first special UTF-16 lane.**
+The block identity holds for any partition, including 32-, 16- and 8-lane blocks and skipped hardware tiers. *)
+Theorem wire_vector_stop_eq (blocks : list (list Z)) tail :
+  fold_right wire_block_stop (wire_scalar_stop tail) blocks =
+  wire_scalar_stop (concat blocks ++ tail).
+Proof.
+  induction blocks as [|b bs IH]; simpl; [reflexivity|].
+  rewrite IH, wire_block_stop_app, app_assoc. reflexivity.
+Qed.

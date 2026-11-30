@@ -1217,3 +1217,74 @@ Proof.
   - simpl. apply lookup_ge_None_2.
     rewrite Hlen_res. apply lookup_ge_None_1. exact Hvis.
 Qed.
+
+Definition small_slot (keys : list nat) (k : nat) :=
+  match keys with
+  | [] => 0
+  | a :: tail => if decide (a = k) then 1 else
+      match tail with b :: _ => if decide (b = k) then 2 else 0 | [] => 0 end
+  end.
+
+(**md
+**A one-based small slot retrieves exactly the change stored in the abstract map.**
+*)
+Theorem small_slot_refines_changes (pairs : list (nat * key_change)) k :
+  length pairs <= 2 ->
+  match small_slot (fst <$> pairs) k with
+  | 0 => None
+  | S index => snd <$> (pairs !! index)
+  end = (list_to_map pairs : gmap nat key_change) !! k.
+Proof.
+  destruct pairs as [|[a x] [|[b y] [|p rest]]]; simpl; intros;
+    try lia; repeat case_decide; simplify_eq;
+    repeat (rewrite lookup_insert || rewrite lookup_insert_ne by congruence);
+    repeat case_decide; simplify_eq; reflexivity.
+Qed.
+
+(**md
+**Scanning the first two keys agrees with their promoted one-based slots.**
+*)
+Theorem small_slot_promotion a b c k :
+  a <> b -> a <> c -> b <> c ->
+  let slots := (<[c:=3]> (<[b:=2]> (<[a:=1]> ∅)) : gmap nat nat) in
+  default 0 (slots !! k) =
+    (if decide (c = k) then 3 else small_slot [a;b] k).
+Proof.
+  intros Hab Hac Hbc. simpl. unfold small_slot.
+  repeat case_decide; subst; simplify_eq;
+    repeat (rewrite lookup_insert || rewrite lookup_insert_ne by congruence);
+    repeat case_decide; simplify_eq; reflexivity.
+Qed.
+
+(**md
+**Cancelling the first unpromoted key moves the last key to slot one.**
+*)
+Theorem small_slot_swap_remove a b k :
+  a <> b -> small_slot [b] k =
+    (if decide (k = a) then 0 else if decide (k = b) then 1 else 0).
+Proof. intros. unfold small_slot. repeat case_decide; congruence. Qed.
+
+Fixpoint survivor_ranks (raw : list nat) :=
+  match raw with
+  | [] => []
+  | 0 :: rest => survivor_ranks rest
+  | S t :: rest => t :: survivor_ranks rest
+  end.
+
+(* The gap holds consumed cells between the write cursor and the unread suffix. *)
+Fixpoint compact_cells (gap raw : list nat) : list nat :=
+  match raw with
+  | [] => gap
+  | 0 :: rest => compact_cells (gap ++ [0]) rest
+  | S t :: rest => t :: compact_cells (tl (gap ++ [S t])) rest
+  end.
+
+(**md
+**The compacted array prefix contains the zero-based survivor ranks in read order.**
+*)
+Theorem compact_survivor_prefix raw gap :
+  take (length (survivor_ranks raw)) (compact_cells gap raw) = survivor_ranks raw.
+Proof.
+  revert gap. induction raw as [|[|t] rest IH]; intros gap; simpl;
+    [reflexivity | apply IH | f_equal; apply IH].
+Qed.

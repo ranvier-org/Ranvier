@@ -4988,3 +4988,20 @@ Proof.
     apply sorted_insert_gt_all.
     by apply forall_rev_list.
 Qed.
+
+(**md
+**Excluded tail rows preserve the dirty splice and its changed window.**
+*)
+Theorem excluded_tail_preserves_splice {K} (rows tail : list (K * bool))
+    flips (before after : list K) start oldEnd newEnd :
+  filter_scan tail = [] ->
+  let base := apply_filter_flips rows flips (filter_scan rows) in
+  take start before = take start base ->
+  drop oldEnd before = drop newEnd base ->
+  after = filter_scan (apply_row_updates rows flips ++ tail) ->
+  after = base /\ take start before = take start after /\ drop oldEnd before = drop newEnd after.
+Proof.
+  intros Htail base Hpre Hsuf ->.
+  rewrite filter_scan_app, Htail, app_nil_r.
+  unfold base in *. rewrite filter_incremental_step_refines_scan in *. auto.
+Qed.
