@@ -36,10 +36,12 @@ Per-row check cutoffs,[^row-cutoff] Fenwick rank splicing,[^fenwick-rank] local 
 
 ## Filtered, sorted, and paged views
 
-- **Filtering & choosing:** `filter`{fsharp} keeps keys satisfying a predicate; `partition`{fsharp} splits a projection into matching and non-matching views over one shared predicate pass; `choose`{fsharp} unwraps `Some`{fsharp} values without waking `Keys`{fsharp} on `Some`{fsharp}-to-`Some`{fsharp} edits; `distinctBy`{fsharp} keeps the first key per projected bucket.
-- **Sorting:** `sortBy`{fsharp} and `sortByDescending`{fsharp} preserve upstream order among equal sort keys, place `NaN`{fsharp} last on both .NET and Fable, and order `None`{fsharp} before `Some`{fsharp} (`after` in `sortByDescending`{fsharp}).
-- **Mapping & paging:** `map`{fsharp} transforms changed rows lazily; `mapWith`{fsharp} runs once per key in a per-key scope and pairs with `row { ... }`{fsharp} to fuse external reactive inputs; `take`{fsharp}, `skip`{fsharp}, and `sub`{fsharp} track dynamic offset/count functions so a signal can drive paging.
-- **Pending & failed rows:** Pending predicates or sort keys retain last settled membership/order (never-settled keys appear in `PendingKeys`{fsharp}); throwing predicates or sort keys exclude the key from `Keys`{fsharp} and raise on `Get`{fsharp} / `TryGet`{fsharp} of that view.
+| Family | Operators | Notes |
+| --- | --- | --- |
+| **Filtering & deduplication** | `filter`{fsharp}, `partition`{fsharp}, `choose`{fsharp}, `distinctBy`{fsharp} | `partition`{fsharp} shares one predicate pass across both views; `choose`{fsharp} keeps `Keys`{fsharp} quiet on `Some`{fsharp}-to-`Some`{fsharp} edits; `distinctBy`{fsharp} retains the first key per bucket. |
+| **Sorting** | `sortBy`{fsharp}, `sortByDescending`{fsharp} | Stable on ties, places `NaN`{fsharp} last on `.NET` and Fable, and orders `None`{fsharp} before `Some`{fsharp} (`after` in `sortByDescending`{fsharp}). |
+| **Mapping & paging** | `map`{fsharp}, `mapWith`{fsharp}, `take`{fsharp}, `skip`{fsharp}, `sub`{fsharp} | `mapWith`{fsharp} pairs with `row { ... }`{fsharp} in a per-key scope; `take`{fsharp} / `skip`{fsharp} / `sub`{fsharp} accept dynamic signal-driven offset and count thunks. |
+| **Pending & failed rows** | All views | Pending predicates/sort keys retain last settled membership or order (unsettled keys appear in `PendingKeys`{fsharp}); failed rows leave `Keys`{fsharp} and raise on `Get`{fsharp} / `TryGet`{fsharp}. |
 *)
 type TaskItem = { Id: int; Title: string; Estimate: int; Done: bool }
 
@@ -129,8 +131,12 @@ controls
         |> expect "Removing the estimate of 5 leaves a total of 10 across two tasks." (fun () -> estimateTotal.Peek = 10 && estimateCount.Peek = 2)
     ]
 (**
-- **Abelian inverse folds ($O(1)$ per edit):** `foldGroup add subtract zero`{fsharp} and `foldGroupBy projection add subtract zero result`{fsharp} require `subtract (add s v) v = s`{fsharp} and return to `zero`{fsharp} when empty. `sumBy`{fsharp}, `countBy`{fsharp}, `exists`{fsharp} (`false`{fsharp} when empty), `forall`{fsharp} (`true`{fsharp} when empty), and `tryAverageBy`{fsharp} (`float`{fsharp}, `float32`{fsharp}, `decimal`{fsharp}; `averageBy`{fsharp} raises when empty) build on `foldGroupBy`{fsharp}.
-- **Extremes, search, position, and general folds:** `tryMinBy`{fsharp} / `tryMaxBy`{fsharp} maintain a sticky-holder binary tournament winner tree in $O(\log N)$ (`minBy`{fsharp} / `maxBy`{fsharp} raise when empty). `tryFind`{fsharp}, `tryFindKey`{fsharp}, and `tryPick`{fsharp} return the first upstream match (`find`{fsharp}, `findKey`{fsharp}, `pick`{fsharp} raise). `length`{fsharp} and `isEmpty`{fsharp} track `Keys`{fsharp} alone, `tryHead`{fsharp} / `tryLast`{fsharp} / `tryItem`{fsharp} read a single position (`head`{fsharp} / `last`{fsharp} / `item`{fsharp} raise), and `fold`{fsharp} recomputes order-dependent results without an inverse in $O(N)$ over cached row values.
+| Aggregate family | Operators | Update semantics |
+| --- | --- | --- |
+| **Abelian inverse folds ($O(1)$)** | `foldGroup`{fsharp}, `foldGroupBy`{fsharp}, `sumBy`{fsharp}, `countBy`{fsharp}, `exists`{fsharp}, `forall`{fsharp}, `tryAverageBy`{fsharp} (`averageBy`{fsharp}) | Require `subtract (add s v) v = s`{fsharp} and reset to `zero`{fsharp} when empty (`exists`{fsharp} → `false`{fsharp}, `forall`{fsharp} → `true`{fsharp}). |
+| **Tournament extremes ($O(\log N)$)** | `tryMinBy`{fsharp}, `tryMaxBy`{fsharp} (`minBy`{fsharp}, `maxBy`{fsharp}) | Sticky-holder binary tournament tree; non-Option variants raise when empty. |
+| **First-match search** | `tryFind`{fsharp}, `tryFindKey`{fsharp}, `tryPick`{fsharp} (`find`{fsharp}, `findKey`{fsharp}, `pick`{fsharp}) | First matching upstream row via internal Fenwick-backed filter/choose ($O(1)$ non-flipping edit, $O(\log N)$ flip). |
+| **Positional & general ($O(1)$ / $O(N)$)** | `length`{fsharp}, `isEmpty`{fsharp}, `tryHead`{fsharp}, `tryLast`{fsharp}, `tryItem`{fsharp}, `fold`{fsharp} | `length`{fsharp} / `isEmpty`{fsharp} track `Keys`{fsharp} only; positional reads track one slot; `fold`{fsharp} re-folds cached values in $O(N)$ when no inverse exists. |
 *)
 let remainingHours = rows |> Projection.sumBy (fun t -> if t.Done then 0 else t.Estimate)
 let doneCount = rows |> Projection.countBy _.Done

@@ -226,3 +226,100 @@ test("counters history respects From window and supports Change since From", asy
   await expect(historyRoot.getByLabel("Commit", { exact: true }).locator("option")).toHaveCount(40);
   expect(problems).toEqual([]);
 });
+
+test("comparison groups chain sub-rows, fuses trend sparklines, renders dynamic table, and adapts on mobile", async ({ page, problems }) => {
+  const startMs = Date.parse("2026-10-01T12:00:00Z");
+  const synthetic = Array.from({ length: 12 }, (_, i) => ({
+    Commit: `${(i + 1).toString(16).padStart(7, "0")}${"c".repeat(33)}`,
+    Date: new Date(startMs + i * 86_400_000).toISOString(),
+    Subject: `commit ${i}`,
+    Packages: [{ Name: "Ranvier", Version: "0.2.6" }],
+    Medians: [
+      { Leg: "arm64-counters", Runtime: "dotnet", Scenario: "chain", Engine: "Ranvier", Metric: "instructions", Value: i >= 6 ? 1800 : 2000 },
+      { Leg: "arm64-counters", Runtime: "dotnet", Scenario: "chain", Engine: "R3", Metric: "instructions", Value: 4500 },
+      { Leg: "arm64-counters", Runtime: "dotnet", Scenario: "chain-map", Engine: "Ranvier", Metric: "instructions", Value: 450 },
+      { Leg: "arm64-counters", Runtime: "dotnet", Scenario: "chain-on", Engine: "Ranvier", Metric: "instructions", Value: 1950 },
+      { Leg: "arm64-counters", Runtime: "dotnet", Scenario: "chain-affinity", Engine: "Ranvier (Guarded)", Metric: "instructions", Value: 1800 },
+      { Leg: "arm64-counters", Runtime: "dotnet", Scenario: "chain-affinity", Engine: "Ranvier (Serialised)", Metric: "instructions", Value: 2150 },
+      { Leg: "arm64-counters", Runtime: "dotnet", Scenario: "chain", Engine: "Ranvier", Metric: "cycles", Value: 620 },
+      { Leg: "arm64-counters", Runtime: "dotnet", Scenario: "chain", Engine: "Ranvier", Metric: "bytes", Value: 0 },
+    ],
+    Counters: [{ Runtime: "dotnet", Scenario: "chain", Engine: "Ranvier", Name: "MemoRecomputes", Value: 4 }],
+  }));
+
+  await page.route("**/perf-data/signals.json", async route => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ commits: synthetic }) });
+  });
+
+  await page.goto("benchmarks/signals/");
+  const chainMatrix = page.locator(".rv-perf-matrix").filter({ has: page.locator("h4", { hasText: "chain" }) });
+  await expect(chainMatrix).toBeVisible();
+  await expect(chainMatrix.locator(".rv-perf-subrow")).toHaveCount(4);
+  await expect(chainMatrix).toContainText("chain-map");
+  await expect(chainMatrix).toContainText("chain-on");
+  await expect(chainMatrix).toContainText("chain-affinity");
+  await expect(chainMatrix.locator(".rv-perf-mini-spark").first()).toBeVisible();
+  await expect(chainMatrix.locator(".rv-perf-mini-delta").first()).toContainText("−10.0%");
+
+  // Measure explainer expands cleanly.
+  const explainer = page.locator(".rv-perf-explainer").first();
+  await expect(explainer).toContainText("Retired CPU instructions per operation");
+
+  // Dynamic Data table tab derives live figures and counters.
+  await page.getByRole("tab", { name: "Data table" }).click();
+  const table = page.locator(".rv-perf-table");
+  await expect(table).toBeVisible();
+  await expect(table).toContainText("1,800");
+  await expect(table).toContainText("0 B");
+  await expect(table).toContainText("MemoRecomputes 4");
+  await expect(table).toContainText("chain-map");
+
+  // Mobile viewport reflows without horizontal overflow on the comparison view.
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole("tab", { name: "Library comparison" }).click();
+  const fitsMobile = await chainMatrix.evaluate(el => el.scrollWidth <= el.clientWidth + 2);
+  expect(fitsMobile).toBe(true);
+  expect(problems).toEqual([]);
+});
+
+test("benchmark choices persist in browser storage across page navigations", async ({ page, problems }) => {
+  const startMs = Date.parse("2026-10-01T12:00:00Z");
+  const makeMultiRuntime = scenario => Array.from({ length: 35 }, (_, i) => ({
+    Commit: `${(i + 1).toString(16).padStart(7, "0")}${"d".repeat(33)}`,
+    Date: new Date(startMs + i * 86_400_000).toISOString(),
+    Subject: `commit ${i}`,
+    Packages: [{ Name: "Ranvier", Version: "0.2.6" }],
+    Medians: [
+      { Leg: "arm64-counters", Runtime: "dotnet", Scenario: scenario, Engine: "Ranvier", Metric: "instructions", Value: 1500 },
+      { Leg: "arm64-counters", Runtime: "dotnet", Scenario: scenario, Engine: "Ranvier", Metric: "cycles", Value: 500 },
+      { Leg: "arm64-counters", Runtime: "node", Scenario: scenario, Engine: "Ranvier", Metric: "instructions", Value: 3200 },
+      { Leg: "arm64-counters", Runtime: "node", Scenario: scenario, Engine: "Solid", Metric: "instructions", Value: 4100 },
+      { Leg: "arm64-counters", Runtime: "node", Scenario: scenario, Engine: "Ranvier", Metric: "cycles", Value: 1100 },
+      { Leg: "arm64-counters", Runtime: "node", Scenario: scenario, Engine: "Solid", Metric: "cycles", Value: 1400 },
+    ],
+  }));
+
+  await page.route("**/perf-data/signals.json", route =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ commits: makeMultiRuntime("chain") }) }));
+  await page.route("**/perf-data/memos.json", route =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ commits: makeMultiRuntime("shape-diamond") }) }));
+
+  await page.goto("benchmarks/signals/");
+  await page.getByLabel("Runtime", { exact: true }).selectOption("node");
+  await page.getByLabel("Metric", { exact: true }).selectOption("cycles");
+  await page.getByLabel("From", { exact: true }).selectOption("last:10");
+  const targetCommit = makeMultiRuntime("chain")[28].Commit;
+  await page.getByLabel("Commit", { exact: true }).selectOption(targetCommit);
+  await page.getByLabel("Values", { exact: true }).selectOption("relative");
+  await page.getByRole("button", { name: "Solid", exact: true }).click();
+
+  // Navigate to another benchmark page without query parameters — all choices restore from localStorage.
+  await page.goto("benchmarks/memos/");
+  await expect(page.getByLabel("Runtime", { exact: true })).toHaveValue("node");
+  await expect(page.getByLabel("Metric", { exact: true })).toHaveValue("cycles");
+  await expect(page.getByLabel("From", { exact: true })).toHaveValue("last:10");
+  await expect(page.getByLabel("Commit", { exact: true })).toHaveValue(targetCommit);
+  await expect(page.getByLabel("Values", { exact: true })).toHaveValue("relative");
+  await expect(page.getByRole("button", { name: "Solid", exact: true })).toHaveAttribute("aria-pressed", "false");
+  expect(problems).toEqual([]);
+});

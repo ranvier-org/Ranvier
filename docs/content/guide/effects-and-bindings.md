@@ -63,7 +63,7 @@ let wireLabel (g: Graph) =
 
 - **Untracked leaf writer:** `write`{fsharp} runs untracked on the next flush (coalescing multiple writes inside a `batched`{fsharp} block into one write of the latest value) and must not create reactive nodes or register cleanups.
 - **Cutoff and unready states:** `source`{fsharp}'s equality policy or per-node comparer suppresses equal writes before `write`{fsharp} runs.[^binding-cutoff] While a `Memo<'T>`{fsharp} is `Pending`{fsharp} or `Failed`{fsharp}, `target`{fsharp} retains its last written value.
-- **Lifetime:** disposed automatically with the enclosing owner.[^direct-unlink] Compare instruction counts in [Benchmarks → Effects](../benchmarks/effects.md#bindingbenchmarks).
+- **Lifetime:** disposed automatically with the enclosing owner.[^direct-unlink] Compare effect and binding workloads in [Benchmarks → Effects](../benchmarks/effects.md).
 
 ## Cross-graph bridges
 

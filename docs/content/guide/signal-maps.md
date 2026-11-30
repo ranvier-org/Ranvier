@@ -147,14 +147,16 @@ A `fsharp map` fence opens `Ranvier`{fsharp}, `Ranvier.CE`{fsharp}, and `Ranvier
 
 ### Controls
 
-- `controls [ ... ]`{fsharp}: ordered list of interactive widgets and replay steps.
-- `button label action`{fsharp}: runs `action`{fsharp} on click and once in a replay.
-- `sliderSignal label (min, max) sig replay`{fsharp}, `numberSignal label sig replay`{fsharp}, `textSignal label sig replay`{fsharp}, `toggleSignal label sig replay`{fsharp}: bind directly to a `Signal<_>`{fsharp} via `Peek`{fsharp} (adding no graph observer edges; numbers and text commit on Enter or blur).
-- `slider`{fsharp}, `number`{fsharp}, `text`{fsharp}, `toggle`{fsharp}: callback variants `(label ... start replay set)`{fsharp} for computed writes such as collection edits.
-- `Desk<'T>(?queued)`{fsharp}: mock async service (`Quote`{fsharp}, `Settle`{fsharp}, `Fail`{fsharp}, `SettleNewest`{fsharp}, `FailNewest`{fsharp}, `Pending`{fsharp}).
-- `Feed<'T>()`{fsharp}: mock stream source (`Source`{fsharp}, `Push`{fsharp}, `Burst`{fsharp}, `Complete`{fsharp}, `Fail`{fsharp}; see [Streams](streams-and-threading.md#streams)).
-- `MapClock()`{fsharp}: deterministic manual `TimedClock`{fsharp} (`clock.Advance ms`{fsharp}).
-- `peerGraph "name"`{fsharp} and `OffThread()`{fsharp}: `peerGraph`{fsharp} registers a secondary traced `Graph`{fsharp} whose nodes carry `name ·` captions and merge into the timeline (for cross-graph `bridge`{fsharp} / `SignalPort`{fsharp} maps); `OffThread().Run(fun () -> ...)`{fsharp} simulates off-thread producers and pumps queued inbox drains.
+| Helper | Behaviour |
+| --- | --- |
+| `controls [ ... ]`{fsharp} | Ordered list of interactive widgets and replay steps |
+| `button label action`{fsharp} | Runs `action`{fsharp} on click and once during replay |
+| `sliderSignal`{fsharp}, `numberSignal`{fsharp}, `textSignal`{fsharp}, `toggleSignal`{fsharp} | Bind directly to a `Signal<_>`{fsharp} via `Peek`{fsharp} (`0` extra observer edges; numbers and text commit on Enter or blur) |
+| `slider`{fsharp}, `number`{fsharp}, `text`{fsharp}, `toggle`{fsharp} | Callback variants `(label ... start replay set)`{fsharp} for computed writes such as collection edits |
+| `Desk<'T>(?queued)`{fsharp} | Mock async service (`Quote`{fsharp}, `Settle`{fsharp}, `Fail`{fsharp}, `SettleNewest`{fsharp}, `FailNewest`{fsharp}, `Pending`{fsharp}) |
+| `Feed<'T>()`{fsharp} | Mock stream source (`Source`{fsharp}, `Push`{fsharp}, `Burst`{fsharp}, `Complete`{fsharp}, `Fail`{fsharp}; see [Streams](streams-and-threading.md#streams)) |
+| `MapClock()`{fsharp} | Deterministic manual `TimedClock`{fsharp} (`clock.Advance ms`{fsharp}) |
+| `peerGraph "name"`{fsharp}, `OffThread()`{fsharp} | Secondary traced `Graph`{fsharp} (`name ·` captions, merged timeline) and off-thread producer simulator that pumps inbox drains |
 
 ### Bound inputs
 
@@ -342,4 +344,4 @@ let mounted = MapMount.body map
 
 ## Limits and next steps
 
-Keep scenarios compact (~10 nodes): layout uses longest-path layering without edge-crossing minimisation, initial signal values appear on first write, values truncate at 16 characters (full text on hover), and Fable reference equality applies to `decimal`{fsharp}, `DateTime`{fsharp}, and structs (see [Fable](../fable/index.md)). Continue with [Tracing and journal](tracing-and-journal.md) and [Async and boundaries](async-and-boundaries.md).
+Keep scenarios compact (~10 nodes): layout uses longest-path layering without edge-crossing minimisation, initial signal values appear on first write, values truncate at 16 characters (full text on hover), and Fable reference equality applies to `decimal`{fsharp}, `DateTime`{fsharp}, and structs (see [Fable](fable.md)). Continue with [Tracing and journal](tracing-and-journal.md) and [Async and boundaries](async-and-boundaries.md).

@@ -267,6 +267,36 @@ body {
     color: inherit;
 }
 
+/* ---- Lists & figures ---- */
+.nacara-content :is(ul, ol):not([class]) {
+    margin: 1rem 0 1.5rem;
+    padding-inline-start: 1.375rem;
+}
+.nacara-content :is(ul, ol):not([class]) > li {
+    line-height: 1.65;
+}
+.nacara-content :is(ul, ol):not([class]) > li + li {
+    margin-top: .5rem;
+}
+.nacara-content :is(ul, ol):not([class]) :is(ul, ol):not([class]) {
+    margin: .375rem 0 .25rem;
+}
+.nacara-content :is(ul, ol):not([class]) :is(ul, ol):not([class]) > li + li {
+    margin-top: .3125rem;
+}
+.nacara-content p > img,
+.nacara-content > div > img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 1.5rem 0;
+    border-radius: var(--nacara-radius);
+    border: 1px solid var(--nacara-border);
+}
+.nacara-layout:not(.nacara-layout--splash) .nacara-content .rv-cards {
+    margin: 1.25rem 0 2rem;
+}
+
 /* ---- Callouts: :::note, :::tip, :::warning, :::danger. Reuse the theme's --callout-color. ---- */
 .nacara-callout {
     margin: 1.75rem 0;

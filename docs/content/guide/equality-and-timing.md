@@ -8,7 +8,7 @@ description: Configure graph and per-node equality cutoffs, publish in-place buf
 - **`JsIdentityPolicy`{fsharp} (default):** JavaScript `===` semantics — primitives and strings by value, reference types by reference, `nan <> nan`{fsharp}.
 - **`StructuralPolicy`{fsharp}:** `EqualityComparer<'T>.Default`{fsharp} — cuts off equal records, tuples, lists, `Some x`{fsharp}, and `nan`{fsharp} on .NET.
 
-Writing the same object instance back is cut off on both targets. For separately constructed equal values, `.NET` and [Fable](../fable/index.md) compare as follows:
+Writing the same object instance back is cut off on both targets. For separately constructed equal values, `.NET` and [Fable](fable.md) compare as follows:
 
 | Type | Default on .NET | Default under Fable | `StructuralPolicy`{fsharp}, both targets |
 | --- | --- | --- | --- |
@@ -55,11 +55,13 @@ let configure (rawHost: Signal<string>) (fetchTag: string -> System.Threading.Ca
     name, badge, remoteTag
 ```
 
-- **Signals (`signal { comparer cmp; ... }`{fsharp} / `createSignalWithComparer`{fsharp}):** rejects equal writes in place, keeping the stored instance.[^signal-noop]
-- **Phase-1 input keys (`src |> withComparer keyCmp`{fsharp}):** customizes input key equality on split `memo`{fsharp}, `effect`{fsharp}, `bridge`{fsharp}, `asyncMemo`{fsharp}, and `stream`{fsharp} blocks — either on a single `let!`{fsharp} source or on individual arms of `and!`{fsharp} (unwrapped arms keep the graph policy). An equal key skips Phase 2 and preserves owned scopes, flights, and streams (pre-CE: `createEffectOnWithComparer`{fsharp}).
-- **Memos (`memo { comparer outCmp; ... }`{fsharp} / `createMemoWithComparer`{fsharp}, `createMemoOnWithComparer`{fsharp}, `createOwningMemo*WithComparer`{fsharp}):** caches the newly computed value and suppresses downstream observer marks when equal.[^memo-cutoff]
-- **Async memos (`asyncMemo { comparer cmp; ... }`{fsharp} / `createAsync*WithComparer`{fsharp}, `createAsyncOnWithComparer`{fsharp}, `createOwningAsync*WithComparer`{fsharp}):** suppresses downstream wakes on equal settled `Ready -> Ready`{fsharp} refreshes (see [Settled-value cutoff](async-and-boundaries.md#settled-value-cutoff)).
-- **Boundaries, bridges, and memo tables:** `boundary { comparer cmp; ... }`{fsharp} (`create*BoundaryWithComparer`{fsharp}), `bridge target { comparer cmp; ... }`{fsharp}, and `memoTable { comparer cmp; keyComparer kcmp; ... }`{fsharp} each accept typed comparers. `AsyncSource`{fsharp} has no cutoff, and `StreamMemo`{fsharp} uses `GraphOptions.Equality`{fsharp}.
+| Primitive | CE syntax / factory | Cutoff behaviour |
+| --- | --- | --- |
+| **Signal** | `signal { comparer cmp; ... }`{fsharp} (`createSignalWithComparer`{fsharp}) | Rejects equal writes in place, keeping the existing instance.[^signal-noop] |
+| **Phase-1 input key** | `src |> withComparer keyCmp`{fsharp} (`createEffectOnWithComparer`{fsharp}) | Per-source or per-`and!`{fsharp} arm on split `memo`{fsharp}, `effect`{fsharp}, `bridge`{fsharp}, `asyncMemo`{fsharp}, and `stream`{fsharp}: equal keys skip Phase 2 and preserve owned scopes, flights, and streams. |
+| **Memo** | `memo { comparer outCmp; ... }`{fsharp} (`create*Memo*WithComparer`{fsharp}) | Caches the newly computed value and suppresses downstream observer marks when equal.[^memo-cutoff] |
+| **Async memo** | `asyncMemo { comparer cmp; ... }`{fsharp} (`create*Async*WithComparer`{fsharp}) | Suppresses downstream wakes on equal settled `Ready -> Ready`{fsharp} refreshes ([Settled-value cutoff](async-and-boundaries.md#settled-value-cutoff)). |
+| **Boundary, bridge & memoTable** | `comparer cmp`{fsharp} header (`keyComparer kcmp`{fsharp} on `memoTable`{fsharp}) | Typed output/key equality (`AsyncSource`{fsharp} has no cutoff; `StreamMemo`{fsharp} uses `GraphOptions.Equality`{fsharp}). |
 
 Null comparers raise `ArgumentNullException`{fsharp} at construction. A throwing signal comparer aborts the write and surfaces to the writer; a throwing computed-node comparer fails that node.[^comparer-throw] From C#, see [C#](csharp.md).
 

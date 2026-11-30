@@ -100,13 +100,16 @@ let observeReducedMotion (media: MediaQueryService) (changed: bool -> unit) =
     cleanup { sub.Dispose () }
 ```
 
-- **Input, pointer & viewport:** `InputState.create window document maxTouchPoints`{fsharp} tracks focus, trusted modality, and pointer capture; `PointerInput.contacts`{fsharp} / `PointerInput.lock`{fsharp} cover touch lists and gesture-initiated pointer lock; `Viewport.create`{fsharp} and `VisualViewports.create`{fsharp} expose CSS dimensions, DPR, visibility, and scroll (`ViewportScrollService`{fsharp}).
-- **Cancellation domains:** `Cancellation.create host`{fsharp} binds `AbortSignal`{fsharp} controllers (`CreateController`{fsharp}, `Timeout`{fsharp}, `Any`{fsharp}, `Abort`{fsharp}) to DOM `Listen`{fsharp} lifetimes and .NET tokens (`ToCancellationToken`{fsharp} / `FromCancellationToken`{fsharp}).
-- **Capability discovery:** `Capabilities.create ()`{fsharp} registers optional host providers (`KnownKeys`{fsharp}, `Observe`{fsharp}) across shared service families:
-  - *Styles & geometry:* `CssQueryService`{fsharp}, `ComputedStyleService`{fsharp}, `StyleSheetService`{fsharp}, `CustomPropertyService`{fsharp}, `StyleValueService`{fsharp}, `StyleMapService`{fsharp}, `GeometryService`{fsharp}, `TransformValueService`{fsharp}, `Coordinates.create`{fsharp}, `SvgPaths`{fsharp}.
-  - *Observers & diagnostics:* `ResizeObservation`{fsharp}, `IntersectionObservation`{fsharp}, `MutationObservation`{fsharp}, `DiagnosticsService`{fsharp} (`MatchedRules`{fsharp}, `Cascade`{fsharp}, `BoxModel`{fsharp}, `RenderTree`{fsharp}).
-  - *Events, resources & pixels:* `EventService`{fsharp}, `FormDataService`{fsharp}, `FormSubmissionService`{fsharp}, `ResourceService`{fsharp}, `FontSet`{fsharp}, `BinaryValueService`{fsharp}, `BlobUrlService`{fsharp}, `CanvasContextService`{fsharp}, `ImageDataService`{fsharp}, `CanvasExportService`{fsharp}, `SnapshotService`{fsharp}.
-  - *Scheduling, motion & platform:* `FrameScheduler`{fsharp} (`ManualFrameScheduler`{fsharp}), `IdleScheduler`{fsharp}, `TimingService`{fsharp}, `AnimationService`{fsharp}, `TimelineService`{fsharp}, `ViewTransitionService`{fsharp}, `ScreenService`{fsharp}, `MediaCapabilitiesService`{fsharp}, `LocaleService`{fsharp}, `TextSegmenter`{fsharp}, `HighlightService`{fsharp}, `UrlService`{fsharp}, `CryptoService`{fsharp}, `WakeLockService`{fsharp}, `NotificationService`{fsharp}, `AppBadgeService`{fsharp}.
+`Capabilities.create ()`{fsharp} registers optional host providers (`KnownKeys`{fsharp}, `Observe`{fsharp}) across shared DOM service families:
+
+| Service family | Contracts |
+| --- | --- |
+| **Input, pointer & viewport** | `InputState`{fsharp}, `PointerInput`{fsharp} (`contacts`{fsharp}, `lock`{fsharp}), `Viewport`{fsharp}, `VisualViewports`{fsharp}, `ViewportScrollService`{fsharp} |
+| **Cancellation domains** | `Cancellation.create`{fsharp} (`AbortSignal`{fsharp} controllers, `Timeout`{fsharp}, `Any`{fsharp}, `.NET` `CancellationToken`{fsharp} bridges) |
+| **Styles & geometry** | `CssQueryService`{fsharp}, `ComputedStyleService`{fsharp}, `StyleSheetService`{fsharp}, `CustomPropertyService`{fsharp}, `StyleValueService`{fsharp}, `StyleMapService`{fsharp}, `GeometryService`{fsharp}, `TransformValueService`{fsharp}, `Coordinates`{fsharp}, `SvgPaths`{fsharp} |
+| **Observers & diagnostics** | `ResizeObservation`{fsharp}, `IntersectionObservation`{fsharp}, `MutationObservation`{fsharp}, `DiagnosticsService`{fsharp} (`MatchedRules`{fsharp}, `Cascade`{fsharp}, `BoxModel`{fsharp}, `RenderTree`{fsharp}) |
+| **Events, resources & canvas** | `EventService`{fsharp}, `FormDataService`{fsharp}, `FormSubmissionService`{fsharp}, `ResourceService`{fsharp}, `FontSet`{fsharp}, `BinaryValueService`{fsharp}, `BlobUrlService`{fsharp}, `CanvasContextService`{fsharp}, `ImageDataService`{fsharp}, `CanvasExportService`{fsharp}, `SnapshotService`{fsharp} |
+| **Scheduling, motion & platform** | `FrameScheduler`{fsharp} (`ManualFrameScheduler`{fsharp}), `IdleScheduler`{fsharp}, `TimingService`{fsharp}, `AnimationService`{fsharp}, `TimelineService`{fsharp}, `ViewTransitionService`{fsharp}, `ScreenService`{fsharp}, `MediaCapabilitiesService`{fsharp}, `LocaleService`{fsharp}, `TextSegmenter`{fsharp}, `HighlightService`{fsharp}, `UrlService`{fsharp}, `CryptoService`{fsharp}, `WakeLockService`{fsharp}, `NotificationService`{fsharp}, `AppBadgeService`{fsharp} |
 
 ## Wire transport
 
@@ -130,8 +133,11 @@ let json = wire.Encode { Currency = "AUD"; Amount = 1.10m } // amount encoded as
 let decoded: Result<Price, WireError> = wire.Decode json
 ```
 
-- **Cross-runtime scalar fidelity:** `Codecs.decimal`{fsharp} (scale-preserving string), `Codecs.bigint`{fsharp} (signed integer string bounded by `MaxBigIntDigits`{fsharp}), `Codec.int64`{fsharp} / `Codec.uint64`{fsharp} (decimal string surviving JS `Number`), `Codecs.dateTimeOffset`{fsharp} (millisecond precision + offset), and `Codec.string`{fsharp} / `Codec.char`{fsharp} (rejecting lone UTF-16 surrogates).
-- **Shapes & bounds:** compose unions (`variantCodec`{fsharp} + `Codec.case`{fsharp}, `variantCodecWithTag`{fsharp}, `variantCodecTuple`{fsharp}), collections (`Codec.list`{fsharp}, `array`{fsharp}, `dict`{fsharp}, `lossyOption`{fsharp}, `losslessOption`{fsharp}), and recursive types (`Codec.lazily`{fsharp}, `Codec.fix`{fsharp}). `WireLimits`{fsharp} (`MaxDepth`{fsharp}, `MaxItems`{fsharp}, `MaxBigIntDigits`{fsharp}) bounds untrusted payloads before full decoding, classifying failures as `WireError.Syntax`{fsharp}, `Limit`{fsharp}, or `Shape`{fsharp}. Adapt any `WireCodec<'T>`{fsharp} to a [journal codec](tracing-and-journal.md#deterministic-journal-and-replay) via `{ Name = ...; Version = 1; Encode = wire.Encode; Decode = wire.Decode >> Result.mapError string }`{fsharp}.
+| Capability | Codecs & options |
+| --- | --- |
+| **Cross-runtime scalars** | `Codecs.decimal`{fsharp} (scale-preserving string), `Codecs.bigint`{fsharp} (bounded by `MaxBigIntDigits`{fsharp}), `Codec.int64`{fsharp} / `uint64`{fsharp} (decimal string surviving JS `Number`), `Codecs.dateTimeOffset`{fsharp}, `Codec.string`{fsharp} / `char`{fsharp} (rejects lone UTF-16 surrogates) |
+| **Unions, collections & recursion** | `variantCodec`{fsharp} + `Codec.case`{fsharp}, `variantCodecWithTag`{fsharp}, `variantCodecTuple`{fsharp}, `Codec.list`{fsharp}, `array`{fsharp}, `dict`{fsharp}, `lossyOption`{fsharp}, `losslessOption`{fsharp}, `Codec.lazily`{fsharp}, `Codec.fix`{fsharp} |
+| **Input bounds & journal bridge** | `WireLimits`{fsharp} (`MaxDepth`{fsharp}, `MaxItems`{fsharp}, `MaxBigIntDigits`{fsharp}) classifies untrusted input errors as `WireError.Syntax`{fsharp}, `Limit`{fsharp}, or `Shape`{fsharp}; adapt to [journal codecs](tracing-and-journal.md#deterministic-journal-and-replay) via `wire.Encode`{fsharp} / `wire.Decode`{fsharp} |
 
 ## Model Context Protocol
 
@@ -160,12 +166,12 @@ use host =
         { Mvu = mvu; Exposure = exposure; Adapter = new McpAdapter (exposure) })
 ```
 
-- **Registrations & snapshots:** register `Expose.value`{fsharp}, `Expose.messages`{fsharp}, `Expose.messageShapes`{fsharp}, and `Expose.node`{fsharp} before `exposure.Start ()`{fsharp}. One effect publishes a monotonic `Snapshot { Version; Values }`{fsharp} whenever any exposed JSON encoding changes. In-process callers and tests can also call thread-safe `exposure.Dispatch(name, args)`{fsharp} and `exposure.WaitVersion(version, timeout)`{fsharp}.
-- **MCP resources & tools (protocol `2025-11-25`):**
-  - *Resources:* `ranvier://state` and `ranvier://state/{name}` (supporting `resources/subscribe` change notifications).
-  - *Core tools:* `snapshot`, `dispatch` (`{message, args}` or batch `messages` returning step diffs), and `wait_version` (`version`, `timeoutMs`).
-  - *Traced tools (`RANVIER_TRACE`):* `explain` (`{node, messages}` — runs steps then prints the node's value, creation source line, `why` chain, `whyNot`, `stale:`, `unread:`, and `cutoff:`/`comparer:` hints), `graph` (node counts, exposed nodes, last-moved nodes), and `node` (`around` 0–2 hops, `brief`/`full`). Configure `McpAdapterOptions`{fsharp} (`RawTraceTools`{fsharp}, `SourceRoot`{fsharp}, `AlwaysLoad`{fsharp}).
-- **Dev workflows:** avoid file locks across rebuilds with `dotnet fsi --quiet --exec tools/mcp-supervise.fsx <app.dll>` (reloads newer assemblies and replays accepted `dispatch` history), or run stateless single-command checks from shell/CI via `dotnet fsi --quiet --exec tools/mcp-call.fsx <app.dll> explain '{"node":"total","messages":[...]}'`.
+| Surface | Exposed items |
+| --- | --- |
+| **In-process `Exposure`{fsharp}** | Register `Expose.value`{fsharp}, `Expose.messages`{fsharp}, `Expose.messageShapes`{fsharp}, and `Expose.node`{fsharp} before `Start ()`{fsharp}; call thread-safe `Dispatch`{fsharp} and `WaitVersion`{fsharp} |
+| **MCP resources & core tools** | Resources `ranvier://state` and `ranvier://state/{name}` (with `resources/subscribe`); tools `snapshot`, `dispatch` (single or batch step diffs), and `wait_version` |
+| **Traced MCP tools (`RANVIER_TRACE`)** | `explain` (`{node, messages}` → value, source line, `why`, `whyNot`, `stale:`, `unread:`, `cutoff:`), `graph`, and `node` (`around` 0–2 hops); configured via `McpAdapterOptions`{fsharp} |
+| **Dev & CI scripts** | `dotnet fsi --quiet --exec tools/mcp-supervise.fsx <app.dll>` (hot assembly reload + history replay) and `tools/mcp-call.fsx` (stateless single-command CLI) |
 
 [^mvu-apply]: [`mvu_apply_writes_before_commands`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#mvu_apply_writes_before_commands), [`mvu_apply_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#mvu_apply_spec).
 [^mvu-disposed]: [`mvu_disposed_drops_dispatch`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#mvu_disposed_drops_dispatch).

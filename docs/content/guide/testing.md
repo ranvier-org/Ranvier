@@ -125,7 +125,7 @@ testCase "boundary retains previous result while refreshing" <| fun () ->
 Keep each test as a synchronous `testCase`{fsharp} on the graph's owning thread — in a `task { ... }`{fsharp} test, continuations after `let!`{fsharp} can resume on another thread-pool thread and trip `ThreadAffinity.Guarded`{fsharp} on the next write.
 
 - **Real off-thread IO on .NET:** wait until `graph.PendingWork > 0`{fsharp}, then call `graph.Pump ()`{fsharp} on the test thread before asserting (see [Dispatcher selection](streams-and-threading.md#dispatcher-selection)).
-- **Under [Fable](../fable/index.md):** JavaScript promise continuations run on microtasks without using the cross-thread inbox (`PendingWork`{fsharp} stays `0`{fsharp}); yield to the microtask queue before asserting.
+- **Under [Fable](fable.md):** JavaScript promise continuations run on microtasks without using the cross-thread inbox (`PendingWork`{fsharp} stays `0`{fsharp}); yield to the microtask queue before asserting.
 
 ## Virtual time for debounce and throttle
 

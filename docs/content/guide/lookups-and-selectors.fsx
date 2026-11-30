@@ -63,11 +63,12 @@ controls [
 
 Pointwise reads follow the unified naming across Ranvier's keyed primitives:
 
-- `lookup.Get key`{fsharp} / `Lookup.get key lookup`{fsharp} (`'V`{fsharp}): demand-creating tracked read; raises `NotReadyException`{fsharp} while `source`{fsharp} is pending or the cell/source exception on failure.
-- `lookup.TryGet key`{fsharp} / `Lookup.tryGet key lookup`{fsharp} (`'V voption`{fsharp}): reads an already-live cell tracked (`ValueSome v`{fsharp}), or returns `ValueNone`{fsharp} untracked without allocating a cell when cold.
-- `lookup.TryRead key`{fsharp} / `Lookup.tryRead key lookup`{fsharp} (`Reading<'V>`{fsharp}): non-throwing demand-creating tracked read returning `Ready v`{fsharp}, `Pending`{fsharp}, or `Failed ex`{fsharp}.
-- `Lookup.at key lookup`{fsharp} (`IReactive<'V>`{fsharp}) and `Lookup.tryAt key lookup`{fsharp} (`IReactive<'V voption>`{fsharp}): pointwise CE descriptors, both compatible with `tryRead`{fsharp}.
-- `lookup.CellCount`{fsharp}: untracked count of currently resident cells. Cells that lose their last observer are marked orphaned and evicted automatically on the next transition or read.
+| Operation | CE descriptor | Behaviour |
+| --- | --- | --- |
+| `lookup.Get key`{fsharp} / `Lookup.get key lookup`{fsharp} (`'V`{fsharp}) | `Lookup.at key lookup`{fsharp} | Demand-creating tracked read; raises `NotReadyException`{fsharp} while pending or the cell/source failure. |
+| `lookup.TryGet key`{fsharp} / `Lookup.tryGet key lookup`{fsharp} (`'V voption`{fsharp}) | `Lookup.tryAt key lookup`{fsharp} | Tracked read of an already-live cell (`ValueSome v`{fsharp}), or `ValueNone`{fsharp} untracked (`0` cells allocated when cold). |
+| `lookup.TryRead key`{fsharp} / `Lookup.tryRead key lookup`{fsharp} (`Reading<'V>`{fsharp}) | `tryRead (Lookup.at key lookup)`{fsharp} | Non-throwing demand-creating tracked read returning `Ready v`{fsharp}, `Pending`{fsharp}, or `Failed ex`{fsharp}. |
+| `lookup.CellCount`{fsharp} | — | Untracked count of resident cells; orphaned cells (`0` observers) evict automatically on the next transition or read. |
 *)
 let stock = signal { return Map [ "apples", 3; "pears", 0 ] }
 

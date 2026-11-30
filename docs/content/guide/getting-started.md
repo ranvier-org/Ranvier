@@ -7,7 +7,7 @@ Install the package for your language or host, create a `Graph`{fsharp}, and wir
 
 ## From NuGet
 
-Runtime libraries target **`net10.0`** (recommended) and **`netstandard2.1`** (.NET 8/9 compatible; omits `TimedClock.ofTimeProvider`{fsharp} and AOT annotations), and embed Fable sources compiled with `dotnet fickl` (see [Fable](../fable/index.md)).
+Runtime libraries target **`net10.0`** (recommended) and **`netstandard2.1`** (.NET 8/9 compatible; omits `TimedClock.ofTimeProvider`{fsharp} and AOT annotations), and embed Fable sources compiled with `dotnet fickl` (see [Fable](fable.md)).
 
 | Package | Version | Purpose | Guide |
 | --- | --- | --- | --- |
@@ -18,6 +18,7 @@ Runtime libraries target **`net10.0`** (recommended) and **`netstandard2.1`** (.
 | `Ranvier.Dom` / `Fable.Ranvier.Dom` (`.Traced`) | `0.1.1` | Shared WebKit-derived DOM contracts and host services (.NET + Fable) | [Integrations](integrations.md#reactive-dom) |
 | `Ranvier.Wire` (`.Traced`) | `0.2.6` | Cross-target JSON wire codecs (.NET + Fable) with input bounds | [Integrations](integrations.md#wire-transport) |
 | `Ranvier.Mcp` | source | Expose live graph snapshots, MVU messages, and trace tools over MCP | [Integrations](integrations.md#model-context-protocol) |
+| `Ranvier.AutoComplete` / `Ranvier.FSharp.Agent` | `0.1.6` | Incremental F# LSP (`ranvierautocomplete`), Ionide `RanvierAnalysis`, and `rfs` CLI/MCP | [Editor tooling and analyzers](tooling.md) |
 | `Ranvier.View` (+ `.Dom`, `.Anime`, `Ranvier.Analyzers`) | sibling | Reactive views, SSR/hydration, motion, and compile-time F# analyzers | [Ranvier.View](https://ranvier-org.github.io/Ranvier.View/) |
 | `Ranvier.Css` (+ `.Bindings`, `.View`, `.Build`) | sibling | Typed CSS properties, composite utilities, static CSS extraction | [Ranvier.Css](https://ranvier-org.github.io/Ranvier.Css/) |
 | `Ranvier.Persistence` (+ `.Marten`, `.KurrentDB`) | sibling | Persisted reactive inputs, snapshots, and journal restore | [Ranvier.Persistence](https://ranvier-org.github.io/Ranvier.Persistence/) |
@@ -40,17 +41,29 @@ dotnet add package Ranvier.Query
 dotnet add package Ranvier.Elmish
 ```
 :::
+:::tab Conditional .Traced (.fsproj / .csproj)
+```xml
+<PropertyGroup>
+  <RanvierTrace Condition="'$(RanvierTrace)' == '' and '$(Configuration)' == 'Debug'">true</RanvierTrace>
+  <RanvierSuffix Condition="'$(RanvierTrace)' == 'true'">.Traced</RanvierSuffix>
+  <DefineConstants Condition="'$(RanvierTrace)' == 'true'">$(DefineConstants);RANVIER_TRACE</DefineConstants>
+</PropertyGroup>
+<ItemGroup>
+  <PackageReference Include="Ranvier$(RanvierSuffix)" Version="0.2.6" />
+</ItemGroup>
+```
+:::
 ::::
 
-## Views
+## Views and tooling
 
-`Ranvier.View`, `Ranvier.View.Dom`, `Ranvier.View.Anime`, and `Ranvier.Analyzers` live in [ranvier-org/Ranvier.View](https://github.com/ranvier-org/Ranvier.View) (`Fable.Ranvier.Anime` lives in [ranvier-org/Ranvier.Anime](https://github.com/ranvier-org/Ranvier.Anime)). Their [documentation](https://ranvier-org.github.io/Ranvier.View/) covers installation, the `Xantham.*` feed, templates, server rendering, motion, and analyzer rules (`RAN001`–`RAN016`). Combine them with [typed CSS](https://ranvier-org.github.io/Ranvier.Css/view/css/) and [persisted inputs](https://ranvier-org.github.io/Ranvier.Persistence/guide/persistence/) when building full browser or native apps.
+`Ranvier.View`, `Ranvier.View.Dom`, `Ranvier.View.Anime`, and `Ranvier.Analyzers` live in [ranvier-org/Ranvier.View](https://github.com/ranvier-org/Ranvier.View) (`Fable.Ranvier.Anime` lives in [ranvier-org/Ranvier.Anime](https://github.com/ranvier-org/Ranvier.Anime)). Their [documentation](https://ranvier-org.github.io/Ranvier.View/) covers installation, the `Xantham.*` feed, templates, server rendering, motion, and analyzer rules (`RAN001`–`RAN016`). For declaration-incremental F# LSP checking, Ionide static reactive-graph hints (`FSharp.ranvierAnalysis`), and `rfs`, see [Editor tooling and analyzers](tooling.md). Combine views with [typed CSS](https://ranvier-org.github.io/Ranvier.Css/view/css/) and [persisted inputs](https://ranvier-org.github.io/Ranvier.Persistence/guide/persistence/) when building full browser or native apps.
 
 ## Native AOT and trimming
 
 All packable runtime libraries (`Ranvier`, `Ranvier.CSharp`, `Ranvier.Elmish`, `Ranvier.Query`, `Ranvier.Wire`, and `Ranvier.Dom`, plus their `.Traced` variants) carry trimming and Native AOT annotations on `net10.0` and publish cleanly with `<PublishAot>true</PublishAot>`. CI publishes traced and untraced Native AOT smoke apps with warnings as errors. View packages do not carry AOT annotations.
 
-Each runtime library ships an identical assembly under `<PackageId>.Traced` with the per-graph event log compiled in; switch between them behind an MSBuild condition without changing application code (see [Tracing and journal](tracing-and-journal.md)). In trimmed traced builds, payload previews format application values via `ToString`{fsharp} (up to 64 elements, 4 levels deep, 60 characters per line), so override `ToString`{fsharp} on custom records or unions when diagnostic text matters.
+Each runtime library ships an identical assembly under `<PackageId>.Traced` with the per-graph event log compiled in; define `<RanvierSuffix Condition="'$(RanvierTrace)' == 'true'">.Traced</RanvierSuffix>` once (as in the tab above) so every `Ranvier*$(RanvierSuffix)` package switches dynamically without duplicating `<PackageReference>` items (see [Tracing and journal](tracing-and-journal.md)). In trimmed traced builds, payload previews format application values via `ToString`{fsharp} (up to 64 elements, 4 levels deep, 60 characters per line), so override `ToString`{fsharp} on custom records or unions when diagnostic text matters.
 
 ## First graph
 

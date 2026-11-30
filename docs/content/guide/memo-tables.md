@@ -23,11 +23,13 @@ let parseTable (revision: Signal<int>) (loadSource: string -> int -> ParsedDoc) 
     }
 ```
 
-Choose the read surface that matches whether a missing key should allocate a slot or throw on `Pending`{fsharp}/`Failed`{fsharp}:
+Choose the read surface that matches whether a missing key should allocate a slot or throw on `Pending`{fsharp} / `Failed`{fsharp}:
 
-- **`table.Get key : 'V`{fsharp}** (`MemoTable.get key table`{fsharp}, bindable via `MemoTable.at key table`{fsharp}) — creates/evaluates the slot on demand, returning `'V`{fsharp} or raising on `Pending`{fsharp} / `Failed`{fsharp}.
-- **`table.TryGet key : 'V voption`{fsharp}** (`MemoTable.tryGet key table`{fsharp}, bindable via `MemoTable.tryAt key table`{fsharp}) — tracked read when a **live slot** already exists (`ValueSome v`{fsharp}), or `ValueNone`{fsharp} untracked without creating a slot.
-- **`table.TryRead key : Reading<'V>`{fsharp}** (`MemoTable.tryRead key table`{fsharp}, bindable via `tryRead (MemoTable.at key table)`{fsharp}) — non-throwing tracked read that creates/evaluates the slot on demand and returns `Ready v`{fsharp}, `Pending`{fsharp}, or `Failed ex`{fsharp}.
+| Method / pipe | CE descriptor | Missing key | Unready key |
+| --- | --- | --- | --- |
+| `table.Get key`{fsharp} / `MemoTable.get key table`{fsharp} (`'V`{fsharp}) | `MemoTable.at key table`{fsharp} | Creates & evaluates slot | Raises on `Pending`{fsharp} / `Failed`{fsharp} |
+| `table.TryGet key`{fsharp} / `MemoTable.tryGet key table`{fsharp} (`'V voption`{fsharp}) | `MemoTable.tryAt key table`{fsharp} | `ValueNone`{fsharp} untracked (`0` slots created) | Raises on `Pending`{fsharp} / `Failed`{fsharp} when live |
+| `table.TryRead key`{fsharp} / `MemoTable.tryRead key table`{fsharp} (`Reading<'V>`{fsharp}) | `tryRead (MemoTable.at key table)`{fsharp} | Creates & evaluates slot | Returns `Pending`{fsharp} or `Failed ex`{fsharp} |
 
 ## Two cutoff tiers: stamps vs value comparers
 

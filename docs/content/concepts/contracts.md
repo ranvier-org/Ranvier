@@ -7,7 +7,7 @@ These contracts define thread access, host serialisation, `DispatchAsync`{fsharp
 
 ## Threading
 
-A `.NET` graph belongs to the thread that constructed it (the **owning thread**), unless configured with `ThreadAffinity.Serialised`{fsharp} or `Unchecked`{fsharp}. Under [Fable](../fable/index.md), one graph runs in one JavaScript context: affinity checks are omitted, `Dispatch`{fsharp} runs inline, `IsOnGraphThread`{fsharp} is `true`{fsharp}, and `Pump ()`{fsharp} returns `0`{fsharp}.
+A `.NET` graph belongs to the thread that constructed it (the **owning thread**), unless configured with `ThreadAffinity.Serialised`{fsharp} or `Unchecked`{fsharp}. Under [Fable](../guide/fable.md), one graph runs in one JavaScript context: affinity checks are omitted, `Dispatch`{fsharp} runs inline, `IsOnGraphThread`{fsharp} is `true`{fsharp}, and `Pump ()`{fsharp} returns `0`{fsharp}.
 
 | Operation | Thread | Off-thread under `Guarded`{fsharp} | Under `Serialised`{fsharp} |
 | --- | --- | --- | --- |

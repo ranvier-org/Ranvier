@@ -1,12 +1,16 @@
 (() => {
   'use strict';
-  const roots = [...document.querySelectorAll('[data-perf-tabs], [data-perf-compare], [data-perf-history], [data-perf-trends]')].filter(root => !root.dataset.perfReady);
+  const roots = [...document.querySelectorAll('[data-perf-tabs], [data-perf-compare], [data-perf-history], [data-perf-trends], [data-perf-table]')].filter(root => !root.dataset.perfReady);
   if (!roots.length) return;
   roots.forEach(root => { root.dataset.perfReady = 'true'; });
+
   const NS = 'http://www.w3.org/2000/svg';
   const DEFAULT_WINDOW = 30;
   const WINDOW_COUNTS = [10, 30, 60, 100];
   const SIGNIFICANT_PCT = 5;
+  const STATE_KEY = 'ranvier.perf.state';
+  const TAB_KEY = 'ranvier.perf.tab';
+
   const names = { dotnet: '.NET', node: 'Node.js / Fable', 'node-jitless': 'Node.js (jitless)' };
   const number = value => Math.abs(value) < 10 && value !== 0
     ? value.toLocaleString('en-US', { maximumSignificantDigits: 3 })
@@ -20,22 +24,272 @@
   const shortDate = commit => new Date(commit.Date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
   const fullDate = commit => new Date(commit.Date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   const truncate = (text, limit = 52) => text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
-  const enginesIn = rows => [...new Set(rows.map(row => row.Engine))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
-  const families = ['Ranvier', 'FSharp.Data.Adaptive', 'R3', 'Fable.Ripple', 'Solid', 'System.Reactive', 'SignalsDotnet', 'DynamicData'];
-  const rank = name => families.findIndex(family => name.startsWith(family)) + 1 || families.length + 1;
+  const families = ['Ranvier', 'FSharp.Data.Adaptive', 'R3', 'Fable.Ripple', 'Solid', 'System.Reactive', 'SignalsDotnet', 'DynamicData', 'Control'];
+  const rank = name => families.findIndex(item => name.startsWith(item)) + 1 || families.length + 1;
   const family = engine => engine.split(' (')[0];
-  const colour = engine => ['#3987e5', '#eb6834', '#1baf7a', '#bd8a31', '#d55181', '#008300', '#9085e9', '#e66767', '#7a7a7a'][rank(engine) - 1];
-  // Selectable metrics keyed by identifier, with leg, label, unit and headings.
+  const enginesIn = rows => [...new Set(rows.map(row => row.Engine))].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  const colour = engine => ['#3987e5', '#eb6834', '#1baf7a', '#bd8a31', '#d55181', '#008300', '#9085e9', '#e66767', '#7a7a7a'][Math.min(8, rank(engine) - 1)];
+
+  // Persistent browser state across benchmark page navigations.
+  function loadPrefs() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+  function savePrefs(patch) {
+    try {
+      const next = { ...loadPrefs(), ...patch };
+      localStorage.setItem(STATE_KEY, JSON.stringify(next));
+      if (patch.tab) localStorage.setItem(TAB_KEY, patch.tab);
+    } catch { }
+  }
+  function loadHiddenSet(runtime) {
+    const prefs = loadPrefs();
+    const list = prefs.hiddenByRuntime?.[runtime];
+    return new Set(Array.isArray(list) ? list : []);
+  }
+  function saveHiddenSet(runtime, set) {
+    const prefs = loadPrefs();
+    const map = prefs.hiddenByRuntime && typeof prefs.hiddenByRuntime === 'object' ? { ...prefs.hiddenByRuntime } : {};
+    map[runtime] = [...set];
+    savePrefs({ hiddenByRuntime: map });
+  }
+
+  // Selectable metrics keyed by identifier, with leg, label, unit, headings and user-facing explanation.
   const metrics = {
-    instructions: { leg: 'arm64-counters', label: 'Instructions', unit: 'instr/op', title: 'Instructions', trends: 'Instruction trends' },
-    cycles: { leg: 'arm64-counters', label: 'Cycles', unit: 'cycles/op', title: 'Cycles', trends: 'Cycle trends' },
-    bytes: { leg: 'arm64-counters', label: 'Allocated bytes', unit: 'B/op', title: 'Allocations', trends: 'Allocation trends' },
-    branch_misses: { leg: 'arm64-counters', label: 'Branch misses', unit: 'misses/op', title: 'Branch misses', trends: 'Branch-miss trends' },
-    cpu_ns: { leg: 'x64-timing', label: 'CPU time (x64)', unit: 'ns/op', title: 'CPU time', trends: 'CPU-time trends' },
+    instructions: {
+      leg: 'arm64-counters', label: 'Instructions', unit: 'instr/op', title: 'Instructions', trends: 'Instruction trends',
+      explain: 'Retired CPU instructions per operation, (m(2N) − m(N)) / N on arm64 hardware PMCs. Deterministic within < 0.5%; primary CI regression gate.',
+    },
+    cycles: {
+      leg: 'arm64-counters', label: 'Cycles', unit: 'cycles/op', title: 'Cycles', trends: 'Cycle trends',
+      explain: 'CPU clock cycles per operation on arm64 hardware PMCs. Reflects cache misses, memory stalls, and pipeline latency alongside instruction count.',
+    },
+    bytes: {
+      leg: 'arm64-counters', label: 'Allocated bytes', unit: 'B/op', title: 'Allocations', trends: 'Allocation trends',
+      explain: 'Managed heap bytes allocated per steady-state operation (.NET thread allocator or GC-free V8 heap delta). 0 B means zero GC pressure.',
+    },
+    branch_misses: {
+      leg: 'arm64-counters', label: 'Branch misses', unit: 'misses/op', title: 'Branch misses', trends: 'Branch-miss trends',
+      explain: 'Mispredicted branches per operation on arm64 hardware PMCs. Highlights indirect dispatch and unpredictable graph shapes.',
+    },
+    cpu_ns: {
+      leg: 'x64-timing', label: 'CPU time (x64)', unit: 'ns/op', title: 'CPU time', trends: 'CPU-time trends',
+      explain: 'Process user + kernel CPU nanoseconds per operation on x64 Linux. More sensitive to runner noise than retired instructions.',
+    },
   };
+
+  // Per-scenario one-operation descriptions and sub-row notes (from bench/Ranvier.Counters/Scenarios.fs).
+  const SCENARIO_INFO = {
+    'chain': { sub: 'Standard memo chain', desc: 'Write the source signal of 4 chained Memo nodes and pull the tail memo.' },
+    'chain-map': { sub: 'Fused Signal.map / Memo.map', desc: 'Write the source of 4 chained .map combinators (fuses unobserved linear links in untraced builds).' },
+    'chain-on': { sub: 'Split Phase-1 key (createMemoOn)', desc: 'Write the source of 4 two-phase memos separating tracked key reads from untracked compute.' },
+    'chain-affinity': { sub: 'By ThreadAffinity (.NET)', desc: '4-memo chain under Guarded (owner-thread ID check), Unchecked, and Serialised (context entry).' },
+    'cutoff': { sub: 'Equal source write', desc: 'Write an equal value to an observed signal — equality cutoff stops before marking observers.' },
+    'cutoff-steady': { sub: 'Steady equal write', desc: 'Steady-state equal signal write with zero downstream propagation.' },
+    'batch': { desc: 'Write 8 signals inside one batched { ... } block so their shared downstream effect flushes once.' },
+    'shape-diamond': { desc: 'Write 1 source read by 8 parallel memos joined by 1 downstream memo (glitch-free single evaluation).' },
+    'shape-dynamic': { desc: 'Alternate flipping a branch selector and writing active sources across 64 dynamic-dependency effects.' },
+    'select': { desc: 'Move a single selected key across 1,000 rows (O(1) 2-key createSelector vs O(N) per-row equality).' },
+    'memotable-hit': { sub: 'Warm resident hit', desc: 'Tracked read of a warm resident key in a 64-entry MemoTable (inline probe + LRU touch).' },
+    'memotable-evict-cutoff': { sub: 'Evicted upstream cutoff', desc: 'Write a source under 64 effects over an 8-entry MemoTable when stamps stay equal (StampMemoTable vs ValueMemoTable).' },
+    'memotable-churn': { sub: 'LRU + dormant churn', desc: 'Read a fresh key per step through a 16-resident, 16-dormant MemoTable budget.' },
+    'create': { sub: 'Standard effect rows', desc: 'Mount 1 root scope containing 1,000 row signals and 1,000 effects.' },
+    'create-on': { sub: 'Split createEffectOn rows', desc: 'Mount 1 root scope containing 1,000 split Phase-1/Phase-2 createEffectOn rows.' },
+    'update': { sub: 'Standard effect rows', desc: 'Increment every 10th of 1,000 row signals (100 writes/op), flushing woken row effects.' },
+    'update-on': { sub: 'Split createEffectOn rows', desc: 'Increment every 10th of 1,000 split createEffectOn rows (100 writes/op).' },
+    'dispose': { sub: 'Standard effect rows', desc: 'Dispose 1 root scope tearing down 1,000 row effects and unlinking edges.' },
+    'dispose-on': { sub: 'Split createEffectOn rows', desc: 'Dispose 1 root scope tearing down 1,000 split createEffectOn rows.' },
+    'derive-on': { sub: 'Split Phase-1 key (createEffectOn)', desc: 'Write a new source value whose derived key (v >>> 30) is unchanged — Phase 1 cuts off before Phase 2.' },
+    'derive-effect': { sub: 'Inline Effect body', desc: 'Write a new source value whose derived value inside an unsplit Effect body is unchanged.' },
+    'work-status': { sub: '1-in-10 tier change (90% cutoff)', desc: 'Write every 10th of 1,000 rows; tier (v / 10) changes on 1 write in 10 before formatting a label.' },
+    'work-value': { sub: 'Every write changes (0% cutoff)', desc: 'Write every 10th of 1,000 rows; every write changes the derived value and formats a label.' },
+    'work-form': { sub: '125 × 8-field form validation', desc: 'Increment 1 field in each of 125 8-field forms; validation feeds a valid signal and downstream effect.' },
+    'mvu-dispatch': { desc: 'Update 1 field of a 64-field model observed by 64 readers: per-field Signal vs Mvu.Dispatch + Select.' },
+    'editable-edit': { sub: 'Local .Value override', desc: 'Apply a local override edit to every 10th of 1,000 Editable fields (100 edits/op, 0 B).' },
+    'editable-upstream': { sub: 'Upstream seed write', desc: 'Write the upstream seed signal of every 10th of 1,000 Editable fields (resets override and propagates).' },
+    'project-edit': { sub: 'Single-row value edit', desc: 'Change 1 item value in a 1,000-row keyed Projection (wakes only that key\'s row).' },
+    'project-reorder': { sub: 'Reverse 1,000 keys', desc: 'Reverse key order of a 1,000-row Projection while all row values stay equal.' },
+    'project-chain': { sub: 'filter → sortBy → map edit', desc: 'Change 1 item through a 1,000-row filtered, descending-sorted, mapped Projection pipeline.' },
+    'project-churn': { sub: 'Replace last key (key reader)', desc: 'Remove the last key and insert a fresh key in a 1,000-row Projection (no reader vs 1 NewKeyReader).' },
+    'keyed-insert': { sub: 'Prepend first row & restore', desc: 'Alternately prepend a row at index 0 and restore in a 1,000-row keyed collection.' },
+    'keyed-remove': { sub: 'Remove middle row & restore', desc: 'Alternately remove the middle row and restore in a 1,000-row keyed collection.' },
+    'keyed-swap': { sub: 'Swap inner rows & restore', desc: 'Alternately swap the second and second-to-last rows in a 1,000-row keyed collection.' },
+    'app-table': { sub: 'Filter & sort toggle', desc: 'Alternate a filter query and sort direction over a 1,000-row table view.' },
+    'app-detail': { sub: 'Master-detail selection switch', desc: 'Move selection across 1,000 rows, rebuilding 8 detail memo/effect pairs per switch.' },
+    'flight': { desc: 'Trigger an async memo twice while open, then settle started flights under each FlightPolicy.' },
+    'fail-recompute': { desc: 'Recompute a memo and 1 downstream reader: succeeding baseline vs throwing a fresh exception and reading ErrorOrigin.' },
+    'async-resolve': { sub: 'Suspense settle (32 widgets)', desc: 'Reload 32 2-source suspense boundaries into Pending, then settle each source.' },
+    'async-recover': { sub: 'Error-boundary recovery', desc: 'Fail 1 source inside an error boundary, then settle a healthy replacement.' },
+    'stream-burst-1': { sub: '1 item / round', desc: 'Deliver 1 item per round into a stream fold read by a memo and effect.' },
+    'stream-burst-16': { sub: '16 items / round', desc: 'Deliver 16 items per round into a stream fold vs batched/unbatched AsyncSource.' },
+    'stream-burst-256': { sub: '256 items / round', desc: 'Deliver 256 items per round into a stream fold vs batched/unbatched AsyncSource.' },
+    'stream-restart': { desc: 'Write an upstream key to cancel and restart a stream (delivering 1 item) vs restarting an asyncMemo.' },
+    'timed-capture-debounce': { sub: 'debounce', desc: 'Capture an input write across 64 debounced nodes without advancing the clock.' },
+    'timed-capture-first': { sub: 'throttleFirst', desc: 'Capture an input write across 64 leading-edge throttled nodes inside cooldown.' },
+    'timed-capture-last': { sub: 'throttleLast', desc: 'Capture an input write across 64 trailing-edge throttled nodes before deadline.' },
+    'timed-capture-both': { sub: 'throttle (leading + trailing)', desc: 'Capture an input write across 64 leading+trailing throttled nodes.' },
+    'timed-admit-debounce': { sub: 'debounce', desc: 'Capture and advance the clock past quiet window across 64 debounced nodes.' },
+    'timed-admit-first': { sub: 'throttleFirst', desc: 'Capture and advance cooldown across 64 leading-edge throttled nodes.' },
+    'timed-admit-last': { sub: 'throttleLast', desc: 'Capture and advance deadline to admit across 64 trailing-edge throttled nodes.' },
+    'timed-admit-both': { sub: 'throttle (leading + trailing)', desc: 'Capture and advance deadline across 64 leading+trailing throttled nodes.' },
+    'control': { desc: 'Non-Ranvier process calibration workload (256-closure refill, sum, and array sort) used to detect noisy runners.' },
+  };
+
+  // Multi-row scenario matrices consolidating related sub-variants into one comparison card.
+  const MATRIX_SPECS = [
+    {
+      id: 'chain',
+      title: 'chain',
+      baselineScenario: 'chain',
+      desc: '4-memo linear chain (write head signal, read tail memo) — comparing standard memos, fused .map chains, split Phase-1 keys, and thread-affinity modes.',
+      members: ['chain', 'chain-map', 'chain-on', 'chain-affinity'],
+    },
+    {
+      id: 'cutoff',
+      title: 'cutoff',
+      baselineScenario: 'cutoff',
+      desc: 'Source equality cutoff: write an equal value to an observed signal so propagation stops before marking observers.',
+      members: ['cutoff', 'cutoff-steady'],
+    },
+    {
+      id: 'create',
+      title: 'create',
+      baselineScenario: 'create',
+      desc: 'Mount 1 root scope of 1,000 row signals and 1,000 effects (standard effect vs split createEffectOn).',
+      members: ['create', 'create-on'],
+    },
+    {
+      id: 'update',
+      title: 'update',
+      baselineScenario: 'update',
+      desc: 'Sparse row write: increment every 10th of 1,000 rows (100 writes/op) across standard and split effects.',
+      members: ['update', 'update-on'],
+    },
+    {
+      id: 'dispose',
+      title: 'dispose',
+      baselineScenario: 'dispose',
+      desc: 'Dispose 1 root scope of 1,000 reactive rows, unlinking observer edges and running cleanups.',
+      members: ['dispose', 'dispose-on'],
+    },
+    {
+      id: 'derive',
+      title: 'derive',
+      baselineScenario: 'derive-on',
+      desc: 'Derived equality cutoff: write a new source value whose derived key stays equal (split Phase-1 cutoff vs inline Effect body).',
+      members: ['derive-on', 'derive-effect'],
+    },
+    {
+      id: 'work',
+      title: 'work',
+      baselineScenario: 'work-status',
+      desc: 'Row & form effect workloads across 1,000 rows (90% vs 0% cutoff) and 125 8-field validated forms.',
+      members: ['work-status', 'work-value', 'work-form'],
+    },
+    {
+      id: 'editable',
+      title: 'editable',
+      baselineScenario: 'editable-edit',
+      desc: 'Editable<\'T> over 1,000 fields (100 writes/op): local override edit vs upstream seed update.',
+      members: ['editable-edit', 'editable-upstream'],
+    },
+    {
+      id: 'memotable',
+      title: 'memotable',
+      baselineScenario: 'memotable-hit',
+      desc: 'Bounded LRU MemoTable<\'K, \'V>: warm resident lookups, stamp-based cutoff across evicted slots, and dormant-slot churn.',
+      members: ['memotable-hit', 'memotable-evict-cutoff', 'memotable-churn'],
+    },
+    {
+      id: 'project',
+      title: 'project',
+      baselineScenario: 'project-edit',
+      desc: 'Keyed Projection over 1,000 rows: single-row edits, full key reversal, filter/sort/map chains, and key-churn delta readers.',
+      members: ['project-edit', 'project-reorder', 'project-chain', 'project-churn'],
+    },
+    {
+      id: 'keyed',
+      title: 'keyed',
+      baselineScenario: 'keyed-insert',
+      desc: '1,000-row keyed list reconciliation (fresh records, stable references, and memo-free rows vs Adaptive, DynamicData, and Solid).',
+      members: ['keyed-insert', 'keyed-remove', 'keyed-swap'],
+    },
+    {
+      id: 'app',
+      title: 'app',
+      baselineScenario: 'app-table',
+      desc: 'Application-shaped 1,000-row filter/sort table and master-detail selection workloads.',
+      members: ['app-table', 'app-detail'],
+    },
+    {
+      id: 'async',
+      title: 'async',
+      baselineScenario: 'async-resolve',
+      desc: 'Three-state async propagation through suspense and error boundaries.',
+      members: ['async-resolve', 'async-recover'],
+    },
+    {
+      id: 'stream-burst',
+      title: 'stream-burst',
+      baselineScenario: 'stream-burst-1',
+      desc: 'Deliver 1, 16, or 256 items per round into a stream fold vs batched/unbatched AsyncSource, R3, and System.Reactive.',
+      members: ['stream-burst-1', 'stream-burst-16', 'stream-burst-256'],
+    },
+    {
+      id: 'timed-capture',
+      title: 'timed-capture',
+      baselineScenario: 'timed-capture-debounce',
+      desc: 'Capture an input write across 64 timed nodes without advancing the clock (debounce and throttle modes).',
+      members: ['timed-capture-debounce', 'timed-capture-first', 'timed-capture-last', 'timed-capture-both'],
+    },
+    {
+      id: 'timed-admit',
+      title: 'timed-admit',
+      baselineScenario: 'timed-admit-debounce',
+      desc: 'Capture an input write and advance the clock past deadline across 64 timed nodes.',
+      members: ['timed-admit-debounce', 'timed-admit-first', 'timed-admit-last', 'timed-admit-both'],
+    },
+  ];
+
+  // Groups an ordered list of available scenario names into matrix descriptors.
+  function groupScenariosIntoMatrices(available) {
+    const remaining = new Set(available);
+    const matrices = [];
+    for (const spec of MATRIX_SPECS) {
+      const present = spec.members.filter(name => remaining.has(name));
+      if (!present.length) continue;
+      present.forEach(name => remaining.delete(name));
+      if (present.length === 1 && present[0] === spec.id) {
+        const single = present[0];
+        matrices.push({
+          id: single,
+          title: single,
+          baselineScenario: single,
+          desc: SCENARIO_INFO[single]?.desc || spec.desc,
+          members: [single],
+        });
+      } else {
+        matrices.push({ ...spec, members: present });
+      }
+    }
+    for (const single of [...remaining].sort()) {
+      matrices.push({
+        id: single,
+        title: single,
+        baselineScenario: single,
+        desc: SCENARIO_INFO[single]?.desc || '',
+        members: [single],
+      });
+    }
+    return matrices.sort((a, b) => a.title.localeCompare(b.title));
+  }
+
   const measurements = (commit, runtime, metric = 'instructions') => commit.Medians.filter(row => row.Leg === metrics[metric].leg
     && row.Runtime === runtime && row.Metric === metric && (row.Side === undefined || row.Side === 'head'));
-  // Medians below zero lie within measurement noise of zero and display as zero.
   const shown = value => Number.isFinite(value) ? Math.max(0, value) : null;
   const metricsFor = (commits, runtime) => Object.keys(metrics).filter(metric => commits.some(commit => measurements(commit, runtime, metric).length));
   const metricControl = (commits, runtime, current) => {
@@ -48,14 +302,11 @@
     .filter(row => row.Runtime === runtime && row.Scenario === scenario && row.Engine === engine)
     .map(row => `${row.Name} ${number(row.Value)}`).join(', ');
   const ranvierVersion = commit => (commit.Packages || []).find(pkg => pkg.Name === 'Ranvier')?.Version || null;
-  // The version of an engine's library recorded for a commit; null for Ranvier and for unrecorded libraries.
   const comparatorVersion = (commit, engine) => (commit?.Comparators || []).find(item => item.Name === family(engine))?.Version || null;
-  // The engine's name with its library version after the library, as in `Fable.Ripple 1.0.0-beta.8 (selector)`.
   const versioned = (commit, engine) => {
     const version = comparatorVersion(commit, engine);
     return version ? `${family(engine)} ${version}${engine.slice(family(engine).length)}` : engine;
   };
-  // The comparator version change at `commit`, after `previous`, for the engine's library: `{ from, to }`, or null.
   const comparatorChange = (previous, commit, engine) => {
     const from = comparatorVersion(previous, engine);
     const to = comparatorVersion(commit, engine);
@@ -64,7 +315,6 @@
   const toolchainFor = (commit, runtime) => (commit?.Toolchain || [])
     .filter(item => runtime === 'dotnet' ? item.Name === '.NET' : item.Name !== '.NET')
     .map(item => `${item.Name} ${item.Version}`);
-  // Scoped acceptance entries matching the selected runtime, scenario, engine, leg and metric.
   const acceptedFor = (commit, runtime, scenario, engine, metric = 'instructions') => (commit?.Accepted || [])
     .filter(row => row.Runtime === runtime
       && row.Scenario === scenario
@@ -74,7 +324,6 @@
 
   const defaultFromChoice = commits => commits.length > DEFAULT_WINDOW ? `last:${DEFAULT_WINDOW}` : 'all';
 
-  // Distinct Ranvier package version transitions ordered from newest to oldest.
   function versionTransitions(commits) {
     const seen = new Set();
     const list = [];
@@ -87,7 +336,6 @@
     return list.reverse();
   }
 
-  // The first commit of each recorded comparator version, ordered from newest to oldest.
   function comparatorTransitions(commits) {
     const latest = new Map();
     const list = [];
@@ -101,7 +349,6 @@
     return list.reverse();
   }
 
-  // Resolves a From selector value, count shorthand, version tag, or SHA prefix into a window anchor.
   function resolveFrom(commits, rawChoice) {
     const raw = typeof rawChoice === 'string' ? rawChoice.trim() : '';
     if (raw === 'all') return { choice: 'all', index: 0 };
@@ -139,7 +386,10 @@
     catch { return null; }
   };
 
-  // Synchronizes ?from= in the query string while preserving unrelated parameters and hash.
+  function initialFromChoice(shared) {
+    return urlFromChoice() ?? shared?.from ?? loadPrefs().from ?? undefined;
+  }
+
   function syncUrlFrom(choice, commits) {
     if (typeof history?.replaceState !== 'function') return;
     try {
@@ -209,25 +459,48 @@
     wrapper.append(element('span', {}, 'From'), select);
     return { wrapper, select, resolved };
   }
+
+  function buildExplainer(initialMetric) {
+    const details = element('details', { class: 'rv-perf-explainer' });
+    const summary = element('summary');
+    const summaryText = element('span');
+    const hint = element('span', { class: 'rv-perf-explainer-hint' }, 'All 5 measures ▾');
+    summary.append(summaryText, hint);
+    const grid = element('div', { class: 'rv-perf-explainer-grid' });
+    for (const [, info] of Object.entries(metrics)) {
+      const item = element('div', { class: 'rv-perf-explainer-item' });
+      item.append(element('strong', {}, `${info.label} (${info.unit})`), document.createTextNode(info.explain));
+      grid.append(item);
+    }
+    details.append(summary, grid);
+    const setMetric = key => {
+      const info = metrics[key] || metrics.instructions;
+      summaryText.replaceChildren(element('strong', {}, `${info.label}: `), document.createTextNode(info.explain));
+    };
+    setMetric(initialMetric);
+    return { element: details, setMetric };
+  }
+
   function makeSvg(label, height) {
     const svg = svgElement('svg', { viewBox: `0 0 640 ${height}`, role: 'group', 'aria-label': label });
     svg.append(svgElement('title', {}, label));
     return svg;
   }
-  function engineToggle(engine, hidden, update) {
+  function engineToggle(engine, hidden, onToggle) {
     const button = element('button', { type: 'button', class: 'rv-perf-engine', 'data-focus-key': JSON.stringify(['engine', engine]), 'aria-pressed': String(!hidden.has(engine)) });
     button.style.setProperty('--engine', colour(engine));
     button.append(element('i', { 'aria-hidden': 'true' }), document.createTextNode(engine));
     button.addEventListener('click', () => {
       hidden.has(engine) ? hidden.delete(engine) : hidden.add(engine);
-      update();
+      onToggle();
     });
     return button;
   }
   function inspectable(node, message, output) {
     node.setAttribute('tabindex', '0');
     node.setAttribute('aria-label', message);
-    node.append(svgElement('title', {}, message));
+    if (node.namespaceURI === NS) node.append(svgElement('title', {}, message));
+    else node.setAttribute('title', message);
     node.addEventListener('pointerenter', () => { output.textContent = message; });
     node.addEventListener('pointerdown', () => { output.textContent = message; });
     node.addEventListener('focus', () => { output.textContent = message; });
@@ -246,7 +519,9 @@
     else span.textContent = text;
     container.append(span);
   }
-  function comparison(scenario, rows, relative, output, baselineValue, metric = 'instructions', counters = () => '', label = engine => engine) {
+
+  // Classic SVG bar chart retained for [data-perf-history] single-scenario bottom detail.
+  function comparisonSvgPanel(scenario, rows, relative, output, baselineValue, metric = 'instructions', counters = () => '', label = engine => engine) {
     const panel = element('section', { class: 'rv-perf-panel' });
     const header = element('header');
     const sorted = [...rows].sort((a, b) => rank(a.Engine) - rank(b.Engine) || a.Engine.localeCompare(b.Engine));
@@ -255,6 +530,7 @@
     const unit = metrics[metric].unit;
     header.append(element('h4', {}, scenario), element('span', {}, relativeAvailable ? 'Ranvier = 1×' : unit));
     panel.append(header);
+    if (SCENARIO_INFO[scenario]?.desc) panel.append(element('p', { class: 'rv-perf-desc' }, SCENARIO_INFO[scenario].desc));
     if (relative && !relativeAvailable) panel.append(element('p', { class: 'rv-perf-note' }, 'Ranvier reference unavailable; showing absolute values.'));
     const max = Math.max(Number.MIN_VALUE, ...sorted.map(row => shown(row.Value) ?? 0));
     const svg = makeSvg(`${scenario}: ${metrics[metric].label.toLowerCase()} per operation by library`, 20 + sorted.length * 55);
@@ -278,44 +554,250 @@
     return panel;
   }
 
+  // Builds a compact accessible inline sparkline + net delta pill across `seriesValues` up to `selectedIndex`.
+  function buildMiniSparkline({ scenario, engineLabel, engineColour, seriesValues, windowCommits, selectedIndex, unit, onOpenTrends }) {
+    const slice = seriesValues.slice(0, selectedIndex + 1);
+    const recorded = slice.map((value, index) => ({ value, index })).filter(item => item.value !== null);
+    if (recorded.length < 2) return null;
+
+    const first = recorded[0];
+    const last = recorded.at(-1);
+    const low = Math.min(...recorded.map(p => p.value));
+    const high = Math.max(...recorded.map(p => p.value));
+    const span = high - low;
+    const w = 68, h = 20, padX = 3, padY = 3;
+    const x = idx => slice.length <= 1 ? w / 2 : padX + idx / (slice.length - 1) * (w - padX * 2);
+    const y = val => span <= 0 ? h / 2 : (h - padY) - (val - low) / span * (h - padY * 2);
+
+    const svg = svgElement('svg', { viewBox: `0 0 ${w} ${h}`, class: 'rv-perf-mini-spark', 'aria-hidden': 'true' });
+    // Baseline reference line at first recorded value in window.
+    const baseY = y(first.value);
+    svg.append(svgElement('line', { x1: padX, x2: w - padX, y1: baseY, y2: baseY, stroke: 'currentColor', 'stroke-opacity': '0.22', 'stroke-width': '1', 'stroke-dasharray': '2 2' }));
+
+    let d = '', connected = false;
+    slice.forEach((val, idx) => {
+      if (val === null) { connected = false; return; }
+      d += `${connected ? 'L' : 'M'}${x(idx).toFixed(1)},${y(val).toFixed(1)} `;
+      connected = true;
+    });
+    svg.append(svgElement('path', { d: d.trim(), fill: 'none', stroke: engineColour, 'stroke-width': '1.65', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    svg.append(svgElement('circle', { cx: x(last.index).toFixed(1), cy: y(last.value).toFixed(1), r: '2.4', fill: engineColour }));
+
+    let deltaText = '±0.0%';
+    let deltaCls = 'rv-perf-mini-delta';
+    if (first.value >= 1) {
+      const pct = (last.value / first.value - 1) * 100;
+      const rounded = Math.round(pct * 10) / 10;
+      deltaText = percent(pct);
+      if (rounded <= -SIGNIFICANT_PCT) deltaCls += ' is-improved';
+      else if (rounded >= SIGNIFICANT_PCT) deltaCls += ' is-regressed';
+    } else if (number(last.value) !== number(first.value)) {
+      const diff = last.value - first.value;
+      deltaText = `${diff > 0 ? '+' : '−'}${number(Math.abs(diff))}`;
+    }
+
+    const summary = `${scenario} · ${engineLabel}: ${number(first.value)} → ${number(last.value)} ${unit} (${deltaText} from ${short(windowCommits[first.index])} to ${short(windowCommits[last.index])})`;
+    const deltaSpan = element('span', { class: deltaCls }, deltaText);
+
+    if (onOpenTrends) {
+      const btn = element('button', {
+        type: 'button',
+        class: 'rv-perf-mini-btn',
+        title: `${summary} — click to open full commit trend`,
+        'aria-label': `${summary}. Open commit trend`,
+      });
+      btn.append(svg, deltaSpan);
+      btn.addEventListener('click', event => {
+        event.stopPropagation();
+        onOpenTrends(scenario);
+      });
+      return { node: btn, summary };
+    }
+
+    const wrap = element('span', { class: 'rv-perf-mini-btn', role: 'img', 'aria-label': summary, title: summary });
+    wrap.append(svg, deltaSpan);
+    return { node: wrap, summary };
+  }
+
+  // Renders a Scenario Matrix card combining sub-rows, library bars/ratios, and inline trend sparklines.
+  function renderMatrixCard({ matrix, selected, selectedIndex, windowCommits, windowPerCommit, selectedRows, visibleRows, relative, metric, runtime, output, onOpenTrends }) {
+    const unit = metrics[metric].unit;
+    const panel = element('section', { class: 'rv-perf-panel rv-perf-matrix' });
+    const header = element('header', { class: 'rv-perf-matrix-head' });
+
+    const baseRow = selectedRows.find(r => r.Scenario === matrix.baselineScenario && r.Engine === 'Ranvier')
+      || selectedRows.find(r => matrix.members.includes(r.Scenario) && r.Engine === 'Ranvier')
+      || selectedRows.find(r => matrix.members.includes(r.Scenario) && family(r.Engine) === 'Ranvier');
+    const matrixBaseline = shown(baseRow?.Value);
+    const relativeAvailable = relative && matrixBaseline > 0;
+    const refLabel = relativeAvailable
+      ? `${baseRow.Scenario === matrix.title ? 'Ranvier' : `${baseRow.Scenario} · ${baseRow.Engine}`} = 1×`
+      : `${unit} · sparkline since ${short(windowCommits[0])}`;
+
+    header.append(element('h4', {}, matrix.title), element('span', { class: 'rv-perf-matrix-unit' }, refLabel));
+    panel.append(header);
+    if (matrix.desc) panel.append(element('p', { class: 'rv-perf-desc' }, matrix.desc));
+    if (relative && !relativeAvailable) panel.append(element('p', { class: 'rv-perf-note' }, 'Ranvier reference unavailable; showing per-operation values.'));
+
+    const multiSubrows = matrix.members.length > 1;
+    let renderedAny = false;
+
+    for (const scenario of matrix.members) {
+      const subRows = visibleRows
+        .filter(row => row.Scenario === scenario)
+        .sort((a, b) => rank(a.Engine) - rank(b.Engine) || a.Engine.localeCompare(b.Engine));
+      if (!subRows.length) continue;
+      renderedAny = true;
+
+      const subBlock = element('div', { class: 'rv-perf-subrow' });
+      if (multiSubrows) {
+        const subHead = element('div', { class: 'rv-perf-subrow-head' });
+        subHead.append(element('span', { class: 'rv-perf-subrow-code' }, scenario));
+        const info = SCENARIO_INFO[scenario];
+        if (info?.sub || info?.desc) {
+          subHead.append(element('span', { class: 'rv-perf-subrow-note' }, info.sub ? `${info.sub} — ${info.desc}` : info.desc));
+        }
+        subBlock.append(subHead);
+      }
+
+      const localMax = Math.max(Number.MIN_VALUE, ...subRows.map(row => shown(row.Value) ?? 0));
+      const rowsList = element('div', { class: 'rv-perf-rows' });
+
+      for (const row of subRows) {
+        const amount = shown(row.Value);
+        const valid = amount !== null;
+        const engineLabel = versioned(selected, row.Engine);
+        const engineColor = colour(row.Engine);
+
+        const seriesValues = windowPerCommit.map(list => shown(list.find(r => r.Scenario === scenario && r.Engine === row.Engine)?.Value));
+        const spark = buildMiniSparkline({
+          scenario,
+          engineLabel,
+          engineColour: engineColor,
+          seriesValues,
+          windowCommits,
+          selectedIndex,
+          unit,
+          onOpenTrends,
+        });
+
+        const rowEl = element('div', {
+          class: spark ? 'rv-perf-row' : 'rv-perf-row rv-perf-row--no-trend',
+          role: 'group',
+          'data-focus-key': JSON.stringify(['bar', scenario, row.Engine]),
+        });
+        rowEl.style.setProperty('--engine', engineColor);
+
+        const engCell = element('div', { class: 'rv-perf-row-engine' });
+        engCell.append(
+          element('span', { class: 'rv-perf-swatch', 'aria-hidden': 'true' }),
+          element('span', { class: 'rv-perf-svg-label' }, engineLabel),
+        );
+
+        const barWrap = element('div', { class: 'rv-perf-row-barwrap' });
+        const track = element('div', { class: 'rv-perf-bar-track', 'aria-hidden': 'true' });
+        const fill = element('div', { class: 'rv-perf-bar-fill' });
+        if (valid && localMax > 0) {
+          const pct = Math.min(100, Math.max(0, (amount / localMax) * 100));
+          fill.style.setProperty('--bar-pct', `${pct.toFixed(2)}%`);
+          fill.style.setProperty('--bar-min', amount > 0 ? '2px' : '0px');
+        }
+        track.append(fill);
+
+        const valCell = element('span', { class: 'rv-perf-row-val' });
+        if (!valid) {
+          valCell.textContent = 'unavailable';
+        } else if (relativeAvailable) {
+          valCell.append(document.createTextNode(`${ratio(amount / matrixBaseline)}×`), element('small', {}, number(amount)));
+        } else {
+          valCell.append(document.createTextNode(number(amount)));
+          if (matrixBaseline > 0) valCell.append(element('small', {}, `${ratio(amount / matrixBaseline)}×`));
+        }
+        barWrap.append(track, valCell);
+        rowEl.append(engCell, barWrap);
+
+        if (spark) {
+          const trendCell = element('div', { class: 'rv-perf-row-trend' });
+          trendCell.append(spark.node);
+          rowEl.append(trendCell);
+        }
+
+        const range = valid && processRange(row) ? ` (${processRange(row)})` : '';
+        const libCounters = countersFor(selected, runtime, scenario, row.Engine);
+        const bytesRow = metric !== 'bytes'
+          ? selected.Medians.find(m => m.Runtime === runtime && m.Scenario === scenario && m.Engine === row.Engine && m.Metric === 'bytes' && (m.Side === undefined || m.Side === 'head'))
+          : null;
+        const allocNote = bytesRow && Number.isFinite(bytesRow.Value) ? ` · ${number(shown(bytesRow.Value))} B/op` : '';
+        const message = `${scenario} · ${engineLabel}: ${valid ? `${number(amount)} ${unit}${range}` : 'measurement unavailable'}${matrixBaseline > 0 && valid ? ` · ${ratio(amount / matrixBaseline)}× reference` : ''}${allocNote}${libCounters ? ` · ${libCounters}` : ''}`;
+        inspectable(rowEl, message, output);
+        rowsList.append(rowEl);
+      }
+
+      subBlock.append(rowsList);
+      panel.append(subBlock);
+    }
+
+    return renderedAny ? panel : null;
+  }
+
+  function resolveInitialCommitSha(windowCommits, shared) {
+    const candidate = shared?.commit ?? loadPrefs().commit ?? null;
+    if (candidate && windowCommits.some(c => c.Commit === candidate)) return candidate;
+    return windowCommits.at(-1).Commit;
+  }
+
+  // Primary comparison view (also serves [data-perf-history] when `isHistory` is true).
   function mount(root, commits, shared) {
     const isHistory = root.hasAttribute('data-perf-history');
     const group = (root.dataset.perfGroup || '').split(',').filter(Boolean);
-    const hidden = new Set();
-    let selectedCommitSha = commits.at(-1).Commit;
+    const prefs = loadPrefs();
     root.className = 'rv-perf';
     root.replaceChildren();
+
     const heading = element('div', { class: 'rv-perf-heading' });
-    heading.append(element('p', { class: 'rv-perf-eyebrow' }, isHistory ? 'Across commits' : 'Library comparison'));
+    heading.append(element('p', { class: 'rv-perf-eyebrow' }, isHistory ? 'Across commits' : 'Library comparison & trends'));
     const title = element('h3', {}, isHistory ? 'Instructions over time' : 'Instructions by library');
     heading.append(title);
+
     const controls = element('div', { class: 'rv-perf-controls' });
     const runtimes = [...new Set(commits.flatMap(commit => commit.Medians.filter(row => row.Leg === 'arm64-counters' && row.Metric === 'instructions').map(row => row.Runtime)))].sort();
     if (!runtimes.length) throw new Error('No instruction measurements are available yet.');
-    const runtime = selectControl('Runtime', runtimes.map(key => [key, names[key] || key]), runtimes.includes(shared?.runtime) ? shared.runtime : runtimes.includes('dotnet') ? 'dotnet' : runtimes[0]);
-    const from = isHistory ? fromControl(commits, shared?.from ?? urlFromChoice()) : null;
-    const commit = selectControl('Commit', commits.map(item => [item.Commit, `${short(item)} · ${item.Subject}`]), selectedCommitSha);
-    let metric = metricControl(commits, runtime.select.value, shared?.metric || 'instructions');
+    const initialRuntime = [shared?.runtime, prefs.runtime, 'dotnet', runtimes[0]].find(r => r && runtimes.includes(r));
+    const runtime = selectControl('Runtime', runtimes.map(key => [key, names[key] || key]), initialRuntime);
+    let hidden = loadHiddenSet(runtime.select.value);
+
+    const from = fromControl(commits, initialFromChoice(shared));
+    const initialWindow = commits.slice(from.resolved.index);
+    let selectedCommitSha = resolveInitialCommitSha(initialWindow, shared);
+    const commit = selectControl('Commit', initialWindow.map(item => [item.Commit, `${short(item)} · ${item.Subject}`]), selectedCommitSha);
+    let metric = metricControl(commits, runtime.select.value, shared?.metric || prefs.metric || 'instructions');
+
+    const initialMode = isHistory
+      ? (['change', 'absolute', 'relative'].includes(prefs.historyValues) ? prefs.historyValues : 'absolute')
+      : (['absolute', 'relative'].includes(prefs.compareValues) ? prefs.compareValues : 'absolute');
     const mode = isHistory
-      ? selectControl('Values', [['change', 'Change since From'], ['absolute', 'Per operation'], ['relative', 'Relative to Ranvier']], 'absolute')
-      : selectControl('Values', [['absolute', 'Per operation'], ['relative', 'Relative to Ranvier']], 'absolute');
-    if (isHistory) controls.append(runtime.wrapper, metric.wrapper, from.wrapper, commit.wrapper, mode.wrapper);
-    else controls.append(runtime.wrapper, metric.wrapper, commit.wrapper, mode.wrapper);
-    const search = element('input', { type: 'search', placeholder: 'Find a scenario…', 'aria-label': 'Find a scenario', class: 'rv-perf-search' });
-    const scenario = selectControl('Scenario', [], '');
+      ? selectControl('Values', [['change', 'Change since From'], ['absolute', 'Per operation'], ['relative', 'Relative to Ranvier']], initialMode)
+      : selectControl('Values', [['absolute', 'Per operation'], ['relative', 'Relative to Ranvier']], initialMode);
+
+    controls.append(runtime.wrapper, metric.wrapper, from.wrapper, commit.wrapper, mode.wrapper);
+    const search = element('input', { type: 'search', placeholder: 'Filter scenarios or sub-rows…', 'aria-label': 'Find a scenario', class: 'rv-perf-search' });
+    const scenario = selectControl('Scenario', [], prefs.scenario || '');
     controls.append(isHistory ? scenario.wrapper : search);
+
+    const explainer = buildExplainer(metric.select.value);
     const legend = element('div', { class: 'rv-perf-legend', 'aria-label': 'Visible libraries' });
     const provenance = element('div', { class: 'rv-perf-provenance' });
-    const body = element('div', { class: isHistory ? 'rv-perf-trend' : 'rv-perf-panels' });
-    const detail = element('p', { class: 'rv-perf-inspect', role: 'status', 'aria-live': 'polite' }, 'Point to a bar or focus it to inspect the measurement.');
-    root.append(heading, controls, legend, provenance, body, detail);
+    const body = element('div', { class: isHistory ? 'rv-perf-trend' : 'rv-perf-panels rv-perf-panels--matrices' });
+    const detail = element('p', { class: 'rv-perf-inspect', role: 'status', 'aria-live': 'polite' }, 'Point to a row or focus it to inspect exact values, process spread, allocations, and library counters.');
+    root.append(heading, controls, explainer.element, legend, provenance, body, detail);
+
     let previousRuntime = runtime.select.value;
     let fromChangedByUser = false;
 
     function update() {
       const focusedKey = root.contains(document.activeElement) ? document.activeElement.getAttribute('data-focus-key') : null;
       if (previousRuntime !== runtime.select.value) {
-        hidden.clear();
+        hidden = loadHiddenSet(runtime.select.value);
         const next = metricControl(commits, runtime.select.value, metric.select.value);
         metric.wrapper.replaceWith(next.wrapper);
         metric = next;
@@ -323,66 +805,68 @@
       }
       previousRuntime = runtime.select.value;
       const measure = metric.select.value;
-      title.textContent = `${metrics[measure].title} ${isHistory ? 'over time' : 'by library'}`;
+      explainer.setMetric(measure);
+      title.textContent = `${metrics[measure].title} ${isHistory ? 'over time' : 'by library & commit trend'}`;
 
-      let windowCommits = commits;
-      let fromChoice = 'all';
-      if (isHistory) {
-        const resolved = resolveFrom(commits, from.select.value);
-        fromChoice = resolved.choice;
-        from.select.value = fromChoice;
-        windowCommits = commits.slice(resolved.index);
-        commit.select.replaceChildren(...windowCommits.map(item => element('option', { value: item.Commit }, `${short(item)} · ${item.Subject}`)));
-        if (!windowCommits.some(item => item.Commit === selectedCommitSha)) selectedCommitSha = windowCommits.at(-1).Commit;
-        commit.select.value = selectedCommitSha;
-      } else {
-        selectedCommitSha = commit.select.value;
-      }
+      const resolved = resolveFrom(commits, from.select.value);
+      const fromChoice = resolved.choice;
+      from.select.value = fromChoice;
+      const windowCommits = commits.slice(resolved.index);
+      commit.select.replaceChildren(...windowCommits.map(item => element('option', { value: item.Commit }, `${short(item)} · ${item.Subject}`)));
+      if (!windowCommits.some(item => item.Commit === selectedCommitSha)) selectedCommitSha = windowCommits.at(-1).Commit;
+      commit.select.value = selectedCommitSha;
 
       const selectedWindowIndex = Math.max(0, windowCommits.findIndex(item => item.Commit === selectedCommitSha));
       const selected = windowCommits[selectedWindowIndex] || commits.at(-1);
-      const rows = measurements(selected, runtime.select.value, measure);
-      const allRows = isHistory ? windowCommits.flatMap(item => measurements(item, runtime.select.value, measure)) : rows;
+      const windowPerCommit = windowCommits.map(item => measurements(item, runtime.select.value, measure));
+      const rows = windowPerCommit[selectedWindowIndex] || [];
+      const allRows = windowPerCommit.flat();
       const engines = enginesIn(allRows);
-      const families = [...new Set(engines.map(family))];
-      if (JSON.stringify(families) !== legend.dataset.families) {
-        legend.replaceChildren(...families.map(engine => engineToggle(engine, hidden, update)));
-        legend.dataset.families = JSON.stringify(families);
+      const engineFamilies = [...new Set(engines.map(family))];
+
+      if (JSON.stringify(engineFamilies) !== legend.dataset.families) {
+        legend.replaceChildren(...engineFamilies.map(engine => engineToggle(engine, hidden, () => {
+          saveHiddenSet(runtime.select.value, hidden);
+          update();
+        })));
+        legend.dataset.families = JSON.stringify(engineFamilies);
       }
-      [...legend.children].forEach((button, index) => button.setAttribute('aria-pressed', String(!hidden.has(families[index]))));
+      [...legend.children].forEach((button, index) => button.setAttribute('aria-pressed', String(!hidden.has(engineFamilies[index]))));
 
       provenance.replaceChildren(commitLink(selected), document.createTextNode(` · ${fullDate(selected)} · ${selected.Subject}`));
-      const versions = [...families.filter(name => comparatorVersion(selected, name)).map(name => versioned(selected, name)), ...toolchainFor(selected, runtime.select.value)];
+      const versions = [...engineFamilies.filter(name => comparatorVersion(selected, name)).map(name => versioned(selected, name)), ...toolchainFor(selected, runtime.select.value)];
       if (versions.length) provenance.append(document.createTextNode(` · ${versions.join(' · ')}`));
-      if (isHistory) {
-        if (windowCommits.length < commits.length) provenance.append(document.createTextNode(` · Window: ${windowCommits.length} of ${commits.length} commits (from `), commitLink(windowCommits[0]), document.createTextNode(')'));
-        if (selectedWindowIndex > 0) {
-          const anchorButton = element('button', { type: 'button', class: 'rv-perf-action' }, `Start from ${short(selected)}`);
-          anchorButton.addEventListener('click', () => {
-            from.select.value = selected.Commit;
-            fromChangedByUser = true;
-            update();
-          });
-          provenance.append(document.createTextNode(' · '), anchorButton);
-        }
-        if (fromChoice !== defaultFromChoice(commits)) {
-          const resetButton = element('button', { type: 'button', class: 'rv-perf-action' }, 'Reset window');
-          resetButton.addEventListener('click', () => {
-            from.select.value = defaultFromChoice(commits);
-            fromChangedByUser = true;
-            update();
-          });
-          provenance.append(document.createTextNode(' · '), resetButton);
-        }
+      if (windowCommits.length < commits.length) {
+        provenance.append(document.createTextNode(` · Window: ${windowCommits.length} of ${commits.length} commits (from `), commitLink(windowCommits[0]), document.createTextNode(')'));
+      }
+      if (selectedWindowIndex > 0) {
+        const anchorButton = element('button', { type: 'button', class: 'rv-perf-action' }, `Start from ${short(selected)}`);
+        anchorButton.addEventListener('click', () => {
+          from.select.value = selected.Commit;
+          fromChangedByUser = true;
+          update();
+        });
+        provenance.append(document.createTextNode(' · '), anchorButton);
+      }
+      if (fromChoice !== defaultFromChoice(commits)) {
+        const resetButton = element('button', { type: 'button', class: 'rv-perf-action' }, 'Reset window');
+        resetButton.addEventListener('click', () => {
+          from.select.value = defaultFromChoice(commits);
+          selectedCommitSha = commits.at(-1).Commit;
+          fromChangedByUser = true;
+          update();
+        });
+        provenance.append(document.createTextNode(' · '), resetButton);
       }
 
       const available = [...new Set(allRows.map(row => row.Scenario))].filter(name => !group.length || group.some(prefix => name.startsWith(prefix))).sort();
-      const currentScenario = scenario.select.value;
+      const currentScenario = scenario.select.value || prefs.scenario;
       scenario.select.replaceChildren(...available.map(name => element('option', { value: name }, name)));
       scenario.select.value = available.includes(currentScenario) ? currentScenario : available.includes('create') ? 'create' : available[0] || '';
       body.replaceChildren();
       const visible = rows.filter(row => !hidden.has(family(row.Engine)));
       const counters = name => engine => countersFor(selected, runtime.select.value, name, engine);
+
       if (isHistory) {
         renderTrend(body, windowCommits, runtime.select.value, measure, scenario.select.value, engines.filter(engine => !hidden.has(family(engine))), mode.select.value, detail, selectedWindowIndex, index => {
           selectedCommitSha = windowCommits[index].Commit;
@@ -390,51 +874,303 @@
           update();
         });
         const current = visible.filter(row => row.Scenario === scenario.select.value);
-        if (current.length) body.append(comparison(scenario.select.value, current, mode.select.value === 'relative', detail, rows.find(row => row.Scenario === scenario.select.value && row.Engine === 'Ranvier')?.Value, measure, counters(scenario.select.value), engine => versioned(selected, engine)));
+        if (current.length) body.append(comparisonSvgPanel(scenario.select.value, current, mode.select.value === 'relative', detail, rows.find(row => row.Scenario === scenario.select.value && row.Engine === 'Ranvier')?.Value, measure, counters(scenario.select.value), engine => versioned(selected, engine)));
       } else {
-        for (const name of available.filter(name => name.toLowerCase().includes(search.value.trim().toLowerCase()))) {
-          const matching = visible.filter(row => row.Scenario === name);
-          if (matching.length) body.append(comparison(name, matching, mode.select.value === 'relative', detail, rows.find(row => row.Scenario === name && row.Engine === 'Ranvier')?.Value, measure, counters(name), engine => versioned(selected, engine)));
+        const query = search.value.trim().toLowerCase();
+        const matrices = groupScenariosIntoMatrices(available);
+        for (const matrix of matrices) {
+          const matchesQuery = !query
+            || matrix.title.toLowerCase().includes(query)
+            || matrix.desc.toLowerCase().includes(query)
+            || matrix.members.some(m => m.toLowerCase().includes(query) || (SCENARIO_INFO[m]?.desc || '').toLowerCase().includes(query));
+          if (!matchesQuery) continue;
+          const card = renderMatrixCard({
+            matrix,
+            selected,
+            selectedIndex: selectedWindowIndex,
+            windowCommits,
+            windowPerCommit,
+            selectedRows: rows,
+            visibleRows: visible,
+            relative: mode.select.value === 'relative',
+            metric: measure,
+            runtime: runtime.select.value,
+            output: detail,
+            onOpenTrends: shared?.openTrends || null,
+          });
+          if (card) body.append(card);
         }
       }
+
       if (!body.children.length) body.append(element('p', { class: 'rv-perf-empty' }, 'No matching measurements. Adjust the filters or show a library.'));
-      detail.textContent = 'Hover or focus a mark for exact values. Each comparison panel scales from zero to its largest value.';
+      detail.textContent = 'Hover or focus a row for exact values, process ranges, allocations, and library counters. Click any inline sparkline to inspect its full commit history.';
       if (focusedKey) [...root.querySelectorAll('[data-focus-key]')].find(node => node.getAttribute('data-focus-key') === focusedKey)?.focus({ preventScroll: true });
+
+      const persistedCommit = selectedCommitSha === windowCommits.at(-1).Commit ? null : selectedCommitSha;
       if (shared) {
         shared.runtime = runtime.select.value;
-        shared.metric = metric.select.value;
-        if (isHistory) shared.from = fromChoice;
+        shared.metric = measure;
+        shared.from = fromChoice;
+        shared.commit = persistedCommit;
       }
-      if (isHistory && fromChangedByUser) syncUrlFrom(fromChoice, commits);
+      savePrefs({
+        runtime: runtime.select.value,
+        metric: measure,
+        from: fromChoice,
+        commit: persistedCommit,
+        ...(isHistory ? { historyValues: mode.select.value, scenario: scenario.select.value } : { compareValues: mode.select.value }),
+      });
+      if (fromChangedByUser) syncUrlFrom(fromChoice, commits);
     }
 
     commit.select.addEventListener('change', () => {
       selectedCommitSha = commit.select.value;
       update();
     });
-    if (isHistory) from.select.addEventListener('change', () => {
+    from.select.addEventListener('change', () => {
       fromChangedByUser = true;
       update();
     });
     for (const control of [runtime.select, metric.select, mode.select, scenario.select]) control.addEventListener('change', update);
     search.addEventListener('input', update);
     update();
+
     return {
-      // Adopts shared runtime, metric, and From window when another view updated them.
       sync() {
         if (!shared) return;
-        const fromChanged = isHistory && shared.from && shared.from !== from.select.value;
-        if (shared.runtime === runtime.select.value && shared.metric === metric.select.value && !fromChanged) return;
-        if (shared.runtime && shared.runtime !== runtime.select.value) {
-          hidden.clear();
-          runtime.select.value = shared.runtime;
+        const nextRuntime = shared.runtime || runtime.select.value;
+        const nextMetric = shared.metric || metric.select.value;
+        const resolvedFrom = shared.from ? resolveFrom(commits, shared.from).choice : from.select.value;
+        const windowCommits = commits.slice(resolveFrom(commits, resolvedFrom).index);
+        const nextCommit = shared.commit && windowCommits.some(c => c.Commit === shared.commit) ? shared.commit : windowCommits.at(-1).Commit;
+        if (nextRuntime === runtime.select.value && nextMetric === metric.select.value && resolvedFrom === from.select.value && nextCommit === selectedCommitSha) return;
+        if (nextRuntime !== runtime.select.value && runtimes.includes(nextRuntime)) {
+          runtime.select.value = nextRuntime;
+          hidden = loadHiddenSet(nextRuntime);
         }
         previousRuntime = runtime.select.value;
-        const next = metricControl(commits, runtime.select.value, shared.metric || metric.select.value);
+        const next = metricControl(commits, runtime.select.value, nextMetric);
         metric.wrapper.replaceWith(next.wrapper);
         metric = next;
         metric.select.addEventListener('change', update);
-        if (fromChanged) from.select.value = resolveFrom(commits, shared.from).choice;
+        from.select.value = resolvedFrom;
+        selectedCommitSha = nextCommit;
+        update();
+      },
+    };
+  }
+
+  // Dynamically derived live data table view replacing static hardcoded BenchmarkDotNet / SHA snapshots.
+  function mountTable(root, commits, shared) {
+    const group = (root.dataset.perfGroup || '').split(',').filter(Boolean);
+    const prefs = loadPrefs();
+    root.className = 'rv-perf';
+    root.replaceChildren();
+
+    const heading = element('div', { class: 'rv-perf-heading' });
+    heading.append(element('p', { class: 'rv-perf-eyebrow' }, 'Live recorded measurements'), element('h3', {}, 'Scenario summary table'));
+
+    const controls = element('div', { class: 'rv-perf-controls' });
+    const runtimes = [...new Set(commits.flatMap(commit => commit.Medians.filter(row => row.Leg === 'arm64-counters' && row.Metric === 'instructions').map(row => row.Runtime)))].sort();
+    if (!runtimes.length) throw new Error('No measurements are available yet.');
+    const initialRuntime = [shared?.runtime, prefs.runtime, 'dotnet', runtimes[0]].find(r => r && runtimes.includes(r));
+    const runtime = selectControl('Runtime', runtimes.map(key => [key, names[key] || key]), initialRuntime);
+    let hidden = loadHiddenSet(runtime.select.value);
+
+    const from = fromControl(commits, initialFromChoice(shared));
+    const initialWindow = commits.slice(from.resolved.index);
+    let selectedCommitSha = resolveInitialCommitSha(initialWindow, shared);
+    const commit = selectControl('Commit', initialWindow.map(item => [item.Commit, `${short(item)} · ${item.Subject}`]), selectedCommitSha);
+    const search = element('input', { type: 'search', placeholder: 'Filter scenarios or libraries…', 'aria-label': 'Find a scenario', class: 'rv-perf-search' });
+    controls.append(runtime.wrapper, from.wrapper, commit.wrapper, search);
+
+    const explainer = buildExplainer('instructions');
+    const legend = element('div', { class: 'rv-perf-legend', 'aria-label': 'Visible libraries' });
+    const provenance = element('div', { class: 'rv-perf-provenance' });
+    const tableWrap = element('div', { class: 'rv-perf-table-wrap' });
+    root.append(heading, controls, explainer.element, legend, provenance, tableWrap);
+
+    let previousRuntime = runtime.select.value;
+    let fromChangedByUser = false;
+
+    function update() {
+      if (previousRuntime !== runtime.select.value) {
+        hidden = loadHiddenSet(runtime.select.value);
+      }
+      previousRuntime = runtime.select.value;
+      const rt = runtime.select.value;
+
+      const resolved = resolveFrom(commits, from.select.value);
+      const fromChoice = resolved.choice;
+      from.select.value = fromChoice;
+      const windowCommits = commits.slice(resolved.index);
+      commit.select.replaceChildren(...windowCommits.map(item => element('option', { value: item.Commit }, `${short(item)} · ${item.Subject}`)));
+      if (!windowCommits.some(item => item.Commit === selectedCommitSha)) selectedCommitSha = windowCommits.at(-1).Commit;
+      commit.select.value = selectedCommitSha;
+
+      const selectedIndex = Math.max(0, windowCommits.findIndex(item => item.Commit === selectedCommitSha));
+      const selected = windowCommits[selectedIndex] || commits.at(-1);
+      const firstCommit = windowCommits[0];
+
+      const inGroup = name => !group.length || group.some(prefix => name.startsWith(prefix));
+      const instrRows = measurements(selected, rt, 'instructions').filter(r => inGroup(r.Scenario));
+      const cycleRows = measurements(selected, rt, 'cycles').filter(r => inGroup(r.Scenario));
+      const byteRows = measurements(selected, rt, 'bytes').filter(r => inGroup(r.Scenario));
+      const cpuRows = measurements(selected, rt, 'cpu_ns').filter(r => inGroup(r.Scenario));
+      const firstInstrRows = measurements(firstCommit, rt, 'instructions').filter(r => inGroup(r.Scenario));
+
+      const engineFamilies = [...new Set(enginesIn(instrRows).map(family))];
+      if (JSON.stringify(engineFamilies) !== legend.dataset.families) {
+        legend.replaceChildren(...engineFamilies.map(engine => engineToggle(engine, hidden, () => {
+          saveHiddenSet(rt, hidden);
+          update();
+        })));
+        legend.dataset.families = JSON.stringify(engineFamilies);
+      }
+      [...legend.children].forEach((button, index) => button.setAttribute('aria-pressed', String(!hidden.has(engineFamilies[index]))));
+
+      provenance.replaceChildren(commitLink(selected), document.createTextNode(` · ${fullDate(selected)} · ${selected.Subject}`));
+      const versions = [...engineFamilies.filter(name => comparatorVersion(selected, name)).map(name => versioned(selected, name)), ...toolchainFor(selected, rt)];
+      if (versions.length) provenance.append(document.createTextNode(` · ${versions.join(' · ')}`));
+      if (fromChoice !== defaultFromChoice(commits)) {
+        const resetButton = element('button', { type: 'button', class: 'rv-perf-action' }, 'Reset window');
+        resetButton.addEventListener('click', () => {
+          from.select.value = defaultFromChoice(commits);
+          selectedCommitSha = commits.at(-1).Commit;
+          fromChangedByUser = true;
+          update();
+        });
+        provenance.append(document.createTextNode(' · '), resetButton);
+      }
+
+      const query = search.value.trim().toLowerCase();
+      const available = [...new Set(instrRows.map(r => r.Scenario))].sort();
+      const matrices = groupScenariosIntoMatrices(available);
+
+      const table = element('table', { class: 'rv-perf-table' });
+      const thead = element('thead');
+      const headRow = element('tr');
+      const hasCpu = cpuRows.length > 0;
+      headRow.append(
+        element('th', {}, 'Scenario'),
+        element('th', {}, 'Library / variant'),
+        element('th', { class: 'num' }, 'instr / op'),
+        element('th', { class: 'num' }, '× ref'),
+        element('th', { class: 'num' }, 'cycles / op'),
+        element('th', { class: 'num' }, 'bytes / op'),
+      );
+      if (hasCpu) headRow.append(element('th', { class: 'num' }, 'CPU ns (x64)'));
+      headRow.append(
+        element('th', { class: 'num' }, `Δ since ${short(firstCommit)}`),
+        element('th', {}, 'Library counters / op'),
+      );
+      thead.append(headRow);
+      const tbody = element('tbody');
+
+      let rowCount = 0;
+      for (const matrix of matrices) {
+        const refRow = instrRows.find(r => r.Scenario === matrix.baselineScenario && r.Engine === 'Ranvier')
+          || instrRows.find(r => matrix.members.includes(r.Scenario) && family(r.Engine) === 'Ranvier');
+        const refVal = shown(refRow?.Value);
+        let firstInMatrix = true;
+
+        for (const scenario of matrix.members) {
+          const rows = instrRows
+            .filter(r => r.Scenario === scenario && !hidden.has(family(r.Engine)))
+            .sort((a, b) => rank(a.Engine) - rank(b.Engine) || a.Engine.localeCompare(b.Engine));
+
+          for (let idx = 0; idx < rows.length; idx++) {
+            const row = rows[idx];
+            const engLabel = versioned(selected, row.Engine);
+            const info = SCENARIO_INFO[scenario];
+            if (query && !scenario.toLowerCase().includes(query) && !engLabel.toLowerCase().includes(query) && !(info?.desc || '').toLowerCase().includes(query)) continue;
+
+            const tr = element('tr', firstInMatrix ? { class: 'is-group-start' } : {});
+            firstInMatrix = false;
+            rowCount++;
+
+            const scenCell = element('td', { class: 'rv-perf-table-scen' });
+            if (idx === 0) {
+              scenCell.append(element('strong', {}, scenario));
+              if (info?.sub || info?.desc) scenCell.append(element('small', {}, info.sub || info.desc));
+            }
+
+            const engCell = element('td');
+            engCell.textContent = engLabel;
+
+            const instrVal = shown(row.Value);
+            const instrCell = element('td', { class: 'num' }, instrVal !== null ? number(instrVal) : '—');
+            const ratioCell = element('td', { class: 'num' }, instrVal !== null && refVal > 0 ? `${ratio(instrVal / refVal)}×` : '—');
+
+            const cyc = shown(cycleRows.find(r => r.Scenario === scenario && r.Engine === row.Engine)?.Value);
+            const cycCell = element('td', { class: 'num' }, cyc !== null ? number(cyc) : '—');
+
+            const bytes = shown(byteRows.find(r => r.Scenario === scenario && r.Engine === row.Engine)?.Value);
+            const byteCell = element('td', { class: 'num' }, bytes !== null ? `${number(bytes)} B` : '—');
+
+            tr.append(scenCell, engCell, instrCell, ratioCell, cycCell, byteCell);
+
+            if (hasCpu) {
+              const cpu = shown(cpuRows.find(r => r.Scenario === scenario && r.Engine === row.Engine)?.Value);
+              tr.append(element('td', { class: 'num' }, cpu !== null ? `${number(cpu)} ns` : '—'));
+            }
+
+            const baseInstr = shown(firstInstrRows.find(r => r.Scenario === scenario && r.Engine === row.Engine)?.Value);
+            const deltaCell = element('td', { class: 'num' });
+            if (selectedIndex > 0 && instrVal !== null && baseInstr !== null && baseInstr >= 1) {
+              appendDeltaBadge(deltaCell, (instrVal / baseInstr - 1) * 100);
+            } else {
+              deltaCell.textContent = '—';
+            }
+
+            const ctrs = countersFor(selected, rt, scenario, row.Engine);
+            const ctrCell = element('td', { class: 'rv-perf-table-counters' }, ctrs || '—');
+            tr.append(deltaCell, ctrCell);
+            tbody.append(tr);
+          }
+        }
+      }
+
+      table.append(thead, tbody);
+      tableWrap.replaceChildren(rowCount ? table : element('p', { class: 'rv-perf-empty', style: 'padding:.85rem' }, 'No matching rows for this filter.'));
+
+      const persistedCommit = selectedCommitSha === windowCommits.at(-1).Commit ? null : selectedCommitSha;
+      if (shared) {
+        shared.runtime = rt;
+        shared.from = fromChoice;
+        shared.commit = persistedCommit;
+      }
+      savePrefs({ runtime: rt, from: fromChoice, commit: persistedCommit });
+      if (fromChangedByUser) syncUrlFrom(fromChoice, commits);
+    }
+
+    commit.select.addEventListener('change', () => {
+      selectedCommitSha = commit.select.value;
+      update();
+    });
+    from.select.addEventListener('change', () => {
+      fromChangedByUser = true;
+      update();
+    });
+    runtime.select.addEventListener('change', update);
+    search.addEventListener('input', update);
+    update();
+
+    return {
+      sync() {
+        if (!shared) return;
+        const nextRuntime = shared.runtime || runtime.select.value;
+        const resolvedFrom = shared.from ? resolveFrom(commits, shared.from).choice : from.select.value;
+        const windowCommits = commits.slice(resolveFrom(commits, resolvedFrom).index);
+        const nextCommit = shared.commit && windowCommits.some(c => c.Commit === shared.commit) ? shared.commit : windowCommits.at(-1).Commit;
+        if (nextRuntime === runtime.select.value && resolvedFrom === from.select.value && nextCommit === selectedCommitSha) return;
+        if (runtimes.includes(nextRuntime) && nextRuntime !== runtime.select.value) {
+          runtime.select.value = nextRuntime;
+          hidden = loadHiddenSet(nextRuntime);
+        }
+        previousRuntime = runtime.select.value;
+        from.select.value = resolvedFrom;
+        selectedCommitSha = nextCommit;
         update();
       },
     };
@@ -538,9 +1274,9 @@
 
   function mountTrends(root, commits, shared) {
     const group = (root.dataset.perfGroup || '').split(',').filter(Boolean);
-    const hidden = new Set();
+    const prefs = loadPrefs();
     let activeFilter = 'all';
-    let pinnedSha = null;
+    let pinnedSha = shared?.commit ?? prefs.commit ?? null;
     let activePanelId = null;
     let activeIndex = null;
     let fromChangedByUser = false;
@@ -553,29 +1289,40 @@
     const controls = element('div', { class: 'rv-perf-controls' });
     const runtimes = [...new Set(commits.flatMap(commit => commit.Medians.filter(row => row.Leg === 'arm64-counters' && row.Metric === 'instructions').map(row => row.Runtime)))].sort();
     if (!runtimes.length) throw new Error('No instruction measurements are available yet.');
-    const runtime = selectControl('Runtime', runtimes.map(key => [key, names[key] || key]), runtimes.includes(shared?.runtime) ? shared.runtime : runtimes.includes('dotnet') ? 'dotnet' : runtimes[0]);
-    let metric = metricControl(commits, runtime.select.value, shared?.metric || 'instructions');
-    const from = fromControl(commits, shared?.from ?? urlFromChoice());
-    const mode = selectControl('Values', [['change', 'Change since From'], ['absolute', 'Per operation']], 'change');
+    const initialRuntime = [shared?.runtime, prefs.runtime, 'dotnet', runtimes[0]].find(r => r && runtimes.includes(r));
+    const runtime = selectControl('Runtime', runtimes.map(key => [key, names[key] || key]), initialRuntime);
+    let hidden = loadHiddenSet(runtime.select.value);
+    let metric = metricControl(commits, runtime.select.value, shared?.metric || prefs.metric || 'instructions');
+    const from = fromControl(commits, initialFromChoice(shared));
+    const initialTrendValues = ['change', 'absolute'].includes(prefs.trendValues) ? prefs.trendValues : 'change';
+    const mode = selectControl('Values', [['change', 'Change since From'], ['absolute', 'Per operation']], initialTrendValues);
+    const initialOrder = ['name', 'change', 'regressions', 'improvements', 'step'].includes(prefs.order) ? prefs.order : 'name';
     const order = selectControl('Order', [
       ['name', 'Scenario name'],
       ['change', 'Biggest net change'],
       ['regressions', 'Regressions first'],
       ['improvements', 'Improvements first'],
       ['step', 'Biggest commit step'],
-    ], 'name');
+    ], initialOrder);
     controls.append(runtime.wrapper, metric.wrapper, from.wrapper, mode.wrapper, order.wrapper);
+    const explainer = buildExplainer(metric.select.value);
     const legend = element('div', { class: 'rv-perf-legend', 'aria-label': 'Reference libraries' });
     const provenance = element('div', { class: 'rv-perf-provenance' });
     const summaryBar = element('div', { class: 'rv-perf-summary', role: 'toolbar', 'aria-label': 'Filter scenarios by movement' });
     const inspectBar = element('div', { class: 'rv-perf-inspect rv-perf-inspect--sticky', role: 'status', 'aria-live': 'polite' });
     const body = element('div', { class: 'rv-perf-panels' });
-    root.append(heading, controls, legend, provenance, summaryBar, inspectBar, body);
+    root.append(heading, controls, explainer.element, legend, provenance, summaryBar, inspectBar, body);
 
     let previousRuntime = runtime.select.value;
     let previousMetric = metric.select.value;
     let controllers = [];
     let currentWindow = commits;
+
+    function persistCommit(sha) {
+      const value = sha && sha !== currentWindow.at(-1)?.Commit ? sha : null;
+      if (shared) shared.commit = value;
+      savePrefs({ commit: value });
+    }
 
     function clearInspection() {
       for (const ctrl of controllers) ctrl.hide();
@@ -609,6 +1356,7 @@
         anchorBtn.addEventListener('click', () => {
           from.select.value = inspectedCommit.Commit;
           pinnedSha = null;
+          persistCommit(null);
           fromChangedByUser = true;
           update();
         });
@@ -618,6 +1366,7 @@
         const unpinBtn = element('button', { type: 'button', class: 'rv-perf-action' }, 'Unpin');
         unpinBtn.addEventListener('click', () => {
           pinnedSha = null;
+          persistCommit(null);
           clearInspection();
         });
         actions.append(unpinBtn);
@@ -636,7 +1385,7 @@
 
     function update() {
       if (previousRuntime !== runtime.select.value) {
-        hidden.clear();
+        hidden = loadHiddenSet(runtime.select.value);
         activeFilter = 'all';
         const next = metricControl(commits, runtime.select.value, metric.select.value);
         metric.wrapper.replaceWith(next.wrapper);
@@ -647,6 +1396,7 @@
       if (previousMetric !== measure) activeFilter = 'all';
       previousRuntime = runtime.select.value;
       previousMetric = measure;
+      explainer.setMetric(measure);
       title.textContent = metrics[measure].trends;
 
       const resolved = resolveFrom(commits, from.select.value);
@@ -662,7 +1412,10 @@
       const rows = windowPerCommit.flat().filter(row => inGroup(row.Scenario));
       const references = [...new Set(enginesIn(rows).map(family))].filter(name => name !== 'Ranvier');
       if (JSON.stringify(references) !== legend.dataset.families) {
-        legend.replaceChildren(...references.map(engine => engineToggle(engine, hidden, update)));
+        legend.replaceChildren(...references.map(engine => engineToggle(engine, hidden, () => {
+          saveHiddenSet(runtime.select.value, hidden);
+          update();
+        })));
         legend.dataset.families = JSON.stringify(references);
       }
       [...legend.children].forEach((button, index) => button.setAttribute('aria-pressed', String(!hidden.has(references[index]))));
@@ -698,6 +1451,7 @@
         resetButton.addEventListener('click', () => {
           from.select.value = defaultFromChoice(commits);
           pinnedSha = null;
+          persistCommit(null);
           fromChangedByUser = true;
           update();
         });
@@ -762,6 +1516,7 @@
           if (pinnedSha) {
             const clamped = Math.max(0, Math.min(currentWindow.length - 1, index));
             pinnedSha = currentWindow[clamped].Commit;
+            persistCommit(pinnedSha);
             setInspection(clamped, id, true);
           } else {
             setInspection(index, id, false);
@@ -772,15 +1527,18 @@
           const targetSha = currentWindow[clamped].Commit;
           if (pinnedSha === targetSha && activePanelId === id) {
             pinnedSha = null;
+            persistCommit(null);
             setInspection(clamped, id, false);
           } else {
             pinnedSha = targetSha;
+            persistCommit(pinnedSha);
             setInspection(clamped, id, true);
           }
         },
         onUnpin: () => {
           if (!pinnedSha) return;
           pinnedSha = null;
+          persistCommit(null);
           clearInspection();
         },
         onLeave: nextFocus => {
@@ -829,6 +1587,13 @@
         shared.metric = measure;
         shared.from = resolved.choice;
       }
+      savePrefs({
+        runtime: runtime.select.value,
+        metric: measure,
+        from: resolved.choice,
+        trendValues: mode.select.value,
+        order: order.select.value,
+      });
       if (fromChangedByUser) syncUrlFrom(resolved.choice, commits);
     }
 
@@ -838,15 +1603,16 @@
     });
     for (const control of [runtime.select, metric.select, mode.select, order.select]) control.addEventListener('change', update);
     update();
+
     return {
-      // Adopts shared runtime, metric, and From window when another view updated them.
       sync() {
         if (!shared) return;
         const fromChanged = shared.from && shared.from !== from.select.value;
-        if (shared.runtime === runtime.select.value && shared.metric === metric.select.value && !fromChanged) return;
-        if (shared.runtime && shared.runtime !== runtime.select.value) {
-          hidden.clear();
+        const commitChanged = shared.commit !== undefined && shared.commit !== pinnedSha;
+        if (shared.runtime === runtime.select.value && shared.metric === metric.select.value && !fromChanged && !commitChanged) return;
+        if (shared.runtime && shared.runtime !== runtime.select.value && runtimes.includes(shared.runtime)) {
           runtime.select.value = shared.runtime;
+          hidden = loadHiddenSet(shared.runtime);
         }
         previousRuntime = runtime.select.value;
         const next = metricControl(commits, runtime.select.value, shared.metric || metric.select.value);
@@ -854,12 +1620,20 @@
         metric = next;
         metric.select.addEventListener('change', update);
         if (fromChanged) from.select.value = resolveFrom(commits, shared.from).choice;
+        if (commitChanged) pinnedSha = shared.commit;
         update();
+      },
+      focusScenario(scenarioName) {
+        const match = controllers.find(ctrl => ctrl.scenario === scenarioName);
+        if (match) {
+          match.element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          match.element.querySelector('svg')?.focus({ preventScroll: true });
+        }
       },
     };
   }
 
-  function trendPanel({ id, scenario, subject, others, commits, windowCommits, fromIndex, priorCommit, fullPerCommit, windowPerCommit, changeRequested, runtime, metric, handlers }) {
+  function trendPanel({ id, scenario, subject, others, windowCommits, fromIndex, priorCommit, fullPerCommit, windowPerCommit, changeRequested, runtime, metric, handlers }) {
     const unit = metrics[metric].unit;
     const rowsFor = (list, engine) => list.map(rows => rows.find(row => row.Scenario === scenario && row.Engine === engine));
     const firstOf = values => values.find(value => value !== null);
@@ -895,7 +1669,6 @@
       return counted(index - 1) && value !== counters[index - 1];
     });
     const acceptedList = windowCommits.map(commit => acceptedFor(commit, runtime, scenario, subject, metric));
-    // Reference libraries whose recorded version differs from the previous commit's, one entry per library.
     const changesAt = index => others
       .map(engine => ({ engine, change: comparatorChange(index === 0 ? priorCommit : windowCommits[index - 1], windowCommits[index], engine) }))
       .filter(item => item.change)
@@ -931,6 +1704,7 @@
       header.append(summary);
     }
     panel.append(header);
+    if (SCENARIO_INFO[scenario]?.desc) panel.append(element('p', { class: 'rv-perf-desc' }, SCENARIO_INFO[scenario].desc));
 
     const left = 96, right = 628, top = 16, bottom = 172;
     const plotted = series.flatMap(item => [...item.plotted, ...(item.engine === subject ? item.band.flat() : [])]).filter(value => value !== null && value !== undefined);
@@ -954,7 +1728,6 @@
       svg.append(svgElement('line', { x1: left, x2: right, y1: y(tick), y2: y(tick), class: change && tick === 0 ? 'rv-perf-reference' : 'rv-perf-grid' }));
       svg.append(svgElement('text', { x: left - 10, y: y(tick) + 7, 'text-anchor': 'end', class: 'rv-perf-spark-tick' }, change ? percent(tick) : compact(tick)));
     }
-    // Lowest-to-highest head-process spread for Ranvier, drawn across consecutive recorded commits.
     const spread = series.find(item => item.engine === subject)?.band || [];
     let run = [];
     const closeRun = () => {
@@ -986,7 +1759,6 @@
       });
     });
 
-    const subjectSeries = series[0]?.engine === subject ? series[0] : null;
     [...series].reverse().forEach(({ engine, raw, plotted: points }) => {
       const isSubject = engine === subject;
       let path = '', connected = false;
@@ -1127,19 +1899,32 @@
       handlers.onStep(target, id);
     });
     panel.append(svg);
-    return { id, element: panel, showAt, hide, renderInspect };
+    return { id, scenario, element: panel, showAt, hide, renderInspect };
   }
 
-  const views = [['compare', 'Library comparison', mount], ['trends', 'Trends', mountTrends]];
-  const tabKey = 'ranvier.perf.tab';
+  const views = [
+    ['compare', 'Library comparison', mount],
+    ['trends', 'Trends', mountTrends],
+    ['table', 'Data table', mountTable],
+  ];
   const tabGroups = [];
-  const storedTab = () => { try { return localStorage.getItem(tabKey); } catch { return null; } };
-  const storeTab = key => { try { localStorage.setItem(tabKey, key); } catch { } };
+  const storedTab = () => {
+    const prefs = loadPrefs();
+    if (prefs.tab) return prefs.tab;
+    try { return localStorage.getItem(TAB_KEY); } catch { return null; }
+  };
+  const storeTab = key => savePrefs({ tab: key });
   const hashTab = () => views.find(([key]) => location.hash === `#perf-${key}`)?.[0];
-  // Comparison and trend views of one scenario group under a tablist. Each view mounts when first
-  // shown and adopts shared runtime, metric and From selections.
+
   function mountTabs(root, commits) {
-    const shared = { from: urlFromChoice() || undefined };
+    const prefs = loadPrefs();
+    const shared = {
+      runtime: prefs.runtime,
+      metric: prefs.metric,
+      from: urlFromChoice() ?? prefs.from ?? undefined,
+      commit: prefs.commit ?? null,
+      openTrends: null,
+    };
     const anchored = !tabGroups.length;
     const prefix = `rv-perf-${tabGroups.length}`;
     root.className = 'rv-perf-tabs';
@@ -1154,6 +1939,13 @@
       return { key, tab, pane, mountView, view: null };
     });
     root.append(list, ...items.map(item => item.pane));
+
+    shared.openTrends = scenarioName => {
+      choose('trends', false);
+      const trendsItem = items.find(i => i.key === 'trends');
+      trendsItem?.view?.focusScenario?.(scenarioName);
+    };
+
     function select(key, focus) {
       for (const item of items) {
         const active = item.key === key;
@@ -1190,7 +1982,6 @@
   }
   window.addEventListener('hashchange', () => { const key = hashTab(); if (key) for (const group of tabGroups) group(key, false); });
 
-  // Loads `perf-data/<data-perf-data>.json` for scenario groups or `perf-data/index.json` once per page.
   const script = document.currentScript.src;
   const requests = new Map();
   const historyData = name => {
@@ -1203,14 +1994,27 @@
     }));
     return requests.get(name);
   };
+
   for (const root of roots) {
     const name = /^[a-z0-9-]+$/.test(root.dataset.perfData || '') ? root.dataset.perfData : 'index';
     historyData(name).then(commits => {
-      const shared = { from: urlFromChoice() || undefined };
-      try { root.hasAttribute('data-perf-tabs') ? mountTabs(root, commits) : root.hasAttribute('data-perf-trends') ? mountTrends(root, commits, shared) : mount(root, commits, shared); }
-      catch (error) { root.replaceChildren(element('p', { role: 'status', class: 'rv-perf-empty' }, error.message)); }
+      const prefs = loadPrefs();
+      const shared = {
+        runtime: prefs.runtime,
+        metric: prefs.metric,
+        from: urlFromChoice() ?? prefs.from ?? undefined,
+        commit: prefs.commit ?? null,
+      };
+      try {
+        if (root.hasAttribute('data-perf-tabs')) mountTabs(root, commits);
+        else if (root.hasAttribute('data-perf-trends')) mountTrends(root, commits, shared);
+        else if (root.hasAttribute('data-perf-table')) mountTable(root, commits, shared);
+        else mount(root, commits, shared);
+      } catch (error) {
+        root.replaceChildren(element('p', { role: 'status', class: 'rv-perf-empty' }, error.message));
+      }
     }).catch(error => {
-      root.replaceChildren(element('p', { role: 'status', class: 'rv-perf-empty' }, `Performance history unavailable. ${error.message}`));
+      root.replaceChildren(element('p', { role: 'status', class: 'rv-perf-empty' }, error.message));
     });
   }
 })();
