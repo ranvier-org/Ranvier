@@ -1162,6 +1162,35 @@ Fixpoint rt_total_weight (slots : list mt_rt_slot) (lru : list Z) : nat :=
     w + rt_total_weight slots rest
   end.
 
+(**md
+**Carrying a wrapped low word on admission and borrowing on eviction preserve the exact resident weight.**
+*)
+Theorem two_word_weight_carry_borrow (hi lo weight : nat) :
+  lo < 2 ^ 64 -> weight < 2 ^ 64 ->
+  let radix := 2 ^ 64 in
+  (if Nat.ltb (lo + weight) radix then hi * radix + (lo + weight)
+   else S hi * radix + (lo + weight - radix)) = hi * radix + lo + weight /\
+  (weight <= hi * radix + lo ->
+   (if Nat.ltb lo weight then (hi - 1) * radix + (radix + lo - weight)
+    else hi * radix + (lo - weight)) = hi * radix + lo - weight).
+Proof.
+  generalize (2 ^ 64). intros radix Hlo Hw. cbv zeta.
+  split.
+  - destruct (Nat.ltb_spec (lo + weight) radix); simpl; lia.
+  - intros Htotal. destruct (Nat.ltb_spec lo weight); [destruct hi|]; simpl in *; lia.
+Qed.
+
+(**md
+**Comparing the two resident weight words to the budget gives the same eviction decision as the unbounded total.**
+*)
+Theorem two_word_weight_exceeds_budget (hi lo budget : nat) :
+  lo < 2 ^ 64 -> budget < 2 ^ 64 ->
+  ((0 < hi \/ budget < lo) <-> budget < hi * 2 ^ 64 + lo).
+Proof.
+  generalize (2 ^ 64). intros radix Hlo Hbudget.
+  destruct hi as [|hi]; simpl; lia.
+Qed.
+
 Definition rt_evict_one_key (k : Z) (st : mt_rt_state) : mt_rt_state :=
   match find_rt_slot k (mrt_slots st) with
   | None => st

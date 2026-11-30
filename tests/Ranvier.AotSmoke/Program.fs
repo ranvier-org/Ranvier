@@ -1123,6 +1123,21 @@ let main _ =
     let byInt = Api.createProjection id (fun x -> x * 10) (fun () -> ints.Value)
     equals "an int projection reads a row" "20" (string (byInt.Get 2))
 
+    let large = 9007199254740992.
+    let floats = Signal (g, [ large; 1. ])
+    let byFloat = Api.createProjection id id (fun () -> floats.Value)
+    let sum = Projection.sumBy id byFloat
+    let mean = Projection.tryAverageBy id byFloat
+
+    report
+        "large floating-point sum"
+        (sum.Value = large
+         && mean.Value = Some (large / 2.))
+        "unexpected initial aggregate"
+
+    floats.Value <- [ 1. ]
+    report "compensated removal (#437)" (sum.Value = 1. && mean.Value = Some 1.) "lost the remaining row"
+
     raises<KeyNotFoundException> "a missing int key" "The projection has no key 99." (fun () -> byInt.Get 99 |> ignore)
 
     let none = Signal (g, ([]: int list))

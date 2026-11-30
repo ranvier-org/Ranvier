@@ -12,6 +12,25 @@ let tests =
     testList
         "Bindings"
         [
+            test "bindings reject a foreign source before attaching an observer (#439)" {
+                use local = new Graph ()
+                use foreign = new Graph ()
+                let s = Signal (foreign, 0)
+                let m = Make.Memo (foreign, fun _ -> s.Value)
+                let log = ResizeArray<int>()
+
+                local.Run (fun () ->
+                    Expect.throwsC (fun () -> bindSignal s null (record log)) (fun ex ->
+                        Expect.stringContains ex.Message "bindSignalTo" "points to the cross-graph API")
+
+                    Expect.throwsC (fun () -> bindMemo m null (record log)) (fun ex ->
+                        Expect.stringContains ex.Message "bindMemoTo" "points to the cross-graph API"))
+
+                Expect.equal m.ObserverCount 0 "no memo observer"
+                Expect.equal s.ObserverCount 0 "no signal observer"
+                Expect.isEmpty log "no initial write"
+            }
+
             test "a signal binding writes the current value on creation" {
                 let g = new Graph ()
                 let s = Signal (g, 1)

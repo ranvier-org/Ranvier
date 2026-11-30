@@ -31,6 +31,21 @@ module internal Platform =
     /// <summary>Uninitialized slot placeholder (<c>null</c> under Fable, <c>Unchecked.defaultof</c> on .NET).</summary>
     [<Emit("null")>]
     let zero<'T> () : 'T = jsNative
+
+    /// <summary>Unbounded JavaScript <c>BigInt</c> addition without 64-bit wrapping or <c>fable-library</c> call overhead.</summary>
+    [<Emit("$0 + $1")>]
+    let bigAdd (a: int64) (b: int64) : int64 =
+        nativeOnly
+
+    /// <summary>Unbounded JavaScript <c>BigInt</c> subtraction without <c>fable-library</c> call overhead.</summary>
+    [<Emit("$0 - $1")>]
+    let bigSub (a: int64) (b: int64) : int64 =
+        nativeOnly
+
+    /// <summary>Direct JavaScript <c>BigInt</c> greater-than without <c>fable-library</c> <c>compare</c> call overhead.</summary>
+    [<Emit("$0 > $1")>]
+    let bigGt (a: int64) (b: int64) : bool =
+        nativeOnly
 #else
     let inline isNull (value: 'T when 'T: null) =
         Operators.isNull value

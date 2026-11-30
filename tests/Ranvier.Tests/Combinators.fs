@@ -6,6 +6,21 @@ open Ranvier
 
 type private Item = { Id: int; N: int }
 
+[<Struct>]
+type Amount =
+    | Amount of int
+
+    static member Zero = Amount 0
+
+    static member (+)(Amount a, Amount b) =
+        Amount (a + b)
+
+    static member (-)(Amount a, Amount b) =
+        Amount (a - b)
+
+    static member DivideByInt(Amount total, count) =
+        Amount (total / count)
+
 let private items (pairs: (int * int) list) =
     [ for id, n in pairs -> { Id = id; N = n } ]
 
@@ -3544,6 +3559,96 @@ let foldTests =
                 Expect.equal (describe count) "boom 13" "the predicate's error"
                 source.Value <- setN 1 5 source.Value
                 Expect.equal count.Value 2 "recovered"
+            }
+
+            test "sum and means preserve custom numeric operators (#437)" {
+                use g = new Graph ()
+                use _ = g.Activate ()
+                let source = createSignal [ 1, 4; 2, 8 ]
+                let view = createProjection fst snd (fun () -> source.Value)
+                let sum = Projection.sumBy Amount view
+                let mean = Projection.averageBy Amount view
+                let optional = Projection.tryAverageBy Amount view
+                let wide = Projection.sumBy int64 view
+
+                Expect.equal (sum.Value, mean.Value, optional.Value, wide.Value) (Amount 12, Amount 6, Some (Amount 6), 12L) "initial"
+                source.Value <- [ 2, 8 ]
+                Expect.equal (sum.Value, mean.Value, optional.Value, wide.Value) (Amount 8, Amount 8, Some (Amount 8), 8L) "after removal"
+            }
+
+            test "generic sum and means recover rounding error during addition (#437)" {
+                let inline aggregates projection view =
+                    Projection.sumBy projection view, Projection.averageBy projection view, Projection.tryAverageBy projection view
+
+                use g = new Graph ()
+                use _ = g.Activate ()
+                let big = 2. ** 53.
+                let view = createProjection fst snd (fun () -> [ 0, big; 1, 1.; 2, -big ])
+                let sum, mean, optional = aggregates id view
+                Expect.equal (sum.Value, mean.Value, optional.Value) (1., 1. / 3., Some (1. / 3.)) "the low word survives cancellation"
+            }
+
+            test "sum and means preserve the small row when large float rows leave or change (#437)" {
+                let big = 2. ** 53.
+
+                for largeRows in [ [ big ]; [ 0.45 * big; 0.45 * big; 0.2 * big ] ] do
+                    use g = new Graph ()
+                    use _ = g.Activate ()
+                    let large = largeRows |> List.indexed
+                    let survivor = large.Length, 1.
+                    let source = createSignal (large @ [ survivor ])
+                    let view = createProjection fst snd (fun () -> source.Value)
+                    let sum = Projection.sumBy id view
+                    let mean = Projection.averageBy id view
+                    let optional = Projection.tryAverageBy id view
+
+                    let read () =
+                        sum.Value, mean.Value, optional.Value
+
+                    read () |> ignore
+
+                    for key, _ in large do
+                        source.Value <-
+                            source.Value
+                            |> List.filter (fun (k, _) -> k <> key)
+
+                        let expected = source.Value |> List.sumBy snd
+                        let average = expected / float source.Value.Length
+                        Expect.equal (read ()) (expected, average, Some average) $"after removing row {key}"
+
+                    source.Value <- large @ [ survivor ]
+                    read () |> ignore
+
+                    for key, _ in large do
+                        source.Value <-
+                            source.Value
+                            |> List.map (fun (k, n) -> k, if k = key then 0. else n)
+
+                        read () |> ignore
+
+                    let average = 1. / float (large.Length + 1)
+                    Expect.equal (read ()) (1., average, Some average) "editing large rows to zero preserves the small row"
+            }
+
+            test "sum and means preserve the small row when a large float32 row changes or leaves (#437)" {
+                use g = new Graph ()
+                use _ = g.Activate ()
+                let source = createSignal [ 0, 16777216.f; 1, 1.f ]
+                let view = createProjection fst snd (fun () -> source.Value)
+                let sum = Projection.sumBy id view
+                let mean = Projection.averageBy id view
+                let optional = Projection.tryAverageBy id view
+
+                let read () =
+                    sum.Value, mean.Value, optional.Value
+
+                read () |> ignore
+                source.Value <- [ 0, 2.f; 1, 1.f ]
+                Expect.equal (read ()) (3.f, 1.5f, Some 1.5f) "the edit keeps the small contribution"
+                source.Value <- [ 0, 16777216.f; 1, 1.f ]
+                read () |> ignore
+                source.Value <- [ 1, 1.f ]
+                Expect.equal (read ()) (1.f, 1.f, Some 1.f) "the small row survives removal"
             }
 
             test "sumBy over floats recovers from infinity and NaN" {

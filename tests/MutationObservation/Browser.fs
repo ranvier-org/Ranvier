@@ -465,4 +465,57 @@ phases.Enqueue (fun () ->
     check "Late factory observer is closed" (lateObserver.TakeRecords().Length = 0)
     lateObserver.Dispose ())
 
+[<Emit("""(() => {
+    const host = document.body.appendChild(document.createElement('div'));
+    host.style.cssText = 'position:fixed;left:0;top:0;transform-origin:0 0;transform:scaleX(2)';
+    const shadow = host.attachShadow({mode:'open'});
+    const wrapper = shadow.appendChild(document.createElement('div'));
+    wrapper.style.cssText = 'transform-origin:0 0;transform:scaleY(3)';
+    wrapper.appendChild(document.createElement('slot'));
+    const target = host.appendChild(document.createElement('div'));
+    target.style.cssText = 'width:100px;height:100px;transform-origin:0 0';
+    return [host, wrapper, target];
+})()""")>]
+let coordinateElements () : Element array = jsNative
+
+[<Emit("$0.style.transform = $1")>]
+let transform (element: Element) (value: string) : unit = jsNative
+
+[<Emit("$0.remove()")>]
+let removeElement (element: Element) : unit = jsNative
+
+phases.Enqueue (fun () ->
+    let elements = coordinateElements ()
+    let host, wrapper, target = elements[0], elements[1], elements[2]
+
+    try
+        use coordinates = BrowserCoordinates.forDocument document
+        let local = CoordinateSpace.Element target
+        let point = { X = 4.0; Y = 5.0 }
+        let client = { X = 8.0; Y = 15.0 }
+        check "Slotted coordinates include the wrapper and shadow host" (coordinates.Convert (point, local, CoordinateSpace.Client) = Ok client)
+        check "Slotted client point returns to local coordinates (#440)" (coordinates.Convert (client, CoordinateSpace.Client, local) = Ok point)
+
+        transform host "none"
+        transform wrapper "none"
+        transform target "scale(1e-7)"
+
+        let tinyClient = { X = 4e-7; Y = 5e-7 }
+
+        check
+            "A small uniform scale has a stable inverse (#440)"
+            (match coordinates.Convert (tinyClient, CoordinateSpace.Client, local) with
+             | Ok actual ->
+                 abs (actual.X - point.X) < 1e-8
+                 && abs (actual.Y - point.Y) < 1e-8
+             | Error _ -> false)
+
+        transform target "scale(0)"
+
+        check
+            "A collapsed element has no inverse"
+            (coordinates.Convert (client, CoordinateSpace.Client, local) = Error CoordinateUnavailable.NonInvertible)
+    finally
+        removeElement host)
+
 advance ()

@@ -4689,6 +4689,13 @@ type Graph(options: GraphOptions) =
     member internal _.EnqueueInboxRaw(work: unit -> unit) : unit =
         inbox.Enqueue work
 #else
+#if RANVIER_TRACE
+    member internal _.TryGetSignalPortObj(signalKey: obj) : obj =
+        if Platform.isNull signalPorts then
+            null
+        else
+            Platform.jsWeakMapGet signalPorts signalKey
+#endif
     member internal _.GetOrCreateSignalPortObj(signalKey: obj, create: unit -> obj) : obj =
         let mutable map = signalPorts
 
@@ -11633,7 +11640,19 @@ and Signal<'T> private (graph: Graph, initial: 'T, equal: IEqualityComparer<'T>)
     member this.Post(v: 'T) : unit =
 #if FABLE_COMPILER
         if not graph.IsRootDisposed then
+#if RANVIER_TRACE
+            if graph.SimulatingOffThread then
+                this.CreatePort().Post v
+            else
+                let port = graph.TryGetSignalPortObj (box this)
+
+                if Platform.isNull port then
+                    this.Value <- v
+                else
+                    (unbox<SignalPort<'T>> port).Post v
+#else
             this.Value <- v
+#endif
 #else
         if graph.IsOnGraphThread then
             let existing = graph.TryGetSignalPortObj (box this)
@@ -16775,6 +16794,21 @@ type AsyncMemo<'T>
             phase2Status <- Status.Error
             this.SyncVisibleOn ()
 
+    member private _.CancelFlight() =
+        let source = cts
+        cts <- Platform.nil ()
+
+        try
+            source.Cancel ()
+        finally
+            source.Dispose ()
+
+    member private this.CancelSupersededFlight() =
+        try
+            this.CancelFlight ()
+        with ex ->
+            graph.Root.RecordError ex
+
     member private this.LaunchUntracked(prevStatus: Status, prevFailure: Failure, prevPending: INode) =
         this.SetBit (AsyncMemoBits.LaunchFromReady, (prevStatus = Status.None))
         generation <- generation + 1
@@ -16784,16 +16818,12 @@ type AsyncMemo<'T>
         | CancelPrevious ->
 #if FABLE_COMPILER
             if not (Platform.isNull cts) then
-                cts.Cancel ()
-                cts.Dispose ()
+                this.CancelSupersededFlight ()
 
             cts <- new CancellationTokenSource ()
 #else
             if flying > 0 && not (Platform.isNull cts) then
-                let superseded = cts
-                cts <- null
-                superseded.Cancel ()
-                superseded.Dispose ()
+                this.CancelSupersededFlight ()
 
             if Platform.isNull cts then
                 cts <- new CancellationTokenSource ()
@@ -17158,16 +17188,12 @@ type AsyncMemo<'T>
         | CancelPrevious ->
 #if FABLE_COMPILER
             if not (Platform.isNull cts) then
-                cts.Cancel ()
-                cts.Dispose ()
+                this.CancelSupersededFlight ()
 
             cts <- new CancellationTokenSource ()
 #else
             if flying > 0 && not (Platform.isNull cts) then
-                let superseded = cts
-                cts <- null
-                superseded.Cancel ()
-                superseded.Dispose ()
+                this.CancelSupersededFlight ()
 
             if Platform.isNull cts then
                 cts <- new CancellationTokenSource ()
@@ -17696,39 +17722,37 @@ type AsyncMemo<'T>
                         this.SetBit (AsyncMemoBits.ScopeDirty, false)
                         graph.Retire scope
 
-                    if not (Platform.isNull cts) then
-                        let source = cts
-                        cts <- Platform.nil ()
-                        source.Cancel ()
-                        source.Dispose ()
+                    try
+                        if not (Platform.isNull cts) then
+                            this.CancelFlight ()
+                    finally
+                        if StatusBits.isPending status then
+                            pendingSource <- Platform.nil ()
+                            phase1PendingSource <- Platform.nil ()
+                            phase1Status <- Status.None
+                            this.SetBit (AsyncMemoBits.OwedTrailing, false)
 
-                    if StatusBits.isPending status then
-                        pendingSource <- Platform.nil ()
-                        phase1PendingSource <- Platform.nil ()
-                        phase1Status <- Status.None
-                        this.SetBit (AsyncMemoBits.OwedTrailing, false)
-
-                        failure <- Failure (ObjectDisposedException (this.GetType().Name), (this :> INode))
-                        status <- Status.Error
-                        this.Wake ()
+                            failure <- Failure (ObjectDisposedException (this.GetType().Name), (this :> INode))
+                            status <- Status.Error
+                            this.Wake ()
 
 #if FABLE_COMPILER
-                    if not (Platform.isNull waiters) then
-                        let settled = this.LastSettled ()
-
-                        for waiter in waiters.Values do
-                            Platform.resolve waiter settled
-
-                        waiters <- Platform.nil ()
-#else
-                    lock this (fun () ->
                         if not (Platform.isNull waiters) then
                             let settled = this.LastSettled ()
 
                             for waiter in waiters.Values do
                                 Platform.resolve waiter settled
 
-                            waiters <- null)
+                            waiters <- Platform.nil ()
+#else
+                        lock this (fun () ->
+                            if not (Platform.isNull waiters) then
+                                let settled = this.LastSettled ()
+
+                                for waiter in waiters.Values do
+                                    Platform.resolve waiter settled
+
+                                waiters <- null)
 #endif
         )
 

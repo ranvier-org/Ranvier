@@ -673,6 +673,41 @@ let asyncTests =
                 Expect.equal (settledWith prevs[1]) (ValueSome (ValueSome 10)) "the value applied while suspended"
             }
 
+            test "a throwing cancellation callback leaves the disposed memo and its waiter settled (#439)" {
+                use g = withPolicy FlightPolicy.Queue
+                let trigger = Signal (g, 0)
+                let prevs = ResizeArray<Task<int voption>>()
+                let tokens = ResizeArray<CancellationToken>()
+
+                let a =
+                    Make.AsyncMemo<int>(
+                        g,
+                        fun prev token ->
+                            trigger.Value |> ignore
+
+                            if tokens.Count = 0 then
+                                token.Register (fun () -> failwith "disposing")
+                                |> ignore
+
+                            tokens.Add token
+                            prevs.Add prev.Settled
+                            Flight<int>().Task
+                    )
+
+                launch a trigger 2
+                Expect.isFalse prevs[1].IsCompleted "previous flight waiter pending"
+                Expect.throwsT<AggregateException> a.Dispose "callback failure propagated"
+                Expect.equal (settledWith prevs[1]) (ValueSome ValueNone) "waiter completed"
+
+                match a.TryValue with
+                | Failed (:? ObjectDisposedException) -> ()
+                | other -> failtestf "expected disposed memo, got %A" other
+
+                Expect.throwsT<ObjectDisposedException> (fun () -> tokens[0].WaitHandle |> ignore) "token source disposed"
+
+                a.Dispose ()
+            }
+
             test "Queue completes the waiter on disposal" {
                 let g = withPolicy FlightPolicy.Queue
                 let trigger = Signal (g, 0)

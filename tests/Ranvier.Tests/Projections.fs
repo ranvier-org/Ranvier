@@ -83,6 +83,14 @@ let tests =
     testList
         "Projections"
         [
+            test "Fenwick parents stay within the inclusive bound at the 32-bit limit (#437)" {
+                let pivot = 1 <<< 30
+                Expect.equal (FenwickIndex.parentOrZero pivot (pivot - 1)) pivot "the last cell is reachable"
+                Expect.equal (FenwickIndex.parentOrZero (pivot - 1) (pivot - 1)) 0 "a parent past the last cell is skipped"
+                Expect.equal (FenwickIndex.parentOrZero Int32.MaxValue pivot) 0 "doubling the index would overflow"
+                Expect.equal (FenwickIndex.parentOrZero Int32.MaxValue (pivot + 1)) (pivot + 2) "higher indices can still advance"
+            }
+
             test "the key order follows the source" {
                 use g = new Graph ()
                 use _ = g.Activate ()

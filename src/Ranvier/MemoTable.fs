@@ -354,9 +354,24 @@ type MemoTable<'K, 'V when 'K: equality>
 #if RANVIER_TRACE
     let tableTraceId = graph.NextId ()
 #endif
+    let hasWeigh = weighOpt.IsSome
     let mutable link: OwnerLink = null
     let mutable disposed = false
     let mutable maxWeight = initialMaxWeight
+
+    let mutable maxEntries =
+#if FABLE_COMPILER
+        if Platform.bigGt initialMaxWeight 2147483647L then
+            2147483647
+        else
+            int initialMaxWeight
+#else
+        if initialMaxWeight > 2147483647L then
+            2147483647
+        else
+            int initialMaxWeight
+#endif
+
     let mutable maxDormantNodes = initialMaxDormantNodes
 
     let slots = SlotKeyMap<'K, TableSlot<'K, 'V>>(keyComparer)
@@ -365,7 +380,12 @@ type MemoTable<'K, 'V when 'K: equality>
     let mutable lruHead: TableSlot<'K, 'V> = Unchecked.defaultof<_>
     let mutable lruTail: TableSlot<'K, 'V> = Unchecked.defaultof<_>
     let mutable residentCount = 0
+#if FABLE_COMPILER
     let mutable totalWeight = 0L
+#else
+    let mutable weightHi = 0
+    let mutable weightLo = 0UL
+#endif
 
     // Intrusive O(1) doubly-linked dormant candidate ring (head = newest, tail = oldest).
     let mutable dormantHead: TableSlot<'K, 'V> = Unchecked.defaultof<_>
@@ -476,11 +496,121 @@ type MemoTable<'K, 'V when 'K: equality>
 
             lruHead <- slot
 
+#if FABLE_COMPILER
+    member private _.AddWeight(weight: int64) =
+        totalWeight <- Platform.bigAdd totalWeight weight
+
+    member private _.SubtractWeight(weight: int64) =
+        totalWeight <- Platform.bigSub totalWeight weight
+
+    member private _.ExceedsMaxWeight() =
+        if hasWeigh then
+            Platform.bigGt totalWeight maxWeight
+        else
+            residentCount > maxEntries
+#else
+    [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
+    member private _.AddWeight(weight: int64) =
+        let next = weightLo + uint64 weight
+
+        if next < weightLo then
+            weightHi <- weightHi + 1
+
+        weightLo <- next
+
+    [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
+    member private _.SubtractWeight(weight: int64) =
+        let amount = uint64 weight
+
+        if weightLo < amount then
+            weightHi <- weightHi - 1
+
+        weightLo <- weightLo - amount
+
+    [<MethodImpl(MethodImplOptions.AggressiveInlining)>]
+    member private _.ExceedsMaxWeight() =
+        if hasWeigh then
+            weightHi <> 0 || weightLo > uint64 maxWeight
+        else
+            residentCount > maxEntries
+#endif
+
+    member internal this.AdmitUnit
+        (
+            slot: TableSlot<'K, 'V>,
+            nextVal: 'V,
+            clearMask: int,
+            extraFlags: int,
+            hasOuterReaderPin: bool
+#if RANVIER_TRACE
+            ,
+            evictedTraceState: int,
+            boxedStamp: obj
+#endif
+        ) =
+        if maxEntries = 0 then
+            this.UnlinkLru slot
+
+            slot.SlotFlags <-
+                (slot.SlotFlags &&& clearMask)
+                ||| SlotBits.TagEvicted
+                ||| extraFlags
+
+            if hasOuterReaderPin then
+                slot.Value <- nextVal
+                slot.Weight <- -1L
+            else
+                slot.Value <- Unchecked.defaultof<'V>
+                slot.Weight <- 0L
+#if RANVIER_TRACE
+            Tracer.SlotState (graph, slot.Node.NodeId, tableTraceId, evictedTraceState, true, boxedStamp)
+#endif
+        else
+            slot.Value <- nextVal
+
+            let fl =
+                (slot.SlotFlags &&& clearMask)
+                ||| SlotBits.TagResident
+                ||| extraFlags
+
+            if (fl &&& SlotBits.InPayloadLru) <> 0 then
+                slot.SlotFlags <- fl
+                this.TouchLru slot
+            else
+                slot.SlotFlags <- fl ||| SlotBits.InPayloadLru
+                slot.LruPrev <- Unchecked.defaultof<_>
+                slot.LruNext <- lruHead
+
+                if not (obj.ReferenceEquals (lruHead, null)) then
+                    lruHead.LruPrev <- slot
+                else
+                    lruTail <- slot
+
+                lruHead <- slot
+                residentCount <- residentCount + 1
+
+#if RANVIER_TRACE
+            Tracer.SlotState (graph, slot.Node.NodeId, tableTraceId, int TraceSlotState.Resident, false, boxedStamp)
+#endif
+
+            if residentCount > maxEntries then
+                let mutable cur = lruTail
+
+                while residentCount > maxEntries
+                      && not (obj.ReferenceEquals (cur, null)) do
+                    let prev = cur.LruPrev
+
+                    if not cur.IsPinned && not cur.IsActiveOrRefilling then
+                        this.EvictSlotPayload cur |> ignore
+
+                    cur <- prev
+
     member internal this.PushOrUpdateLru(slot: TableSlot<'K, 'V>, newWeight: int64) =
         let fl = slot.SlotFlags
 
         if (fl &&& SlotBits.InPayloadLru) <> 0 then
-            totalWeight <- totalWeight - slot.Weight + newWeight
+            this.SubtractWeight slot.Weight
+            this.AddWeight newWeight
             slot.Weight <- newWeight
             this.TouchLru slot
         else
@@ -496,9 +626,9 @@ type MemoTable<'K, 'V when 'K: equality>
 
             lruHead <- slot
             residentCount <- residentCount + 1
-            totalWeight <- totalWeight + newWeight
+            this.AddWeight newWeight
 
-    member internal _.UnlinkLru(slot: TableSlot<'K, 'V>) =
+    member internal this.UnlinkLru(slot: TableSlot<'K, 'V>) =
         let fl = slot.SlotFlags
 
         if (fl &&& SlotBits.InPayloadLru) <> 0 then
@@ -517,8 +647,11 @@ type MemoTable<'K, 'V when 'K: equality>
 
             slot.LruPrev <- Unchecked.defaultof<_>
             slot.LruNext <- Unchecked.defaultof<_>
-            totalWeight <- totalWeight - slot.Weight
-            slot.Weight <- 0L
+
+            if hasWeigh then
+                this.SubtractWeight slot.Weight
+                slot.Weight <- 0L
+
             residentCount <- residentCount - 1
             slot.SlotFlags <- fl &&& ~~~SlotBits.InPayloadLru
 
@@ -604,16 +737,28 @@ type MemoTable<'K, 'V when 'K: equality>
             true
 
     member internal this.TrimLru() =
-        let mutable cur = lruTail
+        if not hasWeigh then
+            let mutable cur = lruTail
 
-        while totalWeight > maxWeight
-              && not (obj.ReferenceEquals (cur, null)) do
-            let prev = cur.LruPrev
+            while residentCount > maxEntries
+                  && not (obj.ReferenceEquals (cur, null)) do
+                let prev = cur.LruPrev
 
-            if not cur.IsPinned && not cur.IsActiveOrRefilling then
-                this.EvictSlotPayload cur |> ignore
+                if not cur.IsPinned && not cur.IsActiveOrRefilling then
+                    this.EvictSlotPayload cur |> ignore
 
-            cur <- prev
+                cur <- prev
+        else
+            let mutable cur = lruTail
+
+            while this.ExceedsMaxWeight ()
+                  && not (obj.ReferenceEquals (cur, null)) do
+                let prev = cur.LruPrev
+
+                if not cur.IsPinned && not cur.IsActiveOrRefilling then
+                    this.EvictSlotPayload cur |> ignore
+
+                cur <- prev
 
     member internal this.RetireDormantSlot(slot: TableSlot<'K, 'V>) : bool =
         let n = slot.Node
@@ -867,6 +1012,13 @@ type MemoTable<'K, 'V when 'K: equality>
                 else
                     // Clean + Evicted slot: refill payload without incrementing RunsField or clearing Unannounced (T6, T7, T23).
                     let refilledVal = this.RefillCleanWithPull (slot, needsSettle)
+
+                    if disposed then
+                        if needsSettle then
+                            graph.FinishPullSettle ()
+
+                        this.ThrowDisposed ()
+
                     let stAfter = n.Status
 
                     if StatusBits.isUnready stAfter then
@@ -905,7 +1057,7 @@ type MemoTable<'K, 'V when 'K: equality>
                         slot.Value <- Unchecked.defaultof<'V>
 
                     if not disposed then
-                        if totalWeight > maxWeight then
+                        if this.ExceedsMaxWeight () then
                             this.TrimLru ()
 
                         if dormantCount > maxDormantNodes then
@@ -991,6 +1143,13 @@ type MemoTable<'K, 'V when 'K: equality>
                     Ready oversizedVal
                 else
                     let refilledVal = this.RefillCleanWithPull (slot, needsSettle)
+
+                    if disposed then
+                        if needsSettle then
+                            graph.FinishPullSettle ()
+
+                        this.ThrowDisposed ()
+
                     let stAfter = n.Status
 
                     if StatusBits.isUnready stAfter then
@@ -1028,7 +1187,7 @@ type MemoTable<'K, 'V when 'K: equality>
                         slot.Value <- Unchecked.defaultof<'V>
 
                     if not disposed then
-                        if totalWeight > maxWeight then
+                        if this.ExceedsMaxWeight () then
                             this.TrimLru ()
 
                         if dormantCount > maxDormantNodes then
@@ -1185,8 +1344,24 @@ type MemoTable<'K, 'V when 'K: equality>
     /// <summary>The number of slots currently holding a resident <c>'V</c> in the LRU ring, read untracked.</summary>
     member _.ResidentCount = residentCount
 
-    /// <summary>The current sum of weights of resident payloads in the LRU ring, read untracked.</summary>
-    member _.TotalWeight = totalWeight
+    /// <summary>The untracked sum of resident payload weights, capped at <c>Int64.MaxValue</c>.</summary>
+    member _.TotalWeight =
+        if not hasWeigh then
+            int64 residentCount
+        else if
+#if FABLE_COMPILER
+            Platform.bigGt totalWeight Int64.MaxValue
+        then
+            Int64.MaxValue
+        else
+            totalWeight
+#else
+            weightHi <> 0 || weightLo > uint64 Int64.MaxValue
+        then
+            Int64.MaxValue
+        else
+            int64 weightLo
+#endif
 
     /// <summary>
     /// Maximum total weight of resident payloads. Lowering <c>MaxWeight</c> immediately trims unpinned LRU tail entries.
@@ -1199,7 +1374,14 @@ type MemoTable<'K, 'V when 'K: equality>
 
             maxWeight <- v
 
-            if not disposed && totalWeight > maxWeight then
+            maxEntries <-
+#if FABLE_COMPILER
+                if Platform.bigGt v 2147483647L then 2147483647 else int v
+#else
+                if v > 2147483647L then 2147483647 else int v
+#endif
+
+            if not disposed && this.ExceedsMaxWeight () then
                 this.TrimLru ()
 
     /// <summary>
@@ -1242,7 +1424,7 @@ type MemoTable<'K, 'V when 'K: equality>
                 slot.LruNext <- Unchecked.defaultof<_>
                 slot.DormantPrev <- Unchecked.defaultof<_>
                 slot.DormantNext <- Unchecked.defaultof<_>
-                slot.SlotFlags <- SlotBits.TagNonValue
+                slot.SlotFlags <- slot.SlotFlags &&& ~~~SlotBits.LowFlagsMask
 
                 if not n.IsDisposed then
                     n.SetDisposed ()
@@ -1254,7 +1436,12 @@ type MemoTable<'K, 'V when 'K: equality>
             lruHead <- Unchecked.defaultof<_>
             lruTail <- Unchecked.defaultof<_>
             residentCount <- 0
+#if FABLE_COMPILER
             totalWeight <- 0L
+#else
+            weightHi <- 0
+            weightLo <- 0UL
+#endif
             dormantHead <- Unchecked.defaultof<_>
             dormantTail <- Unchecked.defaultof<_>
             dormantCount <- 0
@@ -1508,6 +1695,7 @@ and [<Sealed>] internal ValueMemoTable<'K, 'V when 'K: equality>
     ) =
     inherit MemoTable<'K, 'V>(graph, compute, weighOpt, maxWeight, maxDormantNodes, keyComparer, onCycle)
 
+    let hasWeigh = weighOpt.IsSome
     let safeValueEq = SafeEquality.isSafe valueEqual
 
     interface IMemoTableOps<'K, 'V> with
@@ -1520,7 +1708,20 @@ and [<Sealed>] internal ValueMemoTable<'K, 'V when 'K: equality>
             this.RefillCleanValueSlot baseSlot
 
     member private this.AdmitComputedValue(slot: ValueTableSlot<'K, 'V>, nextVal: 'V, w: int64, hasOuterReaderPin: bool) =
-        if w > this.MaxWeight then
+        if not hasWeigh then
+            this.AdmitUnit (
+                slot,
+                nextVal,
+                ~~~(SlotBits.TagMask ||| SlotBits.HasStamp),
+                0,
+                hasOuterReaderPin
+#if RANVIER_TRACE
+                ,
+                int TraceSlotState.Evicted,
+                null
+#endif
+            )
+        elif w > this.MaxWeight then
             // Ruling R5 (Theorem T22): oversized value bypasses LRU without evicting warm entries!
             this.UnlinkLru slot
 
@@ -1584,7 +1785,7 @@ and [<Sealed>] internal ValueMemoTable<'K, 'V when 'K: equality>
             TableSlotExec.clearActive n
             TableSlotExec.finishSources n
 
-            if n.IsDisposed || this.IsDisposed then
+            if n.IsDisposed then
                 if fullWrapper then
                     Tracer.RunEnd (g, n.NodeId, n.Status)
 
@@ -1607,19 +1808,22 @@ and [<Sealed>] internal ValueMemoTable<'K, 'V when 'K: equality>
                         prevStatus = Status.None
                         && prevTag = SlotBits.TagResident
                     then
-                        if safeValueEq then
-                            moved <- not (ComparerSentinel.equals valueEqual prevVal nextVal)
-                        else
-                            moved <- not (ComparerSentinel.equals valueEqual prevVal nextVal)
+                        moved <- not (ComparerSentinel.equals valueEqual prevVal nextVal)
                     else
                         // Conservative wakeup on NonValue, unready, or Evicted without stamp (R2, T9b, W4).
                         moved <- true
 
-                    w <- this.EvalWeight nextVal
+                    if hasWeigh && not n.IsDisposed then
+                        w <- this.EvalWeight nextVal
                 with ex ->
                     postEx <- ex
 
-                if not (Platform.isNull postEx) then
+                if n.IsDisposed then
+                    if fullWrapper then
+                        Tracer.RunEnd (g, n.NodeId, n.Status)
+
+                    false
+                elif not (Platform.isNull postEx) then
                     TableSlotExec.recordBodyException this slot n postEx prevFailure
                     let errMoved = TableSlotExec.statusMoved n prevStatus prevFailure
 
@@ -1656,7 +1860,7 @@ and [<Sealed>] internal ValueMemoTable<'K, 'V when 'K: equality>
             TableSlotExec.clearActive n
             TableSlotExec.finishSources n
 
-            if n.IsDisposed || this.IsDisposed then
+            if n.IsDisposed then
                 false
             elif not (Platform.isNull bodyEx) then
                 TableSlotExec.recordBodyException this slot n bodyEx prevFailure
@@ -1675,11 +1879,14 @@ and [<Sealed>] internal ValueMemoTable<'K, 'V when 'K: equality>
                     else
                         moved <- true
 
-                    w <- this.EvalWeight nextVal
+                    if hasWeigh && not n.IsDisposed then
+                        w <- this.EvalWeight nextVal
                 with ex ->
                     postEx <- ex
 
-                if not (Platform.isNull postEx) then
+                if n.IsDisposed then
+                    false
+                elif not (Platform.isNull postEx) then
                     TableSlotExec.recordBodyException this slot n postEx prevFailure
                     TableSlotExec.statusMoved n prevStatus prevFailure
                 else
@@ -1709,7 +1916,7 @@ and [<Sealed>] internal ValueMemoTable<'K, 'V when 'K: equality>
         slot.SlotFlags <- slot.SlotFlags &&& ~~~SlotBits.Refilling
         TableSlotExec.finishSources n
 
-        if n.IsDisposed || this.IsDisposed then
+        if n.IsDisposed then
             Tracer.RunEnd (g, n.NodeId, n.Status)
             Unchecked.defaultof<'V>
         elif not (Platform.isNull bodyEx) then
@@ -1717,6 +1924,22 @@ and [<Sealed>] internal ValueMemoTable<'K, 'V when 'K: equality>
             let moved = TableSlotExec.statusMoved n prevStatus prevFailure
             TableSlotExec.finishPublish n g moved null
             Unchecked.defaultof<'V>
+        elif not hasWeigh then
+            this.AdmitUnit (
+                slot,
+                nextVal,
+                ~~~(SlotBits.TagMask ||| SlotBits.HasStamp),
+                0,
+                false
+#if RANVIER_TRACE
+                ,
+                int TraceSlotState.Evicted,
+                null
+#endif
+            )
+
+            Tracer.RunEnd (g, n.NodeId, n.Status)
+            nextVal
         else
             let mutable w = 1L
             let mutable weighEx: exn = null
@@ -1726,7 +1949,10 @@ and [<Sealed>] internal ValueMemoTable<'K, 'V when 'K: equality>
             with ex ->
                 weighEx <- ex
 
-            if not (Platform.isNull weighEx) then
+            if n.IsDisposed then
+                Tracer.RunEnd (g, n.NodeId, n.Status)
+                Unchecked.defaultof<'V>
+            elif not (Platform.isNull weighEx) then
                 TableSlotExec.recordBodyException this slot n weighEx prevFailure
                 let moved = TableSlotExec.statusMoved n prevStatus prevFailure
                 TableSlotExec.finishPublish n g moved null
@@ -1783,6 +2009,9 @@ and [<Sealed>] internal StampMemoTable<'K, 'V, 'Stamp when 'K: equality>
     ) =
     inherit MemoTable<'K, 'V>(graph, compute, weighOpt, maxWeight, maxDormantNodes, keyComparer, onCycle)
 
+    let hasWeigh = weighOpt.IsSome
+    let safeStampEq = SafeEquality.isSafe stampEqual
+
     interface IMemoTableOps<'K, 'V> with
         member _.KeepStampOnPayloadEvict = true
 
@@ -1797,7 +2026,20 @@ and [<Sealed>] internal StampMemoTable<'K, 'V, 'Stamp when 'K: equality>
         =
         slot.Stamp <- nextStamp
 
-        if w > this.MaxWeight then
+        if not hasWeigh then
+            this.AdmitUnit (
+                slot,
+                nextVal,
+                ~~~SlotBits.TagMask,
+                SlotBits.HasStamp,
+                hasOuterReaderPin
+#if RANVIER_TRACE
+                ,
+                int TraceSlotState.StampEvicted,
+                box nextStamp
+#endif
+            )
+        elif w > this.MaxWeight then
             // Ruling R5 (Theorem T22): oversized value bypasses LRU while retaining Stamp!
             this.UnlinkLru slot
 
@@ -1860,7 +2102,7 @@ and [<Sealed>] internal StampMemoTable<'K, 'V, 'Stamp when 'K: equality>
             TableSlotExec.clearActive n
             TableSlotExec.finishSources n
 
-            if n.IsDisposed || this.IsDisposed then
+            if n.IsDisposed then
                 if fullWrapper then
                     Tracer.RunEnd (g, n.NodeId, n.Status)
 
@@ -1882,17 +2124,27 @@ and [<Sealed>] internal StampMemoTable<'K, 'V, 'Stamp when 'K: equality>
                 try
                     nextStamp <- stampOf nextVal
 
-                    if prevStatus = Status.None && prevHasStamp then
+                    if
+                        prevStatus = Status.None
+                        && prevHasStamp
+                        && (safeStampEq || not n.IsDisposed)
+                    then
                         // Exact cutoff even when payload was evicted (Theorem T8, Theorem T9a)!
                         moved <- not (ComparerSentinel.equals stampEqual prevStamp nextStamp)
                     else
                         moved <- true
 
-                    w <- this.EvalWeight nextVal
+                    if hasWeigh && not n.IsDisposed then
+                        w <- this.EvalWeight nextVal
                 with ex ->
                     postEx <- ex
 
-                if not (Platform.isNull postEx) then
+                if n.IsDisposed then
+                    if fullWrapper then
+                        Tracer.RunEnd (g, n.NodeId, n.Status)
+
+                    false
+                elif not (Platform.isNull postEx) then
                     TableSlotExec.recordBodyException this slot n postEx prevFailure
                     let errMoved = TableSlotExec.statusMoved n prevStatus prevFailure
 
@@ -1928,7 +2180,7 @@ and [<Sealed>] internal StampMemoTable<'K, 'V, 'Stamp when 'K: equality>
             TableSlotExec.clearActive n
             TableSlotExec.finishSources n
 
-            if n.IsDisposed || this.IsDisposed then
+            if n.IsDisposed then
                 false
             elif not (Platform.isNull bodyEx) then
                 TableSlotExec.recordBodyException this slot n bodyEx prevFailure
@@ -1942,16 +2194,23 @@ and [<Sealed>] internal StampMemoTable<'K, 'V, 'Stamp when 'K: equality>
                 try
                     nextStamp <- stampOf nextVal
 
-                    if prevStatus = Status.None && prevHasStamp then
+                    if
+                        prevStatus = Status.None
+                        && prevHasStamp
+                        && (safeStampEq || not n.IsDisposed)
+                    then
                         moved <- not (ComparerSentinel.equals stampEqual prevStamp nextStamp)
                     else
                         moved <- true
 
-                    w <- this.EvalWeight nextVal
+                    if hasWeigh && not n.IsDisposed then
+                        w <- this.EvalWeight nextVal
                 with ex ->
                     postEx <- ex
 
-                if not (Platform.isNull postEx) then
+                if n.IsDisposed then
+                    false
+                elif not (Platform.isNull postEx) then
                     TableSlotExec.recordBodyException this slot n postEx prevFailure
                     TableSlotExec.statusMoved n prevStatus prevFailure
                 else
@@ -1982,7 +2241,7 @@ and [<Sealed>] internal StampMemoTable<'K, 'V, 'Stamp when 'K: equality>
         slot.SlotFlags <- slot.SlotFlags &&& ~~~SlotBits.Refilling
         TableSlotExec.finishSources n
 
-        if n.IsDisposed || this.IsDisposed then
+        if n.IsDisposed then
             Tracer.RunEnd (g, n.NodeId, n.Status)
             Unchecked.defaultof<'V>
         elif not (Platform.isNull bodyEx) then
@@ -1999,14 +2258,18 @@ and [<Sealed>] internal StampMemoTable<'K, 'V, 'Stamp when 'K: equality>
             try
                 nextStamp <- stampOf nextVal
 
-                if prevHasStamp then
+                if prevHasStamp && (safeStampEq || not n.IsDisposed) then
                     stampDrift <- not (ComparerSentinel.equals stampEqual prevStamp nextStamp)
 
-                w <- this.EvalWeight nextVal
+                if hasWeigh && not n.IsDisposed then
+                    w <- this.EvalWeight nextVal
             with ex ->
                 postEx <- ex
 
-            if not (Platform.isNull postEx) then
+            if n.IsDisposed then
+                Tracer.RunEnd (g, n.NodeId, n.Status)
+                Unchecked.defaultof<'V>
+            elif not (Platform.isNull postEx) then
                 TableSlotExec.recordBodyException this slot n postEx prevFailure
                 let moved = TableSlotExec.statusMoved n prevStatus prevFailure
                 TableSlotExec.finishPublish n g moved null
