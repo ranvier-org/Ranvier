@@ -3,7 +3,11 @@ title: Streams
 order: 8
 ---
 
-Folding item bursts from running streams (`stream`{fsharp}) and restarting subscriptions on upstream key changes — derived live from recorded CI commits ([chart & measure guide](counters.md#interactive-chart-controls)):
+The charts measure two stream workloads: folding bursts of items from a running `stream`{fsharp}
+and restarting a subscription when an upstream key changes.
+
+Explore the recorded CI commits using the
+[chart & measure guide](counters.md#interactive-chart-controls).
 
 <div data-perf-tabs data-perf-data="streams"><p role="status">Loading recorded measurements…</p></div>
 <link rel="stylesheet" href="/Ranvier/benchmarks/perf-charts.css">

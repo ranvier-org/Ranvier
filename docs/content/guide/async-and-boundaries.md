@@ -3,7 +3,16 @@ title: Async sources, flights and boundaries
 description: Push external outcomes, run cancellable async flights with settled-value cutoff, and recover pending or failed reads at boundaries.
 ---
 
-Asynchronous values travel through Ranvier as three-state `Reading<'T>`{fsharp} outcomes (`Ready value`{fsharp}, `Pending`{fsharp}, or `Failed exn`{fsharp}) rather than manual loading booleans. A `Pending`{fsharp} or `Failed`{fsharp} read propagates automatically through dependent memos and effects (preserving `ErrorOrigin`{fsharp}) until a [`boundary`](#error-and-suspense-boundaries) converts it into a concrete display value. For single-value vs async primitive selection, see the [primitive decision matrix](editable-and-forms.md#choosing-a-single-value-or-async-primitive).
+Asynchronous values travel through Ranvier as three-state `Reading<'T>`{fsharp} outcomes
+(`Ready value`{fsharp}, `Pending`{fsharp}, or `Failed exn`{fsharp}) rather than manual loading
+booleans.
+
+A `Pending`{fsharp} or `Failed`{fsharp} read propagates automatically through dependent memos and
+effects (preserving `ErrorOrigin`{fsharp}) until a [`boundary`](#error-and-suspense-boundaries)
+converts it into a concrete display value.
+
+To choose a primitive, see the
+[primitive decision matrix](editable-and-forms.md#choosing-a-single-value-or-async-primitive).
 
 | Read / inspection | Behavior on `Ready v`{fsharp} | Behavior on `Pending`{fsharp} | Behavior on `Failed ex`{fsharp} |
 | --- | --- | --- | --- |
@@ -14,7 +23,10 @@ Asynchronous values travel through Ranvier as three-state `Reading<'T>`{fsharp} 
 
 ## Async sources
 
-`createAsyncSource<'T> ()`{fsharp} creates an externally settled source cell starting in `Pending ||| Uninitialized`{fsharp}. Call `src.Settle value`{fsharp} or `src.Fail exn`{fsharp} to push outcomes from callbacks, native bridges, or deterministic tests (see [Testing async state](testing.md)):
+`createAsyncSource<'T> ()`{fsharp} creates an externally settled source cell starting in
+`Pending ||| Uninitialized`{fsharp}. Call `src.Settle value`{fsharp} or `src.Fail exn`{fsharp} to
+push outcomes from callbacks, native bridges, or deterministic tests (see
+[Testing async state](testing.md)):
 
 ```fsharp
 open Ranvier
@@ -35,12 +47,30 @@ let wireSession (g: Graph) =
     }
 ```
 
-- **Multiple settlements and recovery:** both `Settle`{fsharp} and `Fail`{fsharp} can be called repeatedly; a subsequent `Settle`{fsharp} clears `Status.Error`{fsharp}. Off-thread calls marshal through `Graph.Dispatch`{fsharp} (under `ManualDispatcher`{fsharp}, pump on the owning thread; see [Streams, threading and multi-graph dispatch](streams-and-threading.md#dispatcher-selection)).
-- **No source-level equality cutoff:** unlike `Signal<'T>`{fsharp}, `src.Settle v`{fsharp} **always** marks direct observers dirty, even when `v`{fsharp} equals the previously settled value. Downstream `memo`{fsharp} nodes run once, cut off equal results, and let observers resolve checks cleanly; `asyncMemo`{fsharp} Phase-1 keys and `AsyncSource.bind`{fsharp} ignore equal settled keys without restarting active flights (`AsyncSource.map`{fsharp}, `map2`{fsharp}, and `zip`{fsharp} provide combinator shortcuts).
+- **Recovery:** both `Settle`{fsharp} and `Fail`{fsharp} can be called repeatedly. A subsequent
+  `Settle`{fsharp} clears `Status.Error`{fsharp}.
+
+- **Threading:** off-thread calls marshal through `Graph.Dispatch`{fsharp}. With
+  `ManualDispatcher`{fsharp}, pump on the owning thread. See
+  [Streams, threading and multi-graph dispatch](streams-and-threading.md#dispatcher-selection).
+
+- **No source-level equality cutoff:** unlike `Signal<'T>`{fsharp}, `src.Settle v`{fsharp}
+  **always** marks direct observers dirty, even when `v`{fsharp} equals the previously settled
+  value.
+
+- **Memo cutoff:** downstream `memo`{fsharp} nodes run once, cut off equal results, and let
+  observers resolve checks cleanly.
+
+- **Flight reuse:** `asyncMemo`{fsharp} Phase-1 keys and `AsyncSource.bind`{fsharp} ignore equal
+  settled keys without restarting active flights.
+
+`AsyncSource.map`{fsharp}, `map2`{fsharp}, and `zip`{fsharp} provide combinator shortcuts.
 
 ## Async memos
 
-`asyncMemo`{fsharp} (pre-CE: `createAsync*`{fsharp}, `createAsyncOn*`{fsharp}, `AsyncMemo.bind*`{fsharp}) launches a demand-driven `Task<'T>`{fsharp} or `ValueTask<'T>`{fsharp} **flight** on its first read and whenever its Phase-1 reactive inputs change:
+`asyncMemo`{fsharp} (pre-CE: `createAsync*`{fsharp}, `createAsyncOn*`{fsharp},
+`AsyncMemo.bind*`{fsharp}) launches a demand-driven `Task<'T>`{fsharp} or `ValueTask<'T>`{fsharp}
+**flight** on its first read and whenever its Phase-1 reactive inputs change:
 
 ```fsharp
 open System
@@ -61,18 +91,39 @@ let fetchProfile (http: HttpClient) (userId: Signal<int>) =
 ### Phase-1 reactive tracking and `RAN012`
 
 :::warning Bind all reactive inputs before awaiting (`RAN012`)
-Dependency tracking is active **only** in Phase 1, before asynchronous execution begins. Reading `someSignal.Value`{fsharp} after an `await` inside a `task { ... }`{fsharp} continuation executes outside the node's tracking frame (and under [Fable](fable.md), every promise resumption runs untracked on a later microtask), silently dropping the dependency edge.
+Dependency tracking is active **only** in Phase 1, before asynchronous execution begins. Reading
+`someSignal.Value`{fsharp} after an `await` inside a `task { ... }`{fsharp} continuation executes
+outside the node's tracking frame, so the read creates no dependency edge. Under
+[Fable](fable.md), every promise resumption runs untracked on a later microtask.
 
-- In `asyncMemo { ... }`{fsharp}, bind every reactive input with `let!`{fsharp} / `and!`{fsharp} at the top; placing a reactive `let!`{fsharp} after a `Task`{fsharp} or `ValueTask`{fsharp} bind is a **compile-time type error**.
-- In raw `createAsync (fun prev ct -> ...)`{fsharp} lambdas, capture every `.Value`{fsharp} into a local variable **before** entering `task { ... }`{fsharp}; the `RAN012` analyzer flags reactive reads after `let!`{fsharp} / `do!`{fsharp} task awaits.
+- In `asyncMemo { ... }`{fsharp}, bind every reactive input with `let!`{fsharp} / `and!`{fsharp}
+  at the top; placing a reactive `let!`{fsharp} after a `Task`{fsharp} or `ValueTask`{fsharp} bind
+  is a **compile-time type error**.
+
+- In raw `createAsync (fun prev ct -> ...)`{fsharp} lambdas, capture every `.Value`{fsharp} into a
+  local variable **before** entering `task { ... }`{fsharp}; the `RAN012` analyzer flags reactive
+  reads after `let!`{fsharp} / `do!`{fsharp} task awaits.
 :::
 
 ### Headers, tokens, and flight policies
 
 - **`policy fp`{fsharp}:** overrides `GraphOptions.FlightPolicy`{fsharp} for this node.
-- **`let! ct = asyncMemo.cancellationToken`{fsharp}:** supplies the flight's `CancellationToken`{fsharp}. On .NET (`net10.0`), settled non-overlapping flights call `CancellationTokenSource.TryReset()`{fsharp} to reuse token sources without reallocating.
-- **`let! prev = asyncMemo.previous`{fsharp}:** supplies `Previous<'T>`{fsharp}, whose `prev.Settled : Task<'T voption>`{fsharp} resolves to the last published value (`ValueNone`{fsharp} initially; under `Queue`{fsharp}, awaits the preceding flight's application in start order).
-- **`owning`{fsharp}:** gives the synchronous prefix (before the first suspending await) a child `Owner`{fsharp} scope, disposed when a new key starts or the node is disposed (`Disposed`{fsharp} while pending settles readers once with `ObjectDisposedException`{fsharp}).
+
+- **`let! ct = asyncMemo.cancellationToken`{fsharp}:** supplies the flight's
+  `CancellationToken`{fsharp}. On .NET (`net10.0`), settled non-overlapping flights call
+  `CancellationTokenSource.TryReset()`{fsharp} to reuse token sources without reallocating.
+
+- **`let! prev = asyncMemo.previous`{fsharp}:** supplies `Previous<'T>`{fsharp}, whose
+  `prev.Settled : Task<'T voption>`{fsharp} resolves to the last published value. Initially the
+  value is `ValueNone`{fsharp}. Under `Queue`{fsharp}, the task waits for the preceding flight's
+  application in start order.
+
+- **`owning`{fsharp}:** gives the synchronous prefix (before the first suspending await) a child
+  `Owner`{fsharp} scope (see [Lifetimes](lifetimes.md)), disposed when a new key starts or the
+  node is disposed.
+
+- **Disposal while pending:** `Disposed`{fsharp} settles readers once with
+  `ObjectDisposedException`{fsharp}.
 
 | `FlightPolicy`{fsharp} | Starts immediately | Cancels old `ct`{fsharp} | Discards superseded result | Applies every flight |
 | --- | --- | --- | --- | --- |
@@ -83,11 +134,15 @@ Dependency tracking is active **only** in Phase 1, before asynchronous execution
 | `Drop`{fsharp} | No (ignores changes in flight) | No | Current flight stands | No |
 | `DropWhilePending`{fsharp} | Retries once only if flight fails after a dropped change | No | Keeps success; replaces stale failure | No |
 
-An equal settled Phase-1 key precedes **every** flight policy: it neither cancels under `CancelPrevious`{fsharp} nor enqueues under `Queue`{fsharp}.
+An equal settled Phase-1 key precedes **every** flight policy: it neither cancels under
+`CancelPrevious`{fsharp} nor enqueues under `Queue`{fsharp}.
 
 ## Settled-value cutoff
 
-By default, `AsyncMemo<'T>`{fsharp} compares settled outputs with `GraphOptions.Equality`{fsharp}; supply `comparer cmp`{fsharp} in `asyncMemo`{fsharp} (or `createAsyncWithComparer`{fsharp}, `createOwningAsyncWithComparer`{fsharp}, `createAsyncOnWithComparer`{fsharp}, `createOwningAsyncOnWithComparer`{fsharp}) to override it per node:
+By default, `AsyncMemo<'T>`{fsharp} compares settled outputs with `GraphOptions.Equality`{fsharp};
+supply `comparer cmp`{fsharp} in `asyncMemo`{fsharp} (or `createAsyncWithComparer`{fsharp},
+`createOwningAsyncWithComparer`{fsharp}, `createAsyncOnWithComparer`{fsharp},
+`createOwningAsyncOnWithComparer`{fsharp}) to override it per node:
 
 ```fsharp
 let normalizedTag (rawQuery: Signal<string>) (lookup: string -> System.Threading.Tasks.Task<string>) =
@@ -99,13 +154,25 @@ let normalizedTag (rawQuery: Signal<string>) (lookup: string -> System.Threading
     }
 ```
 
-When a refresh transitions **directly `Ready prev -> Ready next`{fsharp}** without an intervening `Pending`{fsharp} or `Failed`{fsharp} publication — for example, when a task completes synchronously during launch on .NET (`Task.FromResult`{fsharp}, warm cache hit) or when an unannounced refresh settles from a `Ready`{fsharp} state — `AsyncMemo<'T>`{fsharp} compares `prev`{fsharp} and `next`{fsharp} and **suppresses downstream observer wakes** when they compare equal.
+On a direct `Ready prev -> Ready next`{fsharp} refresh, observers see no intervening
+`Pending`{fsharp} or `Failed`{fsharp} publication. `AsyncMemo<'T>`{fsharp} compares `prev`{fsharp}
+and `next`{fsharp} and **suppresses downstream observer wakes** when the values compare equal.
 
-If observers already observed `Pending`{fsharp} or `Failed`{fsharp} before `Ready next`{fsharp} arrived, the state transition `Pending -> Ready`{fsharp} or `Failed -> Ready`{fsharp} always propagates, because readiness itself changed even when `next`{fsharp} matches an earlier value. A comparer that throws fails the `AsyncMemo<'T>`{fsharp} with that exception.
+A direct refresh can happen on .NET when the task completes synchronously during launch, for
+example with `Task.FromResult`{fsharp} on a warm cache hit. It can also happen when an unannounced
+refresh settles from a `Ready`{fsharp} state.
+
+If observers already observed `Pending`{fsharp} or `Failed`{fsharp} before `Ready next`{fsharp}
+arrived, the state transition `Pending -> Ready`{fsharp} or `Failed -> Ready`{fsharp} always
+propagates, because readiness itself changed even when `next`{fsharp} matches an earlier value.
+
+A comparer that throws fails the `AsyncMemo<'T>`{fsharp} with that exception.
 
 ## Error and suspense boundaries
 
-`boundary`{fsharp} catches `Pending`{fsharp} reads (`pending`{fsharp}), thrown exceptions (`failed`{fsharp}), or both, returning a `Boundary<'T>`{fsharp} (pre-CE: `createSuspense*`{fsharp}, `createErrorBoundary*`{fsharp}, `createBoundary*`{fsharp}):
+`boundary`{fsharp} catches `Pending`{fsharp} reads (`pending`{fsharp}), thrown exceptions
+(`failed`{fsharp}), or both, returning a `Boundary<'T>`{fsharp} (pre-CE:
+`createSuspense*`{fsharp}, `createErrorBoundary*`{fsharp}, `createBoundary*`{fsharp}):
 
 | Header configuration | Pre-CE factory | `Pending`{fsharp} body | `Failed`{fsharp} body |
 | --- | --- | --- | --- |
@@ -113,16 +180,38 @@ If observers already observed `Pending`{fsharp} or `Failed`{fsharp} before `Read
 | `failed recover`{fsharp} | `createErrorBoundary`{fsharp} | Propagates `Pending`{fsharp} | Publishes `recover ex last`{fsharp} (`Caught = ex`{fsharp}) |
 | `pending`{fsharp} + `failed`{fsharp} | `createBoundary`{fsharp} | Publishes `fallback last`{fsharp} (`IsWaiting = true`{fsharp}) | Publishes `recover ex last`{fsharp} (`Caught = ex`{fsharp}) |
 
-- **Retaining stale values across refreshes:** both `fallback : 'T voption -> 'T`{fsharp} and `recover : exn -> 'T voption -> 'T`{fsharp} receive `last`{fsharp} (`ValueNone`{fsharp} before the first settled value, `ValueSome prev`{fsharp} thereafter). Passing `ValueOption.defaultValue "Loading…"`{fsharp} shows `"Loading…"`{fsharp} initially and **retains the previous settled output** during later refreshes while `view.IsWaiting`{fsharp} reports `true`{fsharp}.
-- **Tracked metadata and output cutoff:** `view.IsWaiting`{fsharp}, `view.Caught`{fsharp} (`exn`{fsharp} or `null`{fsharp}), and `view.CaughtFrom`{fsharp} (`INode`{fsharp} or `null`{fsharp}) are tracked reads. Add `comparer cmp`{fsharp} to customize output cutoff on settled, fallback, and recovered values.
+### Retain the last settled value
+
+Both `fallback : 'T voption -> 'T`{fsharp} and `recover : exn -> 'T voption -> 'T`{fsharp} receive
+`last`{fsharp} (`ValueNone`{fsharp} before the first settled value, `ValueSome prev`{fsharp}
+thereafter).
+
+Passing `ValueOption.defaultValue "Loading…"`{fsharp} shows `"Loading…"`{fsharp} initially and
+**retains the previous settled output** during later refreshes while `view.IsWaiting`{fsharp}
+reports `true`{fsharp}.
+
+- **Tracked metadata:** `view.IsWaiting`{fsharp}, `view.Caught`{fsharp} (`exn`{fsharp} or
+  `null`{fsharp}), and `view.CaughtFrom`{fsharp} (`INode`{fsharp} or `null`{fsharp}) are tracked
+  reads.
+
+- **Output cutoff:** add `comparer cmp`{fsharp} to customize output cutoff on settled, fallback,
+  and recovered values.
 
 :::warning Create async nodes outside the boundary
-`boundary`{fsharp} owns the nodes created inside its Phase-2 body and disposes/replaces them on every re-run. Creating and reading an `asyncMemo`{fsharp} *inside* `boundary`{fsharp} restarts its flight on every settle and loops on the fallback forever; construct `asyncMemo`{fsharp} in the enclosing scope and bind it in `boundary`{fsharp} (see [Troubleshooting](troubleshooting.md)).
+`boundary`{fsharp} owns the nodes created inside its Phase-2 body and disposes/replaces them on
+every re-run. Creating and reading an `asyncMemo`{fsharp} *inside* `boundary`{fsharp} restarts its
+flight on every settle and loops on the fallback forever.
+
+Construct `asyncMemo`{fsharp} in the enclosing scope and bind it in `boundary`{fsharp} (see
+[Troubleshooting](troubleshooting.md)).
 :::
 
 ### Watch retention and recovery on the signal map
 
-`view`{fsharp} starts at `"Loading…"`{fsharp} while the initial quote is in flight. **Settle 12** publishes `"Quote: 12"`{fsharp}; **Refresh (qty <- 2)** keeps `"Quote: 12"`{fsharp} on screen (`IsWaiting = true`{fsharp}) while the new flight is pending; **Fail quote** switches to `"Offline: timeout"`{fsharp}:
+`view`{fsharp} starts at `"Loading…"`{fsharp} while the initial quote is in flight. **Settle 12**
+publishes `"Quote: 12"`{fsharp}; **Refresh (qty <- 2)** keeps `"Quote: 12"`{fsharp} on screen
+(`IsWaiting = true`{fsharp}) while the new flight is pending; **Fail quote** switches to
+`"Offline: timeout"`{fsharp}:
 
 ```fsharp map timeline
 let desk = Desk<int>()
@@ -157,4 +246,5 @@ controls [
 ]
 ```
 
-For suspension and flight policy benchmarks, see [Benchmarks → Suspension](../benchmarks/suspension.md).
+For suspension and flight policy benchmarks, see
+[Benchmarks → Suspension](../benchmarks/suspension.md).

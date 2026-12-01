@@ -3,16 +3,29 @@ title: Concepts
 order: 1
 ---
 
-Understand dependency tracking, asynchronous propagation, lifetime invariants, and package boundaries here. For hands-on API walkthroughs, start with the [guide](../guide/index.md).
+Understand dependency tracking, asynchronous propagation, lifetime invariants, and package
+boundaries here. For hands-on API walkthroughs, start with the [guide](../guide/index.md).
 
-Ranvier is a fine-grained reactive computation library for .NET and [Fable](../guide/fable.md), written in F# with a first-class [C# facade](../guide/csharp.md). It models state as a directed graph of **signals** (mutable sources), **memos** and **memo tables** (cached derived values), and **effects** (scheduled side effects):
+Ranvier is a fine-grained reactive computation library for .NET and [Fable](../guide/fable.md),
+written in F# with a first-class [C# facade](../guide/csharp.md). It models state as a directed
+graph of **signals** (mutable sources), **memos** and **memo tables** (cached derived values), and
+**effects** (scheduled side effects):
 
-- **Automatic dependency tracking:** a computation depends on the sources read during its latest run.[^latest-reads]
-- **Glitch-free pull verification:** derived values verify upstream inputs on demand so synchronous graphs never observe mixed generations.[^glitch-free]
-- **Equality cutoff:** recomputations that produce an equal output (or equal `MemoTable`{fsharp} stamp) stop downstream propagation.[^cutoff]
-- **Three-state async channel:** `Pending`{fsharp} and `Failed`{fsharp} states propagate transparently through ordinary helpers until a boundary handles them ([Async and boundaries](../guide/async-and-boundaries.md)).
+- **Automatic dependency tracking:** a computation depends on the sources read during its latest
+  run.[^latest-reads]
 
-See the [Rocq & Iris proof explorer](https://ranvier-org.github.io/Ranvier/proofs/) for the machine-checked theorems and scope premises.
+- **Glitch-free pull verification:** derived values verify upstream inputs on demand so
+  synchronous graphs never observe mixed generations.[^glitch-free]
+
+- **Equality cutoff:** recomputations that produce an equal output (or equal `MemoTable`{fsharp}
+  stamp) stop downstream propagation.[^cutoff]
+
+- **Three-state async channel:** `Pending`{fsharp} and `Failed`{fsharp} states propagate
+  transparently through ordinary helpers until a boundary handles them
+  ([Async and boundaries](../guide/async-and-boundaries.md)).
+
+See the [Rocq & Iris proof explorer](https://ranvier-org.github.io/Ranvier/proofs/) for the
+machine-checked theorems and scope premises.
 
 ## Pages in this section
 

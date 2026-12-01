@@ -4,13 +4,19 @@ order: 8
 description: Live, animated maps of the graph behind a docs example.
 ---
 
-A signal map draws the live dependency graph behind an example. Writes flash, marks travel along edges, computations light up, and async flights start, settle, fail, or drop. Maps run the real Ranvier engine compiled to JavaScript with tracing enabled, driven directly by the [trace log](tracing-and-journal.md).
+A signal map draws the live dependency graph behind an example. Writes flash, marks travel along
+edges, computations light up, and async flights start, settle, fail, or drop.
 
-Use **Example code** to expand or collapse a map's source (keyboard-accessible and server-rendered when JavaScript is disabled).
+Maps run the real Ranvier engine compiled to JavaScript with tracing enabled, driven directly by
+the [trace log](tracing-and-journal.md).
+
+Use **Example code** to expand or collapse a map's source (keyboard-accessible and server-rendered
+when JavaScript is disabled).
 
 ## Reading a map
 
-Press **Add tea**, then **Settle quote**. A cart's subtotal feeds a shipping quote answered by the buttons.
+Press **Add tea**, then **Settle quote**. A cart's subtotal feeds a shipping quote answered by the
+buttons.
 
 ```fsharp map
 let desk = Desk<int>()
@@ -31,7 +37,8 @@ controls [
 ]
 ```
 
-Sources sit on the left and observers on the right; edges point from read sources to their observers, with the latest value shown above each node.
+Sources sit on the left and observers on the right; edges point from read sources to their
+observers, with the latest value shown above each node.
 
 | Mark | Node |
 | --- | --- |
@@ -54,11 +61,18 @@ Sources sit on the left and observers on the right; edges point from read source
 | Doubled outline | Stream is open |
 | Dashed key row (`–` or `⌗<stamp>`) | Evicted `MemoTable`{fsharp} slot (`⌗<stamp>` retains its stamp for cutoff) |
 
-A dot travelling an edge is a staleness mark (bright when the source's value moved). Hover or focus any node for its path, state, residency/timing details, and run count; click or press Enter to view its `Trace.why`{fsharp} cause chain. Try timed windows in [Equality and timing](equality-and-timing.md#watch-admission-on-the-signal-map).
+A dot travelling an edge is a staleness mark (bright when the source's value moved). Hover or
+focus any node for its path, state, residency/timing details, and run count; click or press Enter
+to view its `Trace.why`{fsharp} cause chain.
+
+Try timed windows in
+[Equality and timing](equality-and-timing.md#watch-admission-on-the-signal-map).
 
 ## Timelines and replays
 
-`timeline` adds **Play**, **Step**, **Speed** (`0.25`–`4`, preserved across **Reset**; `speed=` sets the initial multiplier), and an event scrub bar. Try **Two quick writes** below to watch a superseded flight drop (`drop shipping (superseded)`), then **Settle quote**:
+`timeline` adds **Play**, **Step**, **Speed** (`0.25`–`4`, preserved across **Reset**; `speed=`
+sets the initial multiplier), and an event scrub bar. Try **Two quick writes** below to watch a
+superseded flight drop (`drop shipping (superseded)`), then **Settle quote**:
 
 ```fsharp map timeline
 let desk = Desk<int>()
@@ -90,7 +104,8 @@ controls [
 ]
 ```
 
-`replay` runs setup and every control in order, opening at the end of setup ready to **Play** or scrub (highlighting each running binding's source lines):
+`replay` runs setup and every control in order, opening at the end of setup ready to **Play** or
+scrub (highlighting each running binding's source lines):
 
 ```fsharp map replay
 let desk = Desk<int>()
@@ -110,7 +125,8 @@ controls [
 ]
 ```
 
-Under `policy=queue`, flights apply in start order — answering the newest quote waits until the older two settle:
+Under `policy=queue`, flights apply in start order — answering the newest quote waits until the
+older two settle:
 
 ```fsharp map replay policy=queue
 let desk = Desk<int>(queued = true)
@@ -130,7 +146,14 @@ controls [
 
 ## Writing a map
 
-A `fsharp map` fence opens `Ranvier`{fsharp}, `Ranvier.CE`{fsharp}, and `Ranvier.Docs.Maps`{fsharp} automatically and ends with `controls [ ... ]`{fsharp}. Top-level bindings created with `signal`{fsharp}, `memo`{fsharp}, `memoTable`{fsharp}, `asyncMemo`{fsharp}, `stream`{fsharp}, `boundary`{fsharp}, `editable`{fsharp}, `draft`{fsharp}, `effect`{fsharp} / `bridge`{fsharp} (with `node`{fsharp}), `create*`{fsharp}, `debounce*`{fsharp} / `throttle*`{fsharp}, and `Projection.*`{fsharp} aggregates automatically receive their binding's name; use `Trace.named "name" (fun () -> ...)`{fsharp} inside callbacks.
+A `fsharp map` fence opens `Ranvier`{fsharp}, `Ranvier.CE`{fsharp}, and
+`Ranvier.Docs.Maps`{fsharp} automatically and ends with `controls [ ... ]`{fsharp}.
+
+Top-level bindings created with `signal`{fsharp}, `memo`{fsharp}, `memoTable`{fsharp},
+`asyncMemo`{fsharp}, `stream`{fsharp}, `boundary`{fsharp}, `editable`{fsharp}, `draft`{fsharp},
+`effect`{fsharp} / `bridge`{fsharp} (with `node`{fsharp}), `create*`{fsharp}, `debounce*`{fsharp}
+/ `throttle*`{fsharp}, and `Projection.*`{fsharp} aggregates automatically receive their binding's
+name. Inside callbacks, use `Trace.named "name" (fun () -> ...)`{fsharp}.
 
 :::details Map fence options
 
@@ -160,7 +183,8 @@ A `fsharp map` fence opens `Ranvier`{fsharp}, `Ranvier.CE`{fsharp}, and `Ranvier
 
 ### Bound inputs
 
-Change the fields, then press **Load another order** — batched external writes update all four bound widgets while preserving unfinished edits when a signal is unchanged:
+Change the fields, then press **Load another order** — batched external writes update all four
+bound widgets while preserving unfinished edits when a signal is unchanged:
 
 ```fsharp map timeline code=collapsed
 let qty = createSignal 1
@@ -197,7 +221,10 @@ controls [
 
 ### Explain and check a replay
 
-Pipe a control into `describe "caption"`{fsharp} to display step captions during playback, and `expect "message" (fun () -> ...)`{fsharp} (using `Peek`{fsharp} so lazy memos stay unforced) to verify invariants under Node.js during the docs build:
+Pipe a control into `describe "caption"`{fsharp} to display step captions during playback.
+
+Use `expect "message" (fun () -> ...)`{fsharp} to verify invariants under Node.js during the docs
+build. Read with `Peek`{fsharp} so lazy memos stay unforced.
 
 ```fsharp map replay speed=0.5 code=collapsed
 let count = createSignal 1
@@ -213,7 +240,8 @@ controls [
 
 ## Collections
 
-Projections, lookups, and memo tables render as a container box with the host node on top and one row per key below:
+Projections, lookups, and memo tables render as a container box with the host node on top and one
+row per key below:
 
 ```fsharp map timeline
 let lines = createSignal [ "tea", 1; "jam", 2 ]
@@ -231,7 +259,8 @@ controls [
 ]
 ```
 
-Nodes allocated inside a `createProjectionWith`{fsharp} per-key factory sit beside their key's row:
+Nodes allocated inside a `createProjectionWith`{fsharp} per-key factory sit beside their key's
+row:
 
 ```fsharp map timeline
 let desk = Desk<int>(queued = true)
@@ -249,7 +278,8 @@ controls [
 ]
 ```
 
-Pointwise `Lookup`{fsharp} and `createSelector`{fsharp} rows mark only the keys affected by a transition:
+Pointwise `Lookup`{fsharp} and `createSelector`{fsharp} rows mark only the keys affected by a
+transition:
 
 ```fsharp map timeline
 let selected = createSignal 1
@@ -282,7 +312,9 @@ controls [
 
 :::details Build a SignalMap component directly
 
-`SignalMap`{fsharp} (and `SignalMapWithSpeed speed`{fsharp}) returns a `Ranvier.View` `Component<unit>`{fsharp} rendered on the server and hydrated in the browser via `fsharp ranvier render=...`:
+`SignalMap`{fsharp} (and `SignalMapWithSpeed speed`{fsharp}) returns a `Ranvier.View`
+`Component<unit>`{fsharp} rendered on the server and hydrated in the browser via
+`fsharp ranvier render=...`:
 
 ```fsharp ranvier render=Thermo.Thermometer
 module Thermo =
@@ -308,7 +340,9 @@ module Thermo =
 
 ## Edit a map
 
-Edit the code below and press **Run** to compile in the browser and mount a fresh interactive graph (try experimenting with patterns from the [home page's cart](../index.md#watch-the-graph-think)):
+Edit the code below and press **Run** to compile in the browser and mount a fresh interactive
+graph (try experimenting with patterns from the
+[home page's cart](../index.md#watch-the-graph-think)):
 
 ```fsharp live
 open Ranvier
@@ -344,4 +378,12 @@ let mounted = MapMount.body map
 
 ## Limits and next steps
 
-Keep scenarios compact (~10 nodes): layout uses longest-path layering without edge-crossing minimisation, initial signal values appear on first write, values truncate at 16 characters (full text on hover), and Fable reference equality applies to `decimal`{fsharp}, `DateTime`{fsharp}, and structs (see [Fable](fable.md)). Continue with [Tracing and journal](tracing-and-journal.md) and [Async and boundaries](async-and-boundaries.md).
+Keep scenarios compact (~10 nodes). The layout uses longest-path layering without edge-crossing
+minimisation.
+
+Initial signal values appear on first write. Displayed values truncate at 16 characters (hover for
+the full text).
+
+Fable reference equality applies to `decimal`{fsharp}, `DateTime`{fsharp}, and structs (see
+[Fable](fable.md)). Continue with [Tracing and journal](tracing-and-journal.md) and
+[Async and boundaries](async-and-boundaries.md).

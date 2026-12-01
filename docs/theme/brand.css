@@ -278,6 +278,15 @@ body {
 .nacara-content :is(ul, ol):not([class]) > li + li {
     margin-top: .5rem;
 }
+.nacara-content :is(ul, ol):not([class]) > li:has(> p) + li {
+    margin-top: .875rem;
+}
+.nacara-content :is(ul, ol):not([class]) > li > p {
+    margin: 0;
+}
+.nacara-content :is(ul, ol):not([class]) > li > p + p {
+    margin-top: .5rem;
+}
 .nacara-content :is(ul, ol):not([class]) :is(ul, ol):not([class]) {
     margin: .375rem 0 .25rem;
 }

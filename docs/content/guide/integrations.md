@@ -4,11 +4,18 @@ order: 25
 description: Companion packages for Elmish MVU, shared DOM contracts, cross-target JSON wire codecs, and MCP inspection.
 ---
 
-Four companion packages connect a Ranvier `Graph`{fsharp} to MVU loops, browser/native DOM hosts, cross-runtime JSON transports, and Model Context Protocol (MCP) agents.
+Four companion packages connect a Ranvier `Graph`{fsharp} to MVU loops, browser/native DOM hosts,
+cross-runtime JSON transports, and Model Context Protocol (MCP) agents.
 
 ## Elmish
 
-`Ranvier.Elmish` (`dotnet add package Ranvier.Elmish`; [API reference](/reference/ranvier-elmish/index.md)) hosts an existing `init`{fsharp} and `update`{fsharp} inside a `Signal<'Model>`{fsharp} with zero dependency on the `Elmish` NuGet package. Views migrate one at a time by reading `Memo<'Field>`{fsharp} selectors instead of re-rendering on every model change.
+`Ranvier.Elmish` (`dotnet add package Ranvier.Elmish`;
+[API reference](/reference/ranvier-elmish/index.md)) hosts an existing `init`{fsharp} and
+`update`{fsharp} inside a `Signal<'Model>`{fsharp} with zero dependency on the `Elmish` NuGet
+package.
+
+Views migrate one at a time by reading `Memo<'Field>`{fsharp} selectors instead of re-rendering on
+every model change.
 
 ```fsharp
 open Ranvier
@@ -65,16 +72,36 @@ controls [
 ]
 ```
 
-- **Commands (`Mvu.withCmd`{fsharp}):** accepts `('Model * (('Msg -> unit) -> unit) list)`{fsharp} matching `Cmd<'Msg>`{fsharp}. Commands run in list order after the model write[^mvu-apply].
-- **Threads & lifetimes:** off-thread `app.Dispatch`{fsharp} marshals automatically via `Graph.Dispatch`{fsharp} ([Streams and threading](streams-and-threading.md); under `Serialised`{fsharp}, external calls queue for the next drain). `Mvu`{fsharp} attaches to the enclosing `Owner`{fsharp}; once disposed, late command dispatches are silently dropped[^mvu-disposed].
-- **Journaling:** pipe `|> Mvu.journal "cart" cartMsgCodec`{fsharp} to record external and async-command messages on the graph's [input journal](tracing-and-journal.md#deterministic-journal-and-replay).
-- **Selector granularity:** every model write re-evaluates observed top-level `app.Select`{fsharp} memos ($O(\text{observed selectors})$ — ~48k instructions at 64 fields vs ~607 instructions for a per-field `Signal`{fsharp}; see [Instruction counts](../benchmarks/counters.md)). Nest selectors over sub-records (`address`{fsharp} → `city`{fsharp}) so unchanged subtrees cut off early, or use per-field signals / `editable`{fsharp} handles for high-frequency forms ([Editable values and forms](editable-and-forms.md)).
+- **Commands (`Mvu.withCmd`{fsharp}):** accepts `('Model * (('Msg -> unit) -> unit) list)`{fsharp}
+  matching `Cmd<'Msg>`{fsharp}. Commands run in list order after the model write[^mvu-apply].
+
+- **Dispatch:** off-thread `app.Dispatch`{fsharp} marshals automatically via
+  `Graph.Dispatch`{fsharp} ([Streams and threading](streams-and-threading.md); under
+  `Serialised`{fsharp}, external calls queue for the next drain).
+
+- **Lifetime:** `Mvu`{fsharp} attaches to the enclosing `Owner`{fsharp}; once disposed, late
+  command dispatches are silently dropped[^mvu-disposed].
+
+- **Journaling:** pipe `|> Mvu.journal "cart" cartMsgCodec`{fsharp} to record external and
+  async-command messages on the graph's
+  [input journal](tracing-and-journal.md#deterministic-journal-and-replay).
+
+- **Selector granularity:** every model write re-evaluates observed top-level `app.Select`{fsharp}
+  memos ($O(\text{observed selectors})$ — ~48k instructions at 64 fields vs ~607 instructions for
+  a per-field `Signal`{fsharp}; see [Instruction counts](../benchmarks/counters.md)). Nest
+  selectors over sub-records (`address`{fsharp} → `city`{fsharp}) so unchanged subtrees cut off
+  early, or use per-field signals / `editable`{fsharp} handles for high-frequency forms
+  ([Editable values and forms](editable-and-forms.md)).
 
 ## Reactive DOM
 
-Use `Ranvier.Dom` on native .NET hosts and `Fable.Ranvier.Dom` in Fable browser projects ([API reference](/reference/ranvier-dom/index.md)) to program against one WebKit-derived DOM and host-service surface (`Document`{fsharp}, `Element`{fsharp}, `EventTarget`{fsharp}, `KeyboardEvent`{fsharp}, `SVGElement`{fsharp}, `CSSStyleDeclaration`{fsharp}).
+Use `Ranvier.Dom` on native .NET hosts and `Fable.Ranvier.Dom` in Fable browser projects
+([API reference](/reference/ranvier-dom/index.md)) to program against one WebKit-derived DOM and
+host-service surface (`Document`{fsharp}, `Element`{fsharp}, `EventTarget`{fsharp},
+`KeyboardEvent`{fsharp}, `SVGElement`{fsharp}, `CSSStyleDeclaration`{fsharp}).
 
-Bridge host observation services into a `Graph`{fsharp} by seeding a `signal`{fsharp}, dispatching updates, and releasing subscriptions via `cleanup`{fsharp}:
+Bridge host observation services into a `Graph`{fsharp} by seeding a `signal`{fsharp}, dispatching
+updates, and releasing subscriptions via `cleanup`{fsharp}:
 
 ```fsharp
 open Ranvier
@@ -100,7 +127,8 @@ let observeReducedMotion (media: MediaQueryService) (changed: bool -> unit) =
     cleanup { sub.Dispose () }
 ```
 
-`Capabilities.create ()`{fsharp} registers optional host providers (`KnownKeys`{fsharp}, `Observe`{fsharp}) across shared DOM service families:
+`Capabilities.create ()`{fsharp} registers optional host providers (`KnownKeys`{fsharp},
+`Observe`{fsharp}) across shared DOM service families:
 
 | Service family | Contracts |
 | --- | --- |
@@ -113,7 +141,10 @@ let observeReducedMotion (media: MediaQueryService) (changed: bool -> unit) =
 
 ## Wire transport
 
-`Ranvier.Wire` (`dotnet add package Ranvier.Wire`; [API reference](/reference/ranvier-wire/index.md)) shares deterministic JSON codecs across .NET (`System.Text.Json`) and Fable (JavaScript) using vendored `Ranvier.Wire.Thoth.Json.Core`{fsharp} combinators wrapped in `WireCodec<'T>`{fsharp}:
+`Ranvier.Wire` (`dotnet add package Ranvier.Wire`;
+[API reference](/reference/ranvier-wire/index.md)) shares deterministic JSON codecs across .NET
+(`System.Text.Json`) and Fable (JavaScript) using vendored `Ranvier.Wire.Thoth.Json.Core`{fsharp}
+combinators wrapped in `WireCodec<'T>`{fsharp}:
 
 ```fsharp
 open Ranvier.Wire
@@ -142,10 +173,17 @@ let decoded: Result<Price, WireError> = wire.Decode json
 ## Model Context Protocol
 
 :::info Experimental tooling (`Ranvier.Mcp`)
-`Ranvier.Mcp` is a source/tooling spike ([API reference](/reference/ranvier-mcp/index.md), runnable cart at [`examples/Ranvier.Mcp.Sample`](https://github.com/ranvier-org/Ranvier/tree/master/examples/Ranvier.Mcp.Sample)); its tool names and schemas may evolve.
+`Ranvier.Mcp` is a source/tooling spike ([API reference](/reference/ranvier-mcp/index.md),
+runnable cart at
+[`examples/Ranvier.Mcp.Sample`](https://github.com/ranvier-org/Ranvier/tree/master/examples/Ranvier.Mcp.Sample));
+its tool names and schemas may evolve.
 :::
 
-`Ranvier.Mcp` exposes named snapshots, authorised MVU messages, and traced provenance queries from a running process to MCP clients without arbitrary code execution. `GraphHost.Start setup`{fsharp} runs a dedicated `Guarded`{fsharp} graph thread whose inbox drains automatically on `host.Invoke`{fsharp} or `Exposure`{fsharp} calls:
+`Ranvier.Mcp` exposes named snapshots, authorised MVU messages, and traced provenance queries from
+a running process to MCP clients without arbitrary code execution.
+
+`GraphHost.Start setup`{fsharp} runs a dedicated `Guarded`{fsharp} graph thread whose inbox drains
+automatically on `host.Invoke`{fsharp} or `Exposure`{fsharp} calls:
 
 ```fsharp
 type Msg = Add of int

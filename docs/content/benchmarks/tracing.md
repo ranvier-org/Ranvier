@@ -3,9 +3,14 @@ title: Tracing cost
 order: 11
 ---
 
-Tracing is a compile-time switch (`RanvierTrace=true` / `Ranvier$(RanvierSuffix)` — see [Tracing and journal](../guide/tracing-and-journal.md)). Untraced Release builds compile the per-graph event log out completely, producing identical steady-state `bytes/op` and library counters to an uninstrumented build.
+Tracing is a compile-time switch (`RanvierTrace=true` / `Ranvier$(RanvierSuffix)` — see
+[Tracing and journal](../guide/tracing-and-journal.md)). Untraced Release builds compile the
+per-graph event log out completely, producing identical steady-state `bytes/op` and library
+counters to an uninstrumented build.
 
-Conversely, the **input journal** (`GraphOptions.Journal`{fsharp}) is compiled into the untraced library itself: when `Journal`{fsharp} is `None`{fsharp} (the default), each external write or settle pays one field load and null check (`0 B` steady-state overhead).
+The **input journal** (`GraphOptions.Journal`{fsharp}) is compiled into the untraced library. When
+`Journal`{fsharp} is `None`{fsharp} (the default), each external write or settle pays one field
+load and null check (`0 B` steady-state overhead).
 
 ## Cost characteristics when `RanvierTrace=true`
 

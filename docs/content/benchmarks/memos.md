@@ -3,7 +3,12 @@ title: Memos
 order: 3
 ---
 
-Pull-verified `Memo<'T>`{fsharp} chains, `.map` fusion, diamond reconvergence, $O(1)$ `createSelector`{fsharp} routing, and bounded LRU `MemoTable<'K, 'V>`{fsharp} caches — derived live from recorded CI commits ([chart & measure guide](counters.md#interactive-chart-controls)):
+The charts cover pull-verified `Memo<'T>`{fsharp} chains, `.map` fusion, and diamond
+reconvergence. They also measure $O(1)$ `createSelector`{fsharp} routing and bounded LRU
+`MemoTable<'K, 'V>`{fsharp} caches.
+
+Explore the recorded CI commits using the
+[chart & measure guide](counters.md#interactive-chart-controls).
 
 <div data-perf-tabs data-perf-data="memos"><p role="status">Loading recorded measurements…</p></div>
 <link rel="stylesheet" href="/Ranvier/benchmarks/perf-charts.css">
@@ -20,7 +25,9 @@ Pull-verified `Memo<'T>`{fsharp} chains, `.map` fusion, diamond reconvergence, $
 
 ## Local BenchmarkDotNet classes
 
-To measure clean `CachedRead` / `CachedTrackedRead` floor latency, chain scaling across depths `1..64` (`ChainBenchmarks`), `DiamondBenchmarks`, and `MemoTableBenchmarks` (`CleanEvictedRefill`), run:
+To measure clean `CachedRead` / `CachedTrackedRead` floor latency, chain scaling across depths
+`1..64` (`ChainBenchmarks`), `DiamondBenchmarks`, and `MemoTableBenchmarks`
+(`CleanEvictedRefill`), run:
 
 ```shell
 dotnet run --project bench/Ranvier.Benchmarks -c Release -- --filter "*MemoBenchmarks*" "*ChainBenchmarks*" "*DiamondBenchmarks*" "*MemoTableBenchmarks*"

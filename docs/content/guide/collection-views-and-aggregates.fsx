@@ -14,7 +14,12 @@ open Ranvier.Docs.Maps
 let graph = new Graph ()
 let active = graph.Activate ()
 (**
-Collection views derive live `Projection`{fsharp} instances from an upstream [projection or `KeyedCollection.Rows`](collections.fsx), re-running user functions only for changed rows. Aggregates fold a projection into a `Memo<'S>`{fsharp} owned by the calling scope. Both require row memos and raise `NotSupportedException`{fsharp} on `createProjectionOnce`{fsharp}.
+Collection views derive live `Projection`{fsharp} instances from an upstream
+[projection or `KeyedCollection.Rows`](collections.fsx), re-running user functions only for
+changed rows.
+
+Aggregates fold a projection into a `Memo<'S>`{fsharp} owned by the calling scope. Both require
+row memos and raise `NotSupportedException`{fsharp} on `createProjectionOnce`{fsharp}.
 
 ## Complexity
 
@@ -32,7 +37,10 @@ Collection views derive live `Projection`{fsharp} instances from an upstream [pr
 | `Projection.fold`{fsharp} | `Memo<'S>`{fsharp} | $O(N)$ `folder`{fsharp} calls over cached values in `Keys`{fsharp} order (reads only changed rows) | $O(N)$ | $O(N)$ |
 | `Projection.length`{fsharp}, `isEmpty`{fsharp}, `tryHead`{fsharp}, `tryLast`{fsharp}, `tryItem`{fsharp} (`head`{fsharp}, `last`{fsharp}, `item`{fsharp}) | `Memo<_>`{fsharp} | $O(1)$ (`length`{fsharp}/`isEmpty`{fsharp} ignore row edits; positional memos read only the indexed row) | $O(1)$ | $O(1)$ |
 
-Per-row check cutoffs,[^row-cutoff] Fenwick rank splicing,[^fenwick-rank] local sort reinsertion,[^sortview-reinsert] distinct bucket updates,[^distinct-bucket] group moves,[^grouping-move] tournament winner maintenance,[^tournament-winner] and direct row observers / companion disposal[^direct-observer] are mechanically verified.
+Per-row check cutoffs,[^row-cutoff] Fenwick rank splicing,[^fenwick-rank] local sort
+reinsertion,[^sortview-reinsert] distinct bucket updates,[^distinct-bucket] group
+moves,[^grouping-move] tournament winner maintenance,[^tournament-winner] and direct row observers
+/ companion disposal[^direct-observer] are mechanically verified.
 
 ## Filtered, sorted, and paged views
 
@@ -43,22 +51,52 @@ Per-row check cutoffs,[^row-cutoff] Fenwick rank splicing,[^fenwick-rank] local 
 | **Mapping & paging** | `map`{fsharp}, `mapWith`{fsharp}, `take`{fsharp}, `skip`{fsharp}, `sub`{fsharp} | `mapWith`{fsharp} pairs with `row { ... }`{fsharp} in a per-key scope; `take`{fsharp} / `skip`{fsharp} / `sub`{fsharp} accept dynamic signal-driven offset and count thunks. |
 | **Pending & failed rows** | All views | Pending predicates/sort keys retain last settled membership or order (unsettled keys appear in `PendingKeys`{fsharp}); failed rows leave `Keys`{fsharp} and raise on `Get`{fsharp} / `TryGet`{fsharp}. |
 *)
-type TaskItem = { Id: int; Title: string; Estimate: int; Done: bool }
+type TaskItem =
+    {
+        Id: int
+        Title: string
+        Estimate: int
+        Done: bool
+    }
 
 let tasks =
     signal {
         return
             [
-                { Id = 1; Title = "Spec"; Estimate = 3; Done = false }
-                { Id = 2; Title = "Build"; Estimate = 5; Done = true }
-                { Id = 3; Title = "Docs"; Estimate = 2; Done = false }
-                { Id = 4; Title = "Release"; Estimate = 5; Done = false }
+                {
+                    Id = 1
+                    Title = "Spec"
+                    Estimate = 3
+                    Done = false
+                }
+                {
+                    Id = 2
+                    Title = "Build"
+                    Estimate = 5
+                    Done = true
+                }
+                {
+                    Id = 3
+                    Title = "Docs"
+                    Estimate = 2
+                    Done = false
+                }
+                {
+                    Id = 4
+                    Title = "Release"
+                    Estimate = 5
+                    Done = false
+                }
             ]
     }
 
 let rows = createProjection (fun (t: TaskItem) -> t.Id) id (fun () -> tasks.Value)
 let openRows = rows |> Projection.filter (fun t -> not t.Done)
-let openEstimates = rows |> Projection.choose (fun t -> if t.Done then None else Some t.Estimate)
+
+let openEstimates =
+    rows
+    |> Projection.choose (fun t -> if t.Done then None else Some t.Estimate)
+
 let byEstimate = openRows |> Projection.sortBy _.Estimate
 let onePerEstimate = rows |> Projection.distinctBy _.Estimate
 let doneSide, openSide = rows |> Projection.partition _.Done
@@ -75,7 +113,10 @@ let rowBadges =
         })
 
 let page = signal { return 0 }
-let visiblePage = byEstimate |> Projection.sub (fun () -> page.Value * 2) (fun () -> 2)
+
+let visiblePage =
+    byEstimate
+    |> Projection.sub (fun () -> page.Value * 2) (fun () -> 2)
 
 byEstimate.Keys, onePerEstimate.Keys, (doneSide.Keys, openSide.Keys), visiblePage.Keys, openEstimates.Get 1, rowBadges.Get 3
 (**
@@ -85,12 +126,21 @@ byEstimate.Keys, onePerEstimate.Keys, (doneSide.Keys, openSide.Keys), visiblePag
 
 ## Group rows
 
-`Projection.groupBy`{fsharp} returns a `Grouping<'G, 'K, 'V>`{fsharp} (a `Projection<'G, Projection<'K, 'V>>`{fsharp}) ordered by each group's first upstream member. When a row changes group, it leaves its old inner view and joins its new one in a single pass while untouched groups stay asleep; emptied inner views are disposed, and never-settled or failed group keys appear in `UngroupedKeys`{fsharp} (`GroupOf key`{fsharp} queries a key's group).
+`Projection.groupBy`{fsharp} returns a `Grouping<'G, 'K, 'V>`{fsharp} (a
+`Projection<'G, Projection<'K, 'V>>`{fsharp}) ordered by each group's first upstream member.
 
-`Grouping.aggregate`{fsharp} builds one aggregate `Memo<'S>`{fsharp} per active group inside that group's scope, disposing the memo if the group empties:
+When a row changes group, it leaves its old inner view and joins its new one in a single pass
+while untouched groups stay asleep; emptied inner views are disposed, and never-settled or failed
+group keys appear in `UngroupedKeys`{fsharp} (`GroupOf key`{fsharp} queries a key's group).
+
+`Grouping.aggregate`{fsharp} builds one aggregate `Memo<'S>`{fsharp} per active group inside that
+group's scope, disposing the memo if the group empties:
 *)
 let byDone = rows |> Projection.groupBy _.Done
-let hoursByDone = byDone |> Grouping.aggregate (Projection.sumBy _.Estimate)
+
+let hoursByDone =
+    byDone
+    |> Grouping.aggregate (Projection.sumBy _.Estimate)
 
 let openGroupHours =
     memo {
@@ -106,7 +156,9 @@ let openGroupHours =
 
 ## Incremental aggregates
 
-Change one row's estimate, then remove another row. `sumBy`{fsharp} updates in $O(1)$ via inverse subtraction and addition, while `countBy`{fsharp} changes only when membership or predicate truth changes:
+Change one row's estimate, then remove another row. `sumBy`{fsharp} updates in $O(1)$ via inverse
+subtraction and addition, while `countBy`{fsharp} changes only when membership or predicate truth
+changes:
 *)
 (*** map replay code=collapsed ***)
 let estimates = createSignal [ 1, 3; 2, 5; 3, 2 ]
@@ -138,34 +190,66 @@ controls
 | **First-match search** | `tryFind`{fsharp}, `tryFindKey`{fsharp}, `tryPick`{fsharp} (`find`{fsharp}, `findKey`{fsharp}, `pick`{fsharp}) | First matching upstream row via internal Fenwick-backed filter/choose ($O(1)$ non-flipping edit, $O(\log N)$ flip). |
 | **Positional & general ($O(1)$ / $O(N)$)** | `length`{fsharp}, `isEmpty`{fsharp}, `tryHead`{fsharp}, `tryLast`{fsharp}, `tryItem`{fsharp}, `fold`{fsharp} | `length`{fsharp} / `isEmpty`{fsharp} track `Keys`{fsharp} only; positional reads track one slot; `fold`{fsharp} re-folds cached values in $O(N)$ when no inverse exists. |
 *)
-let remainingHours = rows |> Projection.sumBy (fun t -> if t.Done then 0 else t.Estimate)
+let remainingHours =
+    rows
+    |> Projection.sumBy (fun t -> if t.Done then 0 else t.Estimate)
+
 let doneCount = rows |> Projection.countBy _.Done
 let anyDone = rows |> Projection.exists _.Done
 let allDone = rows |> Projection.forall _.Done
-let meanHours = rows |> Projection.tryAverageBy (fun t -> float t.Estimate)
-let shortestId = rows |> Projection.tryMinBy _.Estimate |> Memo.map (Option.map _.Id)
-let longestId = rows |> Projection.tryMaxBy _.Estimate |> Memo.map (Option.map _.Id)
-let orderedIds = byEstimate |> Projection.fold (fun acc t -> acc @ [ t.Id ]) []
-let totalCount = rows |> Projection.length
-let topOpen = byEstimate |> Projection.tryHead |> Memo.map (Option.map fst)
-let firstFiveHourKey = rows |> Projection.tryFindKey (fun t -> t.Estimate >= 5)
 
-remainingHours.Value, doneCount.Value, (anyDone.Value, allDone.Value), meanHours.Value, (shortestId.Value, longestId.Value), orderedIds.Value, totalCount.Value, topOpen.Value, firstFiveHourKey.Value
+let meanHours =
+    rows
+    |> Projection.tryAverageBy (fun t -> float t.Estimate)
+
+let shortestId =
+    rows
+    |> Projection.tryMinBy _.Estimate
+    |> Memo.map (Option.map _.Id)
+
+let longestId =
+    rows
+    |> Projection.tryMaxBy _.Estimate
+    |> Memo.map (Option.map _.Id)
+
+let orderedIds =
+    byEstimate
+    |> Projection.fold (fun acc t -> acc @ [ t.Id ]) []
+
+let totalCount = rows |> Projection.length
+
+let topOpen =
+    byEstimate
+    |> Projection.tryHead
+    |> Memo.map (Option.map fst)
+
+let firstFiveHourKey =
+    rows
+    |> Projection.tryFindKey (fun t -> t.Estimate >= 5)
+
+remainingHours.Value,
+doneCount.Value,
+(anyDone.Value, allDone.Value),
+meanHours.Value,
+(shortestId.Value, longestId.Value),
+orderedIds.Value,
+totalCount.Value,
+topOpen.Value,
+firstFiveHourKey.Value
 (**
 ```text
 (10, 1, (true, false), Some 3.75, (Some 3, Some 2), [3; 1; 4], 4, Some 3, Some 2)
 ```
 
-External signals or memos read inside `add`{fsharp}, `subtract`{fsharp}, or `folder`{fsharp} are tracked and trigger an $O(N)$ re-fold of cached row values when they change; never create owned nodes inside aggregate callbacks (create them in the enclosing scope and read them inside):
+External signals or memos read inside `add`{fsharp}, `subtract`{fsharp}, or `folder`{fsharp} are
+tracked and trigger an $O(N)$ re-fold of cached row values when they change; never create owned
+nodes inside aggregate callbacks (create them in the enclosing scope and read them inside):
 *)
 let hourlyRate = signal { return 100 }
 
 let totalBudget =
     rows
-    |> Projection.foldGroup
-        (fun sum t -> sum + t.Estimate * hourlyRate.Value)
-        (fun sum t -> sum - t.Estimate * hourlyRate.Value)
-        0
+    |> Projection.foldGroup (fun sum t -> sum + t.Estimate * hourlyRate.Value) (fun sum t -> sum - t.Estimate * hourlyRate.Value) 0
 
 let initialBudget = totalBudget.Value
 hourlyRate.Value <- 150
@@ -175,7 +259,9 @@ initialBudget, totalBudget.Value
 (1500, 2250)
 ```
 
-Pending rows retain their last settled contribution until their next settle, while failed rows raise on aggregate reads and recover once settled. Disposing the aggregate `Memo<'S>`{fsharp} (or its enclosing scope) detaches all row observers and disposes any internal helper views.
+Pending rows retain their last settled contribution until their next settle, while failed rows
+raise on aggregate reads and recover once settled. Disposing the aggregate `Memo<'S>`{fsharp} (or
+its enclosing scope) detaches all row observers and disposes any internal helper views.
 
 [^row-cutoff]: [`row_slot_check_cutoff_skips_pass`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#row_slot_check_cutoff_skips_pass).
 [^fenwick-rank]: [`filter_incremental_step_refines_scan`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#filter_incremental_step_refines_scan), [`fenwick_sum_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Collections.html#fenwick_sum_spec).

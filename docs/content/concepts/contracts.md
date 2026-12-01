@@ -3,11 +3,22 @@ title: Contracts
 order: 3
 ---
 
-These contracts define thread access, host serialisation, `DispatchAsync`{fsharp} completion, hierarchical node ownership, error containment, and equality cutoffs. Each invariant links to its machine-checked theorem in the [Rocq & Iris proof explorer](https://ranvier-org.github.io/Ranvier/proofs/) ([`proofs/README.md`](https://github.com/ranvier-org/Ranvier/blob/master/proofs/README.md)).
+These contracts define thread access, host serialisation, `DispatchAsync`{fsharp} completion,
+hierarchical node ownership, error containment, and equality cutoffs. Each invariant links to its
+machine-checked theorem in the
+[Rocq & Iris proof explorer](https://ranvier-org.github.io/Ranvier/proofs/)
+([`proofs/README.md`](https://github.com/ranvier-org/Ranvier/blob/master/proofs/README.md)).
 
 ## Threading
 
-A `.NET` graph belongs to the thread that constructed it (the **owning thread**), unless configured with `ThreadAffinity.Serialised`{fsharp} or `Unchecked`{fsharp}. Under [Fable](../guide/fable.md), one graph runs in one JavaScript context: affinity checks are omitted, `Dispatch`{fsharp} runs inline, `IsOnGraphThread`{fsharp} is `true`{fsharp}, and `Pump ()`{fsharp} returns `0`{fsharp}.
+See [The graph](../guide/graph.md) for graph creation, activation, and source graph inference.
+
+A `.NET` graph belongs to the thread that constructed it (the **owning thread**), unless
+configured with `ThreadAffinity.Serialised`{fsharp} or `Unchecked`{fsharp}.
+
+Under [Fable](../guide/fable.md), one graph runs in one JavaScript context: affinity checks are
+omitted, `Dispatch`{fsharp} runs inline, `IsOnGraphThread`{fsharp} is `true`{fsharp}, and
+`Pump ()`{fsharp} returns `0`{fsharp}.
 
 | Operation | Thread | Off-thread under `Guarded`{fsharp} | Under `Serialised`{fsharp} |
 | --- | --- | --- | --- |
@@ -20,22 +31,50 @@ A `.NET` graph belongs to the thread that constructed it (the **owning thread**)
 
 ### Scheduling and internal locks
 
-- **Guard check:** `Guarded`{fsharp} compares `Thread.CurrentThread`{fsharp} against the constructing thread,[^guarded-enter] catching multi-thread `SynchronizationContext`{fsharp} reuse ([aspnetcore#69323](https://github.com/dotnet/aspnetcore/issues/69323)).
-- **Flush priority:** projection passes and lookup refreshes run *before* queued effects,[^flush-priority] and each effect queues at most once per flush.[^flush-clean]
-- **In-body writes:** writes inside an effect join the running flush until convergence;[^flush-body] writes inside a memo flush owed effects once the outermost read finishes.[^flush-memo]
-- **Drain coalescing:** under `Guarded`{fsharp}, off-thread inbox bursts post at most one pending `IGraphDispatcher.Post`{fsharp} callback.[^coalesced-drain] See [Streams and threading](../guide/streams-and-threading.md).
-- **Lock-free user code:** memo/effect/boundary bodies, cleanups, comparers, dispatched work, and `IGraphDispatcher.Post`{fsharp} execute outside internal locks (only an off-thread stream memo `fold`{fsharp} runs under that stream's state lock).
+- **Guard check:** `Guarded`{fsharp} compares `Thread.CurrentThread`{fsharp} against the
+  constructing thread,[^guarded-enter] catching multi-thread `SynchronizationContext`{fsharp}
+  reuse ([aspnetcore#69323](https://github.com/dotnet/aspnetcore/issues/69323)).
+
+- **Flush priority:** projection passes and lookup refreshes run *before* queued
+  effects,[^flush-priority] and each effect queues at most once per flush.[^flush-clean]
+
+- Writes inside an effect join the running flush until convergence.[^flush-body]
+
+- Writes inside a memo flush owed effects once the outermost read finishes.[^flush-memo]
+
+- **Drain coalescing:** under `Guarded`{fsharp}, off-thread inbox bursts post at most one pending
+  `IGraphDispatcher.Post`{fsharp} callback.[^coalesced-drain] See
+  [Streams and threading](../guide/streams-and-threading.md).
+
+- **Lock-free user code:** memo/effect/boundary bodies, cleanups, comparers, dispatched work, and
+  `IGraphDispatcher.Post`{fsharp} execute outside internal locks (only an off-thread stream memo
+  `fold`{fsharp} runs under that stream's state lock).
 
 ## Serialised hosts
 
-Construct graphs for thread-hopping serialised contexts (such as [Blazor Server](../guide/blazor-server.md) circuits) with `GraphOptions.Default.WithThreadAffinity Serialised`{fsharp} while on that `SynchronizationContext`{fsharp}:
+Construct graphs for thread-hopping serialised contexts (such as
+[Blazor Server](../guide/blazor-server.md) circuits) with
+`GraphOptions.Default.WithThreadAffinity Serialised`{fsharp} while on that
+`SynchronizationContext`{fsharp}:
 
-- **Mutual exclusion & context check:** every entry checks `SynchronizationContext.Current`{fsharp} against the construction context and claims exclusive entry; concurrent entry from a second thread raises `InvalidOperationException`{fsharp} before mutating state.[^serialised-acquire] Same-thread nested entries succeed (`IsOnGraphThread = true`{fsharp}).[^serialised-reentrant]
-- **Queued delivery & re-post:** callers outside the held graph queue into the inbox.[^post-queued] A posted drain arriving while another thread holds the graph leaves items queued, and the holder re-posts a drain on exit.[^serialised-release]
+- Each entry checks `SynchronizationContext.Current`{fsharp} against the construction context.
+
+- Entry is exclusive. A second thread trying to enter raises `InvalidOperationException`{fsharp}
+  before it can mutate state.[^serialised-acquire]
+
+- The holder can enter again on the same thread
+  (`IsOnGraphThread = true`{fsharp}).[^serialised-reentrant]
+
+- Callers outside the held graph queue work in the inbox.[^post-queued]
+
+- If a posted drain arrives while another thread holds the graph, the items stay queued. The
+  holder re-posts the drain on exit.[^serialised-release]
 
 ## Awaiting dispatched work
 
-`graph.DispatchAsync(work, ?cancellationToken)`{fsharp} (or `dispatch graph { return ... }`{fsharp}) executes `work`{fsharp} inside the graph's consistency domain and returns `Task<'T>`{fsharp}:
+`graph.DispatchAsync(work, ?cancellationToken)`{fsharp} (or
+`dispatch graph { return ... }`{fsharp}) executes `work`{fsharp} inside the graph's consistency
+domain and returns `Task<'T>`{fsharp}:
 
 | Condition | `Task<'T>`{fsharp} outcome |
 | --- | --- |
@@ -46,11 +85,14 @@ Construct graphs for thread-hopping serialised contexts (such as [Blazor Server]
 | Graph disposed before or while waiting | Faults with `ObjectDisposedException`{fsharp}; `work`{fsharp} does not run.[^dispatch-close] |
 | `cancellationToken`{fsharp} cancelled before `work`{fsharp} starts | Transitions to `Canceled`{fsharp} immediately and skips `work`{fsharp}; cancellation after `work`{fsharp} starts completes with `work`{fsharp}'s outcome.[^dispatch-claim] |
 
-Never block synchronously (`.Result`{fsharp} / `.Wait()`{fsharp}) on `DispatchAsync`{fsharp} from the sole inbox-draining thread.
+Never block synchronously (`.Result`{fsharp} / `.Wait()`{fsharp}) on `DispatchAsync`{fsharp} from
+the sole inbox-draining thread.
 
 ## Ownership
 
-Every node except `Signal<'T>`{fsharp}, `ReadOnlySignal<'T>`{fsharp}, `SignalPort<'T>`{fsharp}, and `AsyncSource<'T>`{fsharp} attaches at construction to `Graph.CurrentOwner`{fsharp} (see [Lifetimes](../guide/lifetimes.md)):
+Every node except `Signal<'T>`{fsharp}, `ReadOnlySignal<'T>`{fsharp}, `SignalPort<'T>`{fsharp},
+and `AsyncSource<'T>`{fsharp} attaches at construction to `Graph.CurrentOwner`{fsharp} (see
+[Lifetimes](../guide/lifetimes.md)):
 
 | Constructed inside | Owner | Disposed when |
 | --- | --- | --- |
@@ -62,14 +104,46 @@ Every node except `Signal<'T>`{fsharp}, `ReadOnlySignal<'T>`{fsharp}, `SignalPor
 | Pure `memo`{fsharp}, pure `asyncMemo`{fsharp}, `MemoTable`{fsharp} body, row reader, or `Lookup`{fsharp} callback | **Forbidden** (`ScopeMode.Pure`{fsharp}) | Fails run with `InvalidOperationException`{fsharp}, even if caught or inside `untracked`{fsharp}.[^memo-pure] Calling `MemoTable.Get`{fsharp} from a pure caller is permitted because lazy slots attach to the table's own internal scope.[^memotable-pure-caller] |
 | Cleanup (`cleanup { ... }`{fsharp} / `onCleanup`{fsharp}) | Enclosing discharging scope | Before next run, or immediately when scope is already disposing.[^late-cleanup] |
 
-- **Unowned handles:** `Signal<'T>`{fsharp}, `AsyncSource<'T>`{fsharp}, `SignalPort<'T>`{fsharp}, and `ReadOnlySignal<'T>`{fsharp} (`Signal.readOnly`{fsharp}) hold no `Owner`{fsharp}. Note that `ReadOnlySignal<'T>`{fsharp} adds wrapper indirection with **no runtime speedup** over `Signal<'T>`{fsharp} — it exists solely to restrict write/post access across API boundaries as a `0 B`-node alternative to an identity `Memo<'T>`{fsharp}.
-- **Collection & journal handles:** `NewKeyReader`{fsharp}, `NewValueReader`{fsharp}, `AsObservableCollection ()`{fsharp}, and `Journal.key*`{fsharp} attach to `CurrentOwner`{fsharp} and detach automatically on owner teardown.
-- **LIFO deterministic teardown:** cleanups and child scopes tear down together in reverse acquisition order, untracked, idempotently, and at most once.[^lifo-teardown]
-- **Post-disposal answers:** a disposed `Memo<'T>`{fsharp} retains its last value without refreshing;[^disposed-memo] a disposed `MemoTable`{fsharp} frees all cached payloads passively;[^disposed-memotable] a disposed `Effect`{fsharp} never runs again;[^disposed-effect] a pending `AsyncMemo`{fsharp} or `StreamMemo`{fsharp} cancels its token and faults readers with `ObjectDisposedException`{fsharp}.
+### Handles and teardown
+
+- `Signal<'T>`{fsharp}, `AsyncSource<'T>`{fsharp}, `SignalPort<'T>`{fsharp}, and
+  `ReadOnlySignal<'T>`{fsharp} hold no `Owner`{fsharp}.
+
+- Use `Signal.readOnly`{fsharp} to restrict write and post access across an API boundary. The
+  wrapper adds indirection and gives no runtime speedup over `Signal<'T>`{fsharp}. It provides a
+  `0 B`-node alternative to an identity `Memo<'T>`{fsharp}.
+
+- **Collection & journal handles:** `NewKeyReader`{fsharp}, `NewValueReader`{fsharp},
+  `AsObservableCollection ()`{fsharp}, and `Journal.key*`{fsharp} attach to `CurrentOwner`{fsharp}
+  and detach automatically on owner teardown.
+
+- **LIFO deterministic teardown:** cleanups and child scopes tear down together in reverse
+  acquisition order, untracked, idempotently, and at most once.[^lifo-teardown]
+
+### After disposal
+
+- A disposed `Memo<'T>`{fsharp} retains its last value without refreshing.[^disposed-memo]
+
+- A disposed `MemoTable`{fsharp} passively frees all cached payloads.[^disposed-memotable]
+
+- A disposed `Effect`{fsharp} never runs again.[^disposed-effect]
+
+- A pending `AsyncMemo`{fsharp} or `StreamMemo`{fsharp} cancels its token and faults readers with
+  `ObjectDisposedException`{fsharp}.
 
 ## Error recovery
 
-Failures persist per node (`Status.Error`{fsharp}) with dependencies intact so a subsequent upstream change re-runs the computation and clears the error (`AsyncSource`{fsharp} recovers at its next `Settle`{fsharp}). On a failed node, `.Value`{fsharp} rethrows with original stack trace, `TryValue`{fsharp} returns `Failed ex`{fsharp}, `Peek`{fsharp} returns the last pre-failure value, `ErrorOrigin`{fsharp} (untracked) names the originating node, and an error boundary's `Caught`{fsharp} / `CaughtFrom`{fsharp} (tracked) expose the handled failure (see [Tracing and journal](../guide/tracing-and-journal.md) and [Troubleshooting](../guide/troubleshooting.md)).
+A failed node keeps its dependencies and enters `Status.Error`{fsharp}. An upstream change re-runs
+the computation and clears the error on success. An `AsyncSource`{fsharp} recovers at its next
+`Settle`{fsharp}.
+
+On a failed node, `.Value`{fsharp} rethrows with the original stack trace, `TryValue`{fsharp}
+returns `Failed ex`{fsharp}, and `Peek`{fsharp} returns the last pre-failure value.
+
+The untracked `ErrorOrigin`{fsharp} names the originating node. An error boundary exposes the
+handled failure through its tracked `Caught`{fsharp} and `CaughtFrom`{fsharp} reads. See
+[Tracing and journal](../guide/tracing-and-journal.md) and
+[Troubleshooting](../guide/troubleshooting.md).
 
 | Exception thrown by | Containment contract |
 | --- | --- |
@@ -83,11 +157,33 @@ Failures persist per node (`Status.Error`{fsharp}) with dependencies intact so a
 
 ## Equality
 
-Equality cutoffs determine whether writes and recomputations propagate (see [Equality and timing](../guide/equality-and-timing.md)):
+Equality cutoffs determine whether writes and recomputations propagate (see
+[Equality and timing](../guide/equality-and-timing.md)):
 
-- **Source write cutoff (`Signal<'T>`{fsharp}):** checked *before* marking; equal writes mark `0` observers. `AsyncSource.Settle`{fsharp} intentionally applies no cutoff so repeated settles always notify waiting readers.
-- **Derived key & output cutoff (`Memo<'T>`{fsharp}, `Boundary<'T>`{fsharp}, Phase-1 `withComparer`{fsharp}, `MemoTable<'K, 'V>`{fsharp}):** checked *after* evaluation; equal outputs resolve downstream `Check`{fsharp} marks without running observer bodies.[^cutoff] Stamped `MemoTable`{fsharp} slots (`stamp stampOf`{fsharp}) retain `'Stamp`{fsharp} across LRU payload eviction for eviction-invariant cutoff.[^evicted-cutoff]
-- **Policies (`GraphOptions.Equality`{fsharp}):** `JsIdentityPolicy`{fsharp} (default on .NET and Fable) compares primitives, strings, and `.NET` structs by value (`float`{fsharp} uses IEEE equality so `nan`{fsharp} writes are not cut off) and reference types by reference identity (`===`). `StructuralPolicy`{fsharp} uses `EqualityComparer<'T>.Default`{fsharp} on .NET. Per-node overrides use `comparer cmp`{fsharp} (signals and outputs) or `withComparer cmp`{fsharp} (Phase-1 inputs; see [Memos and computation expressions](../guide/memos-and-ce.md)).
+- A `Signal<'T>`{fsharp} checks equality before marking observers. Equal writes mark no observers.
+
+- Every `AsyncSource.Settle`{fsharp} call notifies waiting readers, even for repeated values.
+
+- `Memo<'T>`{fsharp}, `Boundary<'T>`{fsharp}, Phase-1 `withComparer`{fsharp}, and
+  `MemoTable<'K, 'V>`{fsharp} check the key or output after evaluating it. Equal results clear
+  downstream `Check`{fsharp} marks without running observer bodies.[^cutoff]
+
+- Stamped `MemoTable`{fsharp} slots (`stamp stampOf`{fsharp}) retain `'Stamp`{fsharp} across LRU
+  payload eviction, so eviction preserves the cutoff.[^evicted-cutoff]
+
+### Choosing a comparer
+
+`GraphOptions.Equality`{fsharp} sets the graph-wide policy.
+
+- The default on .NET and Fable, `JsIdentityPolicy`{fsharp}, compares primitives, strings, and
+  .NET structs by value. It compares reference types by identity (`===`). IEEE equality for
+  `float`{fsharp} means that repeated `nan`{fsharp} writes propagate.
+
+- On .NET, `StructuralPolicy`{fsharp} uses `EqualityComparer<'T>.Default`{fsharp}.
+
+- To override the policy on one node, use `comparer cmp`{fsharp} for signals and outputs or
+  `withComparer cmp`{fsharp} for Phase-1 inputs. See
+  [Memos and computation expressions](../guide/memos-and-ce.md).
 
 [^guarded-enter]: [`guarded_enter_iff_owner`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Concurrency.html#guarded_enter_iff_owner), [`guarded_enter_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Concurrency.html#guarded_enter_spec).
 [^flush-priority]: [`pass_runs_before_effect`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#pass_runs_before_effect), [`run_passes_returns_clean`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#run_passes_returns_clean), [`core_queue_drain_refines_priority`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#core_queue_drain_refines_priority).

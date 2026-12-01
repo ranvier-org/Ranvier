@@ -4,11 +4,21 @@ order: 5
 description: Compiling Ranvier to JavaScript with Fable (fickl) and runtime differences from .NET.
 ---
 
-Ranvier compiles its F# engine directly to JavaScript via [Fable](https://fable.io) (`dotnet fickl`) and runs its shared test suite against Node.js in both untraced and `.Traced` builds. `.NET` is the reference implementation; the tables below summarise packaging and target differences when sharing code across `.NET` and browser/Node.js hosts.
+Ranvier compiles its F# engine directly to JavaScript via [Fable](https://fable.io)
+(`dotnet fickl`) and runs its shared test suite against Node.js in both untraced and `.Traced`
+builds.
+
+`.NET` is the reference implementation; the tables below summarise packaging and target
+differences when sharing code across `.NET` and browser/Node.js hosts.
 
 ## Packaging and setup
 
-`Ranvier`, `Ranvier.Elmish`, `Ranvier.Query`, `Ranvier.Wire` (`0.2.7`), `Fable.Ranvier.Dom` (`0.1.2`), and the sibling `Ranvier.View` packages — along with their `.Traced` variants — embed Fable sources and a standalone `fable/<package>.fsproj`. Core packages do not pin `Fable.Core`; reference `Fable.Core` in your Fable project alongside `Ranvier$(RanvierSuffix)` and compile with `dotnet fickl`:
+`Ranvier`, `Ranvier.Elmish`, `Ranvier.Query`, `Ranvier.Wire` (`0.2.7`), `Fable.Ranvier.Dom`
+(`0.1.2`), and the sibling `Ranvier.View` packages — along with their `.Traced` variants — embed
+Fable sources and a standalone `fable/<package>.fsproj`.
+
+Core packages do not pin `Fable.Core`; reference `Fable.Core` in your Fable project alongside
+`Ranvier$(RanvierSuffix)` and compile with `dotnet fickl`:
 
 ```xml
 <PropertyGroup>
@@ -41,11 +51,15 @@ graph {
 }
 ```
 
-See [Getting started](getting-started.md#from-nuget) for package versions and [Ranvier.View](https://ranvier-org.github.io/Ranvier.View/view/) for browser mounting, server HTML, hydration, and document-head ownership (or build custom UI adapters on [fixed-dependency bindings](effects-and-bindings.md#one-source-bindings)).
+See [Getting started](getting-started.md#from-nuget) for package versions and
+[Ranvier.View](https://ranvier-org.github.io/Ranvier.View/view/) for browser mounting, server
+HTML, hydration, and document-head ownership (or build custom UI adapters on
+[fixed-dependency bindings](effects-and-bindings.md#one-source-bindings)).
 
 ## Supported surface
 
-The shared Node.js test suite (`dotnet fsi --exec build.fsx -- test-fable`) verifies all core reactive primitives under inline and promise delivery:
+The shared Node.js test suite (`dotnet fsi --exec build.fsx -- test-fable`) verifies all core
+reactive primitives under inline and promise delivery:
 
 | Area | Supported under Fable | Target-specific adapters |
 | --- | --- | --- |

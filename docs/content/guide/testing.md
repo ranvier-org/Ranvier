@@ -4,11 +4,19 @@ order: 11
 description: Test async flights, cancellation, boundaries, off-thread pumps, and timed gates deterministically without sleeps.
 ---
 
-Control when each async flight or timer settles on the test thread, then assert `Pending`{fsharp}, `Ready`{fsharp}, or `Failed`{fsharp} directly. For the runtime contracts under test, see [Async sources, flights and boundaries](async-and-boundaries.md).
+Control when each async flight or timer settles on the test thread, then assert `Pending`{fsharp},
+`Ready`{fsharp}, or `Failed`{fsharp} directly. For the runtime contracts under test, see
+[Async sources, flights and boundaries](async-and-boundaries.md).
 
 ## Setup and fake services
 
-Construct graphs with `ManualDispatcher`{fsharp} so completions on the test thread apply synchronously while any off-thread completion waits deterministically for `graph.Pump ()`{fsharp}. Replace remote IO with a fake recording each flight's input, `CancellationToken`{fsharp}, and `TaskCompletionSource<'T>`{fsharp} (constructed **without** `TaskCreationOptions.RunContinuationsAsynchronously`{fsharp} so `SetResult`{fsharp} / `SetException`{fsharp} run inline on the test thread):
+Construct graphs with `ManualDispatcher`{fsharp} so completions on the test thread apply
+synchronously while any off-thread completion waits deterministically for `graph.Pump ()`{fsharp}.
+
+Replace remote IO with a fake recording each flight's input, `CancellationToken`{fsharp}, and
+`TaskCompletionSource<'T>`{fsharp}. Construct the task completion source **without**
+`TaskCreationOptions.RunContinuationsAsynchronously`{fsharp} so `SetResult`{fsharp} /
+`SetException`{fsharp} run inline on the test thread:
 
 ```fsharp
 open System
@@ -52,7 +60,9 @@ let search (g: Graph) =
 
 ## Landing flights, cancellation, and queues
 
-`Reading<'T>`{fsharp} (`TryValue`{fsharp}) uses structural equality (`Failed`{fsharp} compares exception instances by reference). An `AsyncSource<'T>`{fsharp} needs no fake — drive it directly with `Settle`{fsharp} and `Fail`{fsharp}:
+`Reading<'T>`{fsharp} (`TryValue`{fsharp}) uses structural equality (`Failed`{fsharp} compares
+exception instances by reference). An `AsyncSource<'T>`{fsharp} needs no fake — drive it directly
+with `Settle`{fsharp} and `Fail`{fsharp}:
 
 ```fsharp
 testCase "flights land, cancel, and queue deterministically" <| fun () ->
@@ -78,7 +88,8 @@ testCase "flights land, cancel, and queue deterministically" <| fun () ->
     | other -> failtestf "expected Failed, got %A" other
 ```
 
-Under `FlightPolicy.Queue`{fsharp}, complete out-of-order replies to verify start-order publication:
+Under `FlightPolicy.Queue`{fsharp}, complete out-of-order replies to verify start-order
+publication:
 
 ```fsharp
 testCase "Queue publishes every flight in start order" <| fun () ->
@@ -96,7 +107,8 @@ testCase "Queue publishes every flight in start order" <| fun () ->
 
 ## Boundaries and retained values
 
-Assert `(view.Value, view.IsWaiting)`{fsharp} together across initial fallback, settlement, and refresh retention:
+Assert `(view.Value, view.IsWaiting)`{fsharp} together across initial fallback, settlement, and
+refresh retention:
 
 ```fsharp
 testCase "boundary retains previous result while refreshing" <| fun () ->
@@ -122,11 +134,27 @@ testCase "boundary retains previous result while refreshing" <| fun () ->
 
 ## Work on other threads
 
-Keep each test as a synchronous `testCase`{fsharp} on the graph's owning thread — in a `task { ... }`{fsharp} test, continuations after `let!`{fsharp} can resume on another thread-pool thread and trip `ThreadAffinity.Guarded`{fsharp} on the next write.
+Keep each test as a synchronous `testCase`{fsharp} on the graph's owning thread — in a
+`task { ... }`{fsharp} test, continuations after `let!`{fsharp} can resume on another thread-pool
+thread and trip `ThreadAffinity.Guarded`{fsharp} on the next write.
 
-- **Real off-thread IO on .NET:** wait until `graph.PendingWork > 0`{fsharp}, then call `graph.Pump ()`{fsharp} on the test thread before asserting (see [Dispatcher selection](streams-and-threading.md#dispatcher-selection)).
-- **Under [Fable](fable.md):** JavaScript promise continuations run on microtasks without using the cross-thread inbox (`PendingWork`{fsharp} stays `0`{fsharp}); yield to the microtask queue before asserting.
+- **Real off-thread IO on .NET:** wait until `graph.PendingWork > 0`{fsharp}, then call
+  `graph.Pump ()`{fsharp} on the test thread before asserting (see
+  [Dispatcher selection](streams-and-threading.md#dispatcher-selection)).
+
+- **Under [Fable](fable.md):** JavaScript promise continuations run on microtasks without using
+  the cross-thread inbox (`PendingWork`{fsharp} stays `0`{fsharp}); yield to the microtask queue
+  before asserting.
 
 ## Virtual time for debounce and throttle
 
-Timed gates ([Equality, buffers and timing](equality-and-timing.md#debounce-and-throttle)) accept an injected monotonic `TimedClock`{fsharp} via `TimedOptions<'T>`{fsharp} (`debouncedWith`{fsharp}, `throttled*With`{fsharp}) or the `clock`{fsharp} CE header — or `TimedClock.ofTimeProvider`{fsharp} on `net10.0` to wrap `Microsoft.Extensions.Time.Testing.FakeTimeProvider`{fsharp} — so tests advance deadlines and fire due callbacks deterministically without `Thread.Sleep`{fsharp} or `Task.Delay`{fsharp} (see [Signal maps](signal-maps.md) for `MapClock`{fsharp}).
+Use an injected monotonic `TimedClock`{fsharp} to advance deadlines and fire callbacks
+deterministically without `Thread.Sleep`{fsharp} or `Task.Delay`{fsharp}. See
+[Equality, buffers and timing](equality-and-timing.md#debounce-and-throttle) for the publication
+rules.
+
+Supply the clock through `TimedOptions<'T>`{fsharp} with `debouncedWith`{fsharp} or
+`throttled*With`{fsharp}, or use the `clock`{fsharp} CE header. On `net10.0`,
+`TimedClock.ofTimeProvider`{fsharp} wraps
+`Microsoft.Extensions.Time.Testing.FakeTimeProvider`{fsharp}. For `MapClock`{fsharp}, see
+[Signal maps](signal-maps.md).
