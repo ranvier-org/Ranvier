@@ -7,17 +7,28 @@ description: A desktop-first comparison of Ranvier and FSharp.Data.Adaptive, wit
 
 Max Paige asked:
 
-> That Ranvier project looks interesting but I am trying to figure out when or how I would use it vs. FSharp.Data.Adaptive. Especially when my use case is a desktop app, maybe that's where my confusion stems from.
+> That Ranvier project looks interesting but I am trying to figure out when or how I would use it
+> vs. FSharp.Data.Adaptive. Especially when my use case is a desktop app, maybe that's where my
+> confusion stems from.
 
-**Both can manage the state behind a desktop app.** Your UI framework creates windows and controls; the reactive library maintains the values they display.
+**Both can manage the state behind a desktop app.** Your UI framework creates windows and
+controls; the reactive library maintains the values they display.
 
-- **Already using Adaptive?** Familiar APIs are a reason to stay; better performance on your workload can be a reason to switch.
-- **Performance-sensitive app?** Compare the same state updates and UI consumers in both libraries, including latency and allocations.
-- **Considering Ranvier?** Look at its disposable owners, UI-thread graph, binding adapters and propagating pending/failure states.
-- **Building collection-heavy views?** Compare Adaptive's established set/list/map operators with Ranvier's keyed collection paths.
+- **Already using Adaptive?** Familiar APIs are a reason to stay; better performance on your
+  workload can be a reason to switch.
+
+- **Performance-sensitive app?** Compare the same state updates and UI consumers in both
+  libraries, including latency and allocations.
+
+- **Considering Ranvier?** Look at its disposable owners, UI-thread graph, binding adapters and
+  propagating pending/failure states.
+
+- **Building collection-heavy views?** Compare Adaptive's established set/list/map operators with
+  Ranvier's keyed collection paths.
 
 :::info Scope note
-Examples describe the desktop APIs. This article makes no comparative performance claim for your application.
+Examples describe the desktop APIs. This article makes no comparative performance claim for your
+application.
 :::
 
 ## What connects state to a desktop control?
@@ -28,19 +39,23 @@ A button and a label displaying twice the click count need three pieces:
 2. **Consumer:** an effect, callback or binding adapter that reads the result.
 3. **Host:** controls, event handlers, UI scheduling and exit cleanup.
 
-Adaptive calls the values `cval<int>` and `aval<int>`; Ranvier calls them a signal and a memo. Both cache derived results and track dynamic dependencies.
+Adaptive calls the values `cval<int>` and `aval<int>`; Ranvier calls them a signal and a memo.
+Both cache derived results and track dynamic dependencies.
 
 ## First, what are graphs, activation and roots?
 
 ### A graph is your state engine
 
-A `Graph` holds reactive nodes, schedules their effects and controls thread affinity. For a simple desktop app, create one on the GUI thread and keep it alive until exit.
+A `Graph` holds reactive nodes, schedules their effects and controls thread affinity. For a simple
+desktop app, create one on the GUI thread and keep it alive until exit.
 
-Adaptive's examples construct `cval` and `aval` directly, without an explicit graph object. Ranvier makes the engine's configuration and top-level lifetime explicit.
+Adaptive's examples construct `cval` and `aval` directly, without an explicit graph object.
+Ranvier makes the engine's configuration and top-level lifetime explicit.
 
 ### Activate it once in your GUI setup
 
-The `create*` functions use `Graph.Current`. Creating a graph does not select it; `graph.Activate()` selects it and returns a disposable activation handle.
+The `create*` functions use `Graph.Current`. Creating a graph does not select it;
+`graph.Activate()` selects it and returns a disposable activation handle.
 
 ```fsharp
 open Ranvier
@@ -55,20 +70,25 @@ createEffect (fun () -> printfn "doubled = %d" doubled.Value)
 count.Value <- 1
 ```
 
-This prints `0`, then `2`. In a desktop entry point, keep these `use` bindings in the scope containing the GUI message loop, as the complete example below does.
+This prints `0`, then `2`. In a desktop entry point, keep these `use` bindings in the scope
+containing the GUI message loop, as the complete example below does.
 
 There are two separate handles:
 
 - **Dispose `active`:** restore the previously active graph; existing nodes stay alive.
+
 - **Dispose `graph`:** release its owned computations and run their cleanups.
 
-A `use` binding inside a short setup callback ends when that callback returns. Store the graph for later exit disposal, or put the GUI message loop inside its enclosing `use` scope.
+A `use` binding inside a short setup callback ends when that callback returns. Store the graph for
+later exit disposal, or put the GUI message loop inside its enclosing `use` scope.
 
 ### A root is an ownership scope inside a graph
 
-Each graph already has a `graph.Root` owner. You do **not** need `createRoot` just to start an app.
+Each graph already has a `graph.Root` owner. You do **not** need `createRoot` just to start an
+app.
 
-Use `createRoot` for something that ends before the graph does: a tab, panel or window sharing application state. Dispose its returned owner when that UI is removed.
+Use `createRoot` for something that ends before the graph does: a tab, panel or window sharing
+application state. Dispose its returned owner when that UI is removed.
 
 ```fsharp
 let panelOwner =
@@ -80,9 +100,11 @@ panelOwner.Dispose ()
 count.Value <- 2
 ```
 
-The panel's effect stops; the outer `count` signal remains available. A root groups lifetimes within the same graph—it does not create another scheduler or UI thread.
+The panel's effect stops; the outer `count` signal remains available. A root groups lifetimes
+within the same graph and uses its scheduler and UI thread.
 
-**Watch it:** write once, dispose the panel, then write again. The effect disappears and stays silent on the second write.
+**Watch it:** write once, dispose the panel, then write again. The effect disappears and stays
+silent on the second write.
 
 ```fsharp map replay code=collapsed
 let count = createSignal 0
@@ -107,11 +129,13 @@ controls [
 ]
 ```
 
-Signal maps draw **dependencies**, not the owner tree. See [Lifetimes](../guide/lifetimes.md) for graphs, roots, owners and cleanup contracts.
+Signal maps draw **dependencies**, not the owner tree. See [Lifetimes](../guide/lifetimes.md) for
+graphs, roots, owners and cleanup contracts.
 
 ### Then what is graph.Run()?
 
-`graph.Run` is a short activation scope. It activates the graph for a callback and restores the previous activation when the callback returns.
+`graph.Run` is a short activation scope. It activates the graph for a callback and restores the
+previous activation when the callback returns.
 
 ```fsharp
 graph.Run (fun () ->
@@ -119,7 +143,8 @@ graph.Run (fun () ->
     createEffect (fun () -> printfn "%d" count.Value))
 ```
 
-It does not start an application loop, create a new root or dispose the nodes afterward. Use it for isolated setup; use `Activate()` when a longer scope reads more naturally.
+It does not start an application loop, create a new root or dispose the nodes afterward. Use it
+for isolated setup; use `Activate()` when a longer scope reads more naturally.
 
 ## The same calculation in both libraries
 
@@ -136,13 +161,16 @@ transact (fun () -> count.Value <- 1)
 let after = AVal.force doubled
 ```
 
-`before` is `0`; `after` is `2`. `AVal.force` pulls the result without installing a UI subscription.
+`before` is `0`; `after` is `2`. `AVal.force` pulls the result without installing a UI
+subscription.
 
-Adaptive pushes invalidation and pulls evaluation on demand. Its [official tutorial](https://fsprojects.github.io/FSharp.Data.Adaptive/) explains that model.
+Adaptive pushes invalidation and pulls evaluation on demand. Its
+[official tutorial](https://fsprojects.github.io/FSharp.Data.Adaptive/) explains that model.
 
 ### Ranvier
 
-The earlier `Activate()` example uses an effect to consume `doubled`. Here is its dependency graph: change the count and watch the memo and effect respond.
+The earlier `Activate()` example uses an effect to consume `doubled`. Here is its dependency
+graph: change the count and watch the memo and effect respond.
 
 ```fsharp map replay code=open
 let count = createSignal 0
@@ -156,13 +184,16 @@ controls [
 ]
 ```
 
-The docs' map host creates and activates a graph for each map. Plain Ranvier fragments below assume your graph is active; Adaptive fragments open `FSharp.Data.Adaptive`.
+The docs' map host creates and activates a graph for each map. Plain Ranvier fragments below
+assume your graph is active; Adaptive fragments open `FSharp.Data.Adaptive`.
 
 ## How would I start a desktop app with Ranvier?
 
-Start with your UI framework and add one reactive interaction. You can use F# controls directly or the `Ranvier.CSharp` adapters for MVVM/XAML.
+Start with your UI framework and add one reactive interaction. You can use F# controls directly or
+the `Ranvier.CSharp` adapters for MVVM/XAML.
 
-This complete **Windows-only WinForms counter** keeps the graph active throughout the GUI loop. Avalonia and WPF use the same lifetime pattern with their own startup and dispatcher APIs.
+This complete **Windows-only WinForms counter** keeps the graph active throughout the GUI loop.
+Avalonia and WPF use the same lifetime pattern with their own startup and dispatcher APIs.
 
 ### Create the project
 
@@ -182,7 +213,8 @@ Change the generated property group in `RanvierDesktop.fsproj`:
 </PropertyGroup>
 ```
 
-Keep the generated `Compile Include="Program.fs"` and package reference. The Windows target enables WinForms; Ranvier supports .NET 8.
+Keep the generated `Compile Include="Program.fs"` and package reference. The Windows target
+enables WinForms; Ranvier supports .NET 8.
 
 ### Replace Program.fs
 
@@ -227,12 +259,20 @@ Run `dotnet run`. The label starts at `Count: 0; doubled: 0` and updates on each
 The lifecycle is:
 
 1. Construct controls and establish the GUI synchronization context.
-2. Construct the graph on that thread and activate it.
-3. Create state, effects and event subscriptions.
-4. Run the GUI loop with [`Application.Run`](https://learn.microsoft.com/dotnet/api/system.windows.forms.application.run).
-5. On exit, leave the `use` scope: restore activation, dispose the graph and clean up subscriptions.
 
-WinForms normally installs its synchronization context automatically; this example sets it explicitly before constructing the graph. Other GUI hosts should establish their own context or dispatcher before graph construction.
+2. Construct the graph on that thread and activate it.
+
+3. Create state, effects and event subscriptions.
+
+4. Run the GUI loop with
+   [`Application.Run`](https://learn.microsoft.com/dotnet/api/system.windows.forms.application.run).
+
+5. On exit, leave the `use` scope: restore activation, dispose the graph and clean up
+   subscriptions.
+
+WinForms normally installs its synchronization context automatically; this example sets it
+explicitly before constructing the graph. Other GUI hosts should establish their own context or
+dispatcher before graph construction.
 
 ### The Adaptive version
 
@@ -250,15 +290,20 @@ use clicks =
         transact (fun () -> count.Value <- count.Value + 1))
 ```
 
-Install `FSharp.Data.Adaptive` and replace `open Ranvier` with `open FSharp.Data.Adaptive`. Keep `Application.Run window` inside the subscriptions' `use` scope.
+Install `FSharp.Data.Adaptive` and replace `open Ranvier` with `open FSharp.Data.Adaptive`. Keep
+`Application.Run window` inside the subscriptions' `use` scope.
 
-`AddCallback` delivers the initial value, then later evaluated values. Its disposable handle stops the subscription; it does not select a desktop dispatcher ([implementation](https://github.com/fsprojects/FSharp.Data.Adaptive/blob/master/src/FSharp.Data.Adaptive/EvaluationCallbackExtensions.fs)).
+`AddCallback` delivers the initial value, then later evaluated values. Its disposable handle stops
+the subscription; it does not select a desktop dispatcher
+([implementation](https://github.com/fsprojects/FSharp.Data.Adaptive/blob/master/src/FSharp.Data.Adaptive/EvaluationCallbackExtensions.fs)).
 
-Both counters register and update on the UI thread. For worker updates, your Adaptive UI adapter must marshal control notifications; Ranvier supplies graph dispatch.
+Both counters register and update on the UI thread. For worker updates, your Adaptive UI adapter
+must marshal control notifications; Ranvier supplies graph dispatch.
 
 ## “My app uses MVVM and XAML”
 
-A signal or `aval` needs an adapter to become an observable view-model property. `Ranvier.CSharp` supplies `ReactiveObject`, writable/computed bindings, commands and collection adapters.
+A signal or `aval` needs an adapter to become an observable view-model property. `Ranvier.CSharp`
+supplies `ReactiveObject`, writable/computed bindings, commands and collection adapters.
 
 ```csharp
 using Ranvier;
@@ -292,7 +337,8 @@ Set a WPF view's `DataContext` to that instance:
 </StackPanel>
 ```
 
-Install `Ranvier.CSharp` and create the graph/view model on the GUI thread. Dispose the view model when its window closes, and the graph when its owning window or application exits.
+Install `Ranvier.CSharp` and create the graph/view model on the GUI thread. Dispose the view model
+when its window closes, and the graph when its owning window or application exits.
 
 For Adaptive, use your UI stack's adapter or bridge callbacks to `INotifyPropertyChanged`.
 
@@ -314,7 +360,8 @@ transact (fun () ->
 AVal.force total
 ```
 
-In Ranvier, batch a Reset button's writes so its effect sees the final combination. This map uses integer prices to keep the arithmetic easy to follow.
+In Ranvier, batch a Reset button's writes so its effect sees the final combination. This map uses
+integer prices to keep the arithmetic easy to follow.
 
 ```fsharp map replay code=open
 let quantity = createSignal 2
@@ -335,9 +382,13 @@ controls [
 ]
 ```
 
-Both results are `30`. Ranvier's batch groups updates but does not roll back writes if the callback throws; see [Batching writes](../guide/signals.md#batching-writes).
+Both results are `30`. Ranvier's batch groups updates but does not roll back writes if the
+callback throws; see [Batching writes](../guide/signals.md#batching-writes).
 
-For frequently edited forms, separate independently changing fields. [Forms](../guide/editable-and-forms.md#form-validation) and the [Elmish bridge](../guide/integrations.md#elmish) cover field signals and gradual adoption around an existing `update` function.
+For frequently edited forms, separate independently changing fields.
+[Forms](../guide/editable-and-forms.md#form-validation) and the
+[Elmish bridge](../guide/integrations.md#elmish) cover field signals and gradual adoption around
+an existing `update` function.
 
 ## Conditional panels: both track changing dependencies
 
@@ -353,7 +404,8 @@ let heading =
         else AVal.constant "Details hidden")
 ```
 
-Ranvier tracks the reads made by the current branch. Replay the controls and watch the `title` edge appear when the panel opens.
+Ranvier tracks the reads made by the current branch. Replay the controls and watch the `title`
+edge appear when the panel opens.
 
 ```fsharp map replay code=open
 let showDetails = createSignal false
@@ -381,7 +433,8 @@ controls [
 ]
 ```
 
-The difference is how you express the dependency. Adaptive also supports dynamic branches; its [tutorial](https://fsprojects.github.io/FSharp.Data.Adaptive/) demonstrates them.
+The difference is how you express the dependency. Adaptive also supports dynamic branches; its
+[tutorial](https://fsprojects.github.io/FSharp.Data.Adaptive/) demonstrates them.
 
 ## Performance can justify a switch
 
@@ -395,7 +448,8 @@ Useful desktop measurements include:
 - **Allocations and GC:** memory churn during repeated edits or refreshes.
 - **UI work:** notifications, changed rows and redraws per update.
 
-Keep the inputs, derived calculations and displayed output equivalent. Test realistic sizes and update patterns, including single-field edits, batches and collection changes.
+Keep the inputs, derived calculations and displayed output equivalent. Test realistic sizes and
+update patterns, including single-field edits, batches and collection changes.
 
 Ranvier's [benchmarks](../benchmarks/index.md) document their measured scenarios. Use your own
 workload to establish whether switching improves the outcomes above.
@@ -412,7 +466,9 @@ let captions = visible |> ASet.map (fun n -> sprintf "Row %d" n)
 transact (fun () -> numbers.Add 4 |> ignore)
 ```
 
-Choose `aset`, `alist` or `amap` for your data's shape. A reader or UI adapter consumes changes; defining `captions` alone does not update a control ([collection documentation](https://github.com/fsprojects/FSharp.Data.Adaptive)).
+Choose `aset`, `alist` or `amap` for your data's shape. A reader or UI adapter consumes changes;
+defining `captions` alone does not update a control
+([collection documentation](https://github.com/fsprojects/FSharp.Data.Adaptive)).
 
 Ranvier has editable keyed sources; from C# inside an active graph:
 
@@ -429,17 +485,28 @@ var titles = items.Rows.Select(item => item.Title);
 items.AddOrUpdate((2, "Retest"));
 ```
 
-Key `2` keeps its position while its row changes. Use `AsObservableCollection` for desktop binding, or consume change readers in a custom adapter; dispose them with the view.
+Key `2` keeps its position while its row changes. Use `AsObservableCollection` for desktop
+binding, or consume change readers in a custom adapter; dispose them with the view.
 
 The trade-offs depend on your operators:
 
 - **Adaptive:** an established, broader family of incremental set/list/map operations.
-- **Ranvier:** keyed rows, O(1) edits and removals, Fenwick/tournament incremental views and aggregates, delta readers and ownership; non-tail insertions and upstream reorders rebuild sorted/extreme structures.
-- **Either:** measure your edit/filter/sort/aggregate workload; deltas do not make every operation proportional to changed rows.
 
-The [projection benchmarks](../benchmarks/projections.md) track current edit, filter, sort, and binding costs. The [Node.js counter scenarios](../benchmarks/counters.md) measure JavaScript builds separately and do not establish desktop .NET performance.
+- **Ranvier:** keyed rows support O(1) edits and removals, delta readers and ownership.
+  Incremental views and aggregates use Fenwick and tournament structures. Non-tail insertions and
+  upstream reorders rebuild sorted or extreme-value structures.
 
-See [collection bindings](../guide/csharp.md#editable-keyed-collections), [reader contracts](../guide/collections.fsx#reading-changes) and [current costs](../concepts/ecosystem.md). The [collection maps](../guide/signal-maps.md#collections) show per-row propagation.
+- **Either:** measure your edit/filter/sort/aggregate workload; deltas do not make every operation
+  proportional to changed rows.
+
+The [projection benchmarks](../benchmarks/projections.md) track current edit, filter, sort, and
+binding costs. The [Node.js counter scenarios](../benchmarks/counters.md) measure JavaScript
+builds separately and do not establish desktop .NET performance.
+
+See [collection bindings](../guide/csharp.md#editable-keyed-collections),
+[reader contracts](../guide/collections.fsx#reading-changes) and
+[current costs](../concepts/ecosystem.md). The
+[collection maps](../guide/signal-maps.md#collections) show per-row propagation.
 
 ## Loading: explicit state or a propagating pending channel?
 
@@ -461,9 +528,11 @@ let greeting =
 transact (fun () -> user.Value <- Loaded "Ada")
 ```
 
-Your workflow publishes loading, success and failure, and chooses cancellation/result ordering. This is useful when loading is domain state you want to inspect or handle in `update`.
+Your workflow publishes loading, success and failure, and chooses cancellation/result ordering.
+This is useful when loading is domain state you want to inspect or handle in `update`.
 
-Ranvier lets pending/failure travel through computations that read ordinary values. The boundary chooses display text while `greeting` remains a simple calculation.
+Ranvier lets pending/failure travel through computations that read ordinary values. The boundary
+chooses display text while `greeting` remains a simple calculation.
 
 ```fsharp map replay code=open
 let user = createAsyncSource<string> ()
@@ -488,11 +557,13 @@ controls [
 ]
 ```
 
-Adaptive's core guide does not document this built-in propagating pending channel. You can still use an explicit union in Ranvier when it better represents your domain.
+Adaptive's core guide does not document this built-in propagating pending channel. You can still
+use an explicit union in Ranvier when it better represents your domain.
 
 ### Requests driven by selection
 
-For a real service, replace the manual source with `createAsync`. Assume `fetchName` has type `int -> System.Threading.CancellationToken -> System.Threading.Tasks.Task<string>`:
+For a real service, replace the manual source with `createAsync`. Assume `fetchName` has type
+`int -> System.Threading.CancellationToken -> System.Threading.Tasks.Task<string>`:
 
 ```fsharp
 let selectedId = createSignal 1
@@ -509,7 +580,8 @@ let panel =
 createEffect (fun () -> printfn "%s" panel.Value)
 ```
 
-Changing `selectedId` starts a new observed request. The default `CancelPrevious` policy requests cancellation and drops superseded results; your I/O must cooperate with the token.
+Changing `selectedId` starts a new observed request. The default `CancelPrevious` policy requests
+cancellation and drops superseded results; your I/O must cooperate with the token.
 
 Watch that workflow with `Desk`, the maps' controllable service:
 
@@ -538,8 +610,12 @@ controls [
 ```
 
 - Read reactive request inputs before the first suspending `await`.
+
 - Create async nodes outside the boundary; nodes created inside its body are replaced on rerun.
-- See [Async memos](../guide/async-and-boundaries.md#async-memos) and [Boundaries](../guide/async-and-boundaries.md#error-and-suspense-boundaries) for flight policies and fallback choices.
+
+- See [Async memos](../guide/async-and-boundaries.md#async-memos) and
+  [Boundaries](../guide/async-and-boundaries.md#error-and-suspense-boundaries) for flight policies
+  and fallback choices.
 
 ## Background work and multiple windows
 
@@ -549,14 +625,20 @@ Publish a worker result on the Ranvier graph's thread:
 graph.Dispatch (fun () -> count.Value <- 42)
 ```
 
-With a captured GUI synchronization context, queued work drains there. Without a context or configured dispatcher, the owning thread must call `graph.Pump()`; see [Streams and threading](../guide/streams-and-threading.md).
+With a captured GUI synchronization context, queued work drains there. Without a context or
+configured dispatcher, the owning thread must call `graph.Pump()`; see
+[Streams and threading](../guide/streams-and-threading.md).
 
-For Adaptive, write inside `transact` and marshal control notifications through your UI adapter. A transaction is not a desktop dispatcher.
+For Adaptive, write inside `transact` and marshal control notifications through your UI adapter. A
+transaction is not a desktop dispatcher.
 
 Choose lifetimes explicitly:
 
 - **One window:** keep its graph active through the GUI loop and dispose it on exit.
-- **Shared application state:** keep one application-owned graph; give each removable view a root owner or binding scope.
+
+- **Shared application state:** keep one application-owned graph; give each removable view a root
+  owner or binding scope.
+
 - **Tabs and panels:** dispose their owners, subscriptions and readers when removed.
 
 ## What to learn from Adaptive's guides
@@ -577,10 +659,17 @@ Try this progression in your own app:
 
 ## Which would I choose for Max's app?
 
-- **Existing Adaptive/Aardvark stack:** keep its integration advantage unless a specific workflow hurts.
-- **Measured performance bottleneck:** switch if the other engine improves the latency, throughput or allocations that matter to your app.
+- **Existing Adaptive/Aardvark stack:** keep its integration advantage unless a specific workflow
+  hurts.
+
+- **Measured performance bottleneck:** switch if the other engine improves the latency, throughput
+  or allocations that matter to your app.
+
 - **Incremental collection transformations:** investigate Adaptive's operators first.
+
 - **Owned consumers, XAML adapters and propagating async state:** try Ranvier in one real screen.
+
 - **A small form with little derived work:** ordinary MVVM may already be enough.
 
-Start with the complete counter above, then test one real list and async workflow before expanding adoption.
+Start with the complete counter above, then test one real list and async workflow before expanding
+adoption.

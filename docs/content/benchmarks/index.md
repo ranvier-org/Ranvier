@@ -3,13 +3,25 @@ title: Benchmarks
 order: 1
 ---
 
-Continuous CI benchmarks track Ranvier across every non-documentation `master` commit on `.NET`, `Node.js` (Fable), and `Node.js --jitless`, alongside head-to-head comparisons against adjacent reactive libraries (`FSharp.Data.Adaptive`, `R3`, `System.Reactive`, `SignalsDotnet`, `DynamicData`, `Fable.Ripple`, and `@solidjs/signals`).
+Continuous CI benchmarks track Ranvier across every non-documentation `master` commit on `.NET`,
+`Node.js` (Fable), and `Node.js --jitless`. The suite compares Ranvier with
+`FSharp.Data.Adaptive`, `R3`, `System.Reactive`, `SignalsDotnet`, `DynamicData`, `Fable.Ripple`,
+and `@solidjs/signals`.
 
-Your choice of **Runtime**, **Metric**, **From** window, **Commit**, **Values**, and visible libraries persists automatically across all benchmark pages, and every page provides three live views derived from the recorded CI dataset:
+Your choice of **Runtime**, **Metric**, **From** window, **Commit**, **Values**, and visible
+libraries persists automatically across all benchmark pages. Each page offers three views of the
+recorded CI data.
 
-1. **Library comparison** — grouped scenario matrices (including sub-rows for variants such as `chain-map`, `chain-on`, and `chain-affinity`) fused with inline commit-trend sparklines and net `Δ` badges.
-2. **Trends** — synchronized multi-commit time-series panels with process min–max bands, step deltas, library-counter change markers (`▲`), comparator version markers (`▽`), and click-to-pin commit inspection.
-3. **Data table** — dynamically derived summary tables of `instr/op`, `× Ranvier` ratios, `cycles/op`, `bytes/op`, `CPU ns (x64)`, net window deltas, and `Library counters/op` for any selected commit.
+1. **Library comparison** groups related scenarios in one matrix. Compare variants such as
+   `chain-map`, `chain-on`, and `chain-affinity` on separate rows, each with a commit-trend
+   sparkline and a net `Δ` badge.
+
+2. **Trends** shows synchronized time series with process min–max bands and step deltas. Inspect
+   library-counter changes (`▲`) and comparator version changes (`▽`), or click to pin a commit.
+
+3. **Data table** — dynamically derived summary tables of `instr/op`, `× Ranvier` ratios,
+   `cycles/op`, `bytes/op`, `CPU ns (x64)`, net window deltas, and `Library counters/op` for any
+   selected commit.
 
 ## Benchmark pages
 
@@ -38,7 +50,9 @@ Your choice of **Runtime**, **Metric**, **From** window, **Commit**, **Values**,
 
 ## Running locally
 
-Run either the hardware-counter harness (`bench/Ranvier.Counters` and `fable/Ranvier.Counters`) or the microbenchmark suite (`bench/Ranvier.Benchmarks`, BenchmarkDotNet `UnrollFactor = 16` + `MemoryDiagnoser`) from the repository root in `Release`:
+Run either the hardware-counter harness (`bench/Ranvier.Counters` and `fable/Ranvier.Counters`) or
+the microbenchmark suite (`bench/Ranvier.Benchmarks`, BenchmarkDotNet `UnrollFactor = 16` +
+`MemoryDiagnoser`) from the repository root in `Release`:
 
 ```shell
 # BenchmarkDotNet microbenchmarks (all or filtered by area / category)
@@ -51,6 +65,17 @@ dotnet run --project bench/Ranvier.Benchmarks -c Release -- --short --filter "*S
 
 ## Interpreting measurements
 
-- **Compare within one runtime and scenario.** `.NET` runs with tiered compilation and PGO disabled for deterministic counter attribution; `Node.js (jitless)` executes V8's bytecode interpreter without adaptive tier-up noise (the gated JS leg), while tiered `Node.js` reflects JIT-optimised throughput.
-- **Watch allocations and library counters first.** Steady-state `0 B` allocation and deterministic library counters (`MemoRecomputes`, `EffectRuns`, `Flushes`) expose accidental closures or extra passes immediately, independent of runner clock speed.
-- **Microbenchmarks isolate single mechanisms.** Application throughput is dominated by graph topology, cutoff rates, and the work inside computations rather than sub-nanosecond primitive reads.
+- **Compare within one runtime and scenario.** `.NET` runs with tiered compilation and PGO
+  disabled for deterministic counter attribution.
+
+- **Choose the JavaScript runtime for the measurement.** `Node.js (jitless)` executes V8's
+  bytecode interpreter without adaptive tier-up noise (the gated JS leg), while tiered `Node.js`
+  reflects JIT-optimised throughput.
+
+- **Watch allocations and library counters first.** Steady-state `0 B` allocation and
+  deterministic library counters (`MemoRecomputes`, `EffectRuns`, `Flushes`) expose accidental
+  closures or extra passes immediately, independent of runner clock speed.
+
+- **Microbenchmarks isolate single mechanisms.** Application throughput is dominated by graph
+  topology, cutoff rates, and the work inside computations rather than sub-nanosecond primitive
+  reads.

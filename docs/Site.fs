@@ -91,6 +91,7 @@ let theme =
                         Menu.section
                             "Core concepts"
                             [
+                                Menu.page "guide/graph.md"
                                 Menu.page "guide/lifetimes.md"
                                 Menu.page "guide/signals.md"
                                 Menu.page "guide/memos-and-ce.md"
@@ -197,6 +198,7 @@ let private ogCards =
 
         for page in
             [
+                "graph"
                 "lifetimes"
                 "signals"
                 "memos-and-ce"

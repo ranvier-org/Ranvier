@@ -3,7 +3,12 @@ title: Signals
 order: 2
 ---
 
-Signal reads, writes, source equality cutoffs, batched multi-signal flushes, thread-affinity entry checks, and deterministic `debounce` / `throttle` operators — derived live from recorded CI commits ([chart & measure guide](counters.md#interactive-chart-controls)):
+The charts measure signal reads and writes, source equality cutoffs, and batched multi-signal
+flushes. They also cover thread-affinity entry checks and the deterministic `debounce` and
+`throttle` operators.
+
+Explore the recorded CI commits using the
+[chart & measure guide](counters.md#interactive-chart-controls).
 
 <div data-perf-tabs data-perf-data="signals"><p role="status">Loading recorded measurements…</p></div>
 <link rel="stylesheet" href="/Ranvier/benchmarks/perf-charts.css">
@@ -21,7 +26,10 @@ Signal reads, writes, source equality cutoffs, batched multi-signal flushes, thr
 
 ## Local BenchmarkDotNet classes
 
-For sub-nanosecond isolated `Read` / `Peek` / `StructuralPolicy` microbenchmarks (`SignalBenchmarks` across `0..64` observers and `Guarded`/`Unchecked`/`Serialised` affinities, plus `EqualityBenchmarks` comparing `JsIdentityPolicy`{fsharp} vs `StructuralPolicy`{fsharp}), run:
+For sub-nanosecond isolated `Read` / `Peek` / `StructuralPolicy` microbenchmarks
+(`SignalBenchmarks` across `0..64` observers and `Guarded`/`Unchecked`/`Serialised` affinities,
+plus `EqualityBenchmarks` comparing `JsIdentityPolicy`{fsharp} vs `StructuralPolicy`{fsharp}),
+run:
 
 ```shell
 dotnet run --project bench/Ranvier.Benchmarks -c Release -- --filter "*SignalBenchmarks*" "*EqualityBenchmarks*"

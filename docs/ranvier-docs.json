@@ -89,6 +89,7 @@
         {
           "section": "Core concepts",
           "items": [
+            "guide/graph.md",
             "guide/lifetimes.md",
             "guide/signals.md",
             "guide/memos-and-ce.md",

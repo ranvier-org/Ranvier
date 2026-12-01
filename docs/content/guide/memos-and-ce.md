@@ -3,13 +3,20 @@ title: Memos and computation expressions
 description: Lazy derived values, two-phase Ranvier.CE binds, pure vs owning scopes, key cutoffs, and the builder reference.
 ---
 
-A `Memo<'T>`{fsharp} (`memo { ... }`{fsharp} or `createMemo`{fsharp}) caches a derived value and recomputes on demand only when an upstream dependency changes. Memos are **lazy** (`Status.Uninitialized`{fsharp} until first read):
+A `Memo<'T>`{fsharp} (`memo { ... }`{fsharp} or `createMemo`{fsharp}) caches a derived value and
+recomputes on demand only when an upstream dependency changes. Memos are **lazy**
+(`Status.Uninitialized`{fsharp} until first read):
 
-- `.Value`{fsharp} (or `let!`{fsharp} inside another builder) pulls upstream dependencies, recomputes if dirty, and records an observer edge when tracking is open.
+- `.Value`{fsharp} (or `let!`{fsharp} inside another builder) pulls upstream dependencies,
+  recomputes if dirty, and records an observer edge when tracking is open.
+
 - `.Peek`{fsharp} returns the last stored value in $O(1)$ without refreshing or subscribing.
-- `untracked { return m.Value }`{fsharp} refreshes a stale memo without subscribing (see [Signals — Untracked reads](signals.md#untracked-reads)).
 
-For well-behaved synchronous graphs, pull verification guarantees **glitch-free** reads across diamonds,[^glitch-free] and recomputing an equal output cuts off downstream observers[^cutoff]:
+- `untracked { return m.Value }`{fsharp} refreshes a stale memo without subscribing (see
+  [Signals — Untracked reads](signals.md#untracked-reads)).
+
+For well-behaved synchronous graphs, pull verification guarantees **glitch-free** reads across
+diamonds,[^glitch-free] and recomputing an equal output cuts off downstream observers[^cutoff]:
 
 ```fsharp map replay code=collapsed
 let count = signal { return 1 }
@@ -35,7 +42,8 @@ controls [
 
 ## Two-phase computation expressions
 
-Open `Ranvier`{fsharp} and `Ranvier.CE`{fsharp} to write reactive computations as two-phase blocks:
+Open `Ranvier`{fsharp} and `Ranvier.CE`{fsharp} to write reactive computations as two-phase
+blocks:
 
 ```fsharp
 open Ranvier
@@ -51,8 +59,27 @@ let lineTotal (price: Signal<decimal>) (qty: Signal<int>) =
 
 ### Static `let! ... and! ...` vs dynamic sequential `let!`
 
-- **Static Phase-1 applicative binds (`let! a = x and! b = y`{fsharp}):** combine independent `IReactive<'T>`{fsharp} inputs (`Signal`{fsharp}, `ReadOnlySignal`{fsharp}, `Memo`{fsharp}, `Editable`{fsharp}, `Boundary`{fsharp}, `AsyncMemo`{fsharp}, `AsyncSource`{fsharp}, `StreamMemo`{fsharp}, `Timed`{fsharp}, or pointwise descriptors) into a `0 B` struct `MergedPair`{fsharp}. Static binds **infer `Graph`{fsharp} directly from the bound sources without `graph.Activate ()`{fsharp}**, wire fixed edges in $O(1)$, close dependency tracking before the Phase-2 `return`{fsharp} body (so helper calls cannot accidentally subscribe), and apply **two-level cutoff** (Phase-1 input key + Phase-2 output value).
-- **Dynamic sequential binds (`let!`{fsharp}, `if`{fsharp}/`match!`{fsharp}, `for`{fsharp}, `return!`{fsharp}):** when a second `let!`{fsharp} depends on the first value, or when control flow branches via `if`{fsharp}, `match!`{fsharp}, or `for`{fsharp}, the computation tracks reads dynamically.[^latest-reads] Untaken branches automatically drop their observer edges at run end[^sources-end-run]:
+#### Static binds
+
+`let! a = x and! b = y`{fsharp} combines independent `IReactive<'T>`{fsharp} inputs
+(`Signal`{fsharp}, `ReadOnlySignal`{fsharp}, `Memo`{fsharp}, `Editable`{fsharp},
+`Boundary`{fsharp}, `AsyncMemo`{fsharp}, `AsyncSource`{fsharp}, `StreamMemo`{fsharp},
+`Timed`{fsharp}, or pointwise descriptors) into a `0 B` struct `MergedPair`{fsharp}.
+
+- **Graph inference:** static binds infer `Graph`{fsharp} directly from the bound sources without
+  `graph.Activate ()`{fsharp}. See [The graph — Graph inference](graph.md#graph-inference).
+
+- **Tracking:** static binds wire fixed edges in $O(1)$ and close dependency tracking before the
+  Phase-2 `return`{fsharp} body. Helper calls in that body cannot accidentally subscribe.
+
+- **Cutoff:** the Phase-1 input key and the Phase-2 output value each have an equality check.
+
+#### Dynamic binds
+
+When a second `let!`{fsharp} depends on the first value, or when control flow branches via
+`if`{fsharp}, `match!`{fsharp}, or `for`{fsharp}, the computation tracks reads
+dynamically.[^latest-reads] Untaken branches automatically drop their observer edges at run
+end[^sources-end-run]:
 
 ```fsharp map replay code=collapsed
 let usePrimary = signal { return true }
@@ -77,11 +104,20 @@ controls [
 ]
 ```
 
-Use `return! innerMemo`{fsharp} inside `memo`{fsharp} (`Signal.bind`{fsharp} / `Memo.bind`{fsharp}) to follow a dynamically selected `Memo<'U>`{fsharp}; updates to the inner memo propagate without re-running the outer selector while the outer key stays equal.
+Use `return! innerMemo`{fsharp} inside `memo`{fsharp} (`Signal.bind`{fsharp} /
+`Memo.bind`{fsharp}) to follow a dynamically selected `Memo<'U>`{fsharp}; updates to the inner
+memo propagate without re-running the outer selector while the outer key stays equal.
 
 ### Previous output, `option` deduplication, and `tryRead`
 
-- **Previous value (`memo.previous`{fsharp} / `memo.previousOr seed`{fsharp}):** bind `let! prev = memo.previous`{fsharp} (`'T voption`{fsharp}) or `let! best = memo.previousOr 0`{fsharp} (`'T`{fsharp}) to fold running maxima or reuse prior results across runs (`editable.previous*`{fsharp}, `draft.previous*`{fsharp}, and `asyncMemo.previous`{fsharp} provide the equivalent tokens for their builders):
+#### Reuse the previous output
+
+Bind `let! prev = memo.previous`{fsharp} (`'T voption`{fsharp}) or
+`let! best = memo.previousOr 0`{fsharp} (`'T`{fsharp}) to fold running maxima or reuse prior
+results across runs.
+
+`editable.previous*`{fsharp}, `draft.previous*`{fsharp}, and `asyncMemo.previous`{fsharp} provide
+the equivalent tokens for their builders:
 
 ```fsharp
 let runningMax (reading: Signal<int>) =
@@ -92,8 +128,20 @@ let runningMax (reading: Signal<int>) =
     }
 ```
 
-- **Option wrapper reuse (`option`{fsharp}):** `memo { option; let! xs = items; return List.tryFind pred xs }`{fsharp} (`createOptionMemo`{fsharp}) reuses the previous `Some`{fsharp} heap box whenever its inner payload compares equal, preventing allocations and spurious reference-identity wakes on .NET. (`option`{fsharp} is mutually exclusive with `owning`{fsharp}, `comparer`{fsharp}, and `memo.previous*`{fsharp}.)
-- **Non-throwing `tryRead`{fsharp}:** wrap any `ITryReactive<'T>`{fsharp} source in `tryRead src`{fsharp} to bind `Reading<'T>`{fsharp} (`Ready value`{fsharp}, `Pending`{fsharp}, or `Failed exn`{fsharp}) via `.TryValue`{fsharp} without suspending or faulting:
+#### Reuse an option wrapper
+
+`memo { option; let! xs = items; return List.tryFind pred xs }`{fsharp}
+(`createOptionMemo`{fsharp}) reuses the previous `Some`{fsharp} heap box whenever its inner
+payload compares equal, preventing allocations and spurious reference-identity wakes on .NET.
+
+`option`{fsharp} is mutually exclusive with `owning`{fsharp}, `comparer`{fsharp}, and
+`memo.previous*`{fsharp}.
+
+#### Read without suspending
+
+Wrap any `ITryReactive<'T>`{fsharp} source in `tryRead src`{fsharp} to bind `Reading<'T>`{fsharp}
+(`Ready value`{fsharp}, `Pending`{fsharp}, or `Failed exn`{fsharp}) via `.TryValue`{fsharp}
+without suspending or faulting:
 
 ```fsharp
 let badge (req: AsyncMemo<string>) =
@@ -107,7 +155,8 @@ let badge (req: AsyncMemo<string>) =
 
 ### Pointwise collection reads
 
-Subscribe to individual collection keys or metadata without observing unrelated entries (see [Collections](collections.fsx) and [Lookups and selectors](lookups-and-selectors.fsx)):
+Subscribe to individual collection keys or metadata without observing unrelated entries (see
+[Collections](collections.fsx) and [Lookups and selectors](lookups-and-selectors.fsx)):
 
 | Source | Required value | Live optional value | Membership / extra |
 | --- | --- | --- | --- |
@@ -117,13 +166,21 @@ Subscribe to individual collection keys or metadata without observing unrelated 
 | `MemoTable<'K, 'V>`{fsharp} | `MemoTable.at key tbl`{fsharp} (`'V`{fsharp}, creates slot) | `MemoTable.tryAt key tbl`{fsharp} (`'V voption`{fsharp}, live slot only) | LRU-bounded open key domain |
 | `Editable<'T>`{fsharp} | `Editable.upstream ed`{fsharp} (`'T`{fsharp}) | `Editable.isEdited ed`{fsharp} (`bool`{fsharp}) | Seed vs local override state |
 
-Inside `Projection.mapWith`{fsharp}, `createProjectionWith`{fsharp}, or `createIndexProjectionWith`{fsharp}, return `row { let! item = readItem and! tag = prefix; return tag + item }`{fsharp} (`unit -> 'V`{fsharp}, `0` extra nodes) to combine per-key row accessors with reactive sources.
+Inside `Projection.mapWith`{fsharp}, `createProjectionWith`{fsharp}, or
+`createIndexProjectionWith`{fsharp}, return
+`row { let! item = readItem and! tag = prefix; return tag + item }`{fsharp} (`unit -> 'V`{fsharp},
+`0` extra nodes) to combine per-key row accessors with reactive sources.
 
 ## Pure and owning memos
 
-By default, `memo { ... }`{fsharp} (`createMemo`{fsharp}) runs in `ScopeMode.Pure`{fsharp}: creating any owned node (`memo`{fsharp}, `effect`{fsharp}, `asyncMemo`{fsharp}, `boundary`{fsharp}, `root`{fsharp}, `cleanup`{fsharp}, `Projection`{fsharp}, `Lookup`{fsharp}) inside its body raises `InvalidOperationException`{fsharp}, even inside `untracked`{fsharp} or user `try ... with`{fsharp}.[^memo-scope-violation]
+By default, `memo { ... }`{fsharp} (`createMemo`{fsharp}) runs in `ScopeMode.Pure`{fsharp}.
+Creating any owned node (`memo`{fsharp}, `effect`{fsharp}, `asyncMemo`{fsharp},
+`boundary`{fsharp}, `root`{fsharp}, `cleanup`{fsharp}, `Projection`{fsharp}, `Lookup`{fsharp})
+inside its body raises `InvalidOperationException`{fsharp}, even inside `untracked`{fsharp} or
+user `try ... with`{fsharp}.[^memo-scope-violation]
 
-Add the `owning`{fsharp} header (`memo { owning; ... }`{fsharp}, or `createMemoWith`{fsharp}) when a derivation needs to own child nodes or `cleanup`{fsharp} callbacks:
+Add the `owning`{fsharp} header (`memo { owning; ... }`{fsharp}, or `createMemoWith`{fsharp}) when
+a derivation needs to own child nodes or `cleanup`{fsharp} callbacks:
 
 ```fsharp
 let sessionView (token: Signal<string>) =
@@ -135,16 +192,30 @@ let sessionView (token: Signal<string>) =
     }
 ```
 
-- Child nodes and cleanups created in an `owning`{fsharp} memo belong to that run (or to that settled Phase-1 key when using static binds) and tear down in LIFO order before the next run or on `Dispose`{fsharp}.[^dispose-reverse]
-- Never construct and read an `AsyncMemo`{fsharp} inside the same owning body (re-running on settle disposes and restarts the flight forever; see [Troubleshooting](troubleshooting.md)).
-- A disposed `Memo<'T>`{fsharp} detaches upstream edges and keeps answering reads with its last cached value.[^disposed-memo] For bounded LRU payload eviction over large key spaces, use [`MemoTable<'K, 'V>`](memo-tables.md).
+- Child nodes and cleanups created in an `owning`{fsharp} memo belong to that run (or to that
+  settled Phase-1 key when using static binds) and tear down in LIFO order before the next run or
+  on `Dispose`{fsharp}.[^dispose-reverse]
+
+- Never construct and read an `AsyncMemo`{fsharp} inside the same owning body (re-running on
+  settle disposes and restarts the flight forever; see [Troubleshooting](troubleshooting.md)).
+
+- A disposed `Memo<'T>`{fsharp} detaches upstream edges and keeps answering reads with its last
+  cached value.[^disposed-memo]
+
+For bounded LRU payload eviction over large key spaces, use [`MemoTable<'K, 'V>`](memo-tables.md).
 
 ## Compute from a settled key
 
 `Ranvier.CE`{fsharp} separates **Phase-1 input key equality** from **Phase-2 output equality**:
 
-- **Input key cutoff (`src |> withComparer keyCmp`{fsharp}):** skips Phase 2 (and preserves any `owning`{fsharp} scope, running `asyncMemo`{fsharp} flight, or `stream`{fsharp} subscription) whenever the bound source — or individual `and!`{fsharp} arm — settles to a key equal under `keyCmp`{fsharp}.
-- **Output cutoff (`comparer outCmp`{fsharp} header):** compares Phase-2 results under `outCmp`{fsharp} to suppress downstream observer wakes when recomputation yields an equivalent output.
+- **Input key cutoff (`src |> withComparer keyCmp`{fsharp}):** skips Phase 2 (and preserves any
+  `owning`{fsharp} scope, running `asyncMemo`{fsharp} flight, or `stream`{fsharp} subscription)
+  whenever the bound source — or individual `and!`{fsharp} arm — settles to a key equal under
+  `keyCmp`{fsharp}.
+
+- **Output cutoff (`comparer outCmp`{fsharp} header):** compares Phase-2 results under
+  `outCmp`{fsharp} to suppress downstream observer wakes when recomputation yields an equivalent
+  output.
 
 ```fsharp
 open System
@@ -164,11 +235,22 @@ let searchSummary (rawQuery: Signal<string>) (limit: Signal<int>) =
     }
 ```
 
-Pre-CE combinators (`Signal.map`{fsharp}, `Signal.map2`{fsharp}, `Signal.zip`{fsharp}, `Signal.bind`{fsharp}, `Memo.map*`{fsharp}, `AsyncMemo.map*`{fsharp}, `StreamMemo.map*`{fsharp}, `createMemoOn*`{fsharp}) compile to the same underlying `CombinatorMemos`{fsharp} and `CreateOn`{fsharp} nodes; unobserved linear `map`{fsharp} chains sharing an owner fuse automatically on untraced, unjournaled graphs. See [Equality and timing](equality-and-timing.md) for Phase-1 `debounce`{fsharp} / `throttle*`{fsharp} headers and per-arm `debounced`{fsharp} / `throttled*`{fsharp} pipes, and [Benchmarks → Memos](../benchmarks/memos.md) for measured costs.
+Pre-CE combinators (`Signal.map`{fsharp}, `Signal.map2`{fsharp}, `Signal.zip`{fsharp},
+`Signal.bind`{fsharp}, `Memo.map*`{fsharp}, `AsyncMemo.map*`{fsharp}, `StreamMemo.map*`{fsharp},
+`createMemoOn*`{fsharp}) compile to the same underlying `CombinatorMemos`{fsharp} and
+`CreateOn`{fsharp} nodes.
+
+Unobserved linear `map`{fsharp} chains sharing an owner fuse automatically on untraced,
+unjournaled graphs.
+
+See [Equality and timing](equality-and-timing.md) for Phase-1 `debounce`{fsharp} /
+`throttle*`{fsharp} headers and per-arm `debounced`{fsharp} / `throttled*`{fsharp} pipes, and
+[Benchmarks → Memos](../benchmarks/memos.md) for measured costs.
 
 ## Computation expression reference
 
-All builders below live in `Ranvier.CE`{fsharp} (`open Ranvier`{fsharp} + `open Ranvier.CE`{fsharp}):
+All builders below live in `Ranvier.CE`{fsharp} (`open Ranvier`{fsharp} +
+`open Ranvier.CE`{fsharp}):
 
 | Builder / operator | Return type | Headers & context tokens | Time & space cost |
 | --- | --- | --- | --- |

@@ -6,12 +6,25 @@ description: Provenance queries over the per-graph trace log and deterministic i
 
 Ranvier pairs two complementary diagnostic mechanisms:
 
-- **Tracing (`Trace`{fsharp})** records fine-grained graph execution in development builds to answer *why* a node ran, *why* it stayed quiet, what async flight it is waiting on, and where it was created. Untraced Release builds compile the log out completely — method-for-method identical IL.
-- **Input journaling (`Journal`{fsharp})** records external inputs (`Signal`{fsharp} writes, `AsyncSource`{fsharp} outcomes, and `Mvu`{fsharp} messages) in *any* build (`0 B` / one null check per input when disabled) so production sessions can be replayed deterministically in a traced build.
+- **Tracing (`Trace`{fsharp})** records fine-grained graph execution in development builds to
+  answer *why* a node ran, *why* it stayed quiet, what async flight it is waiting on, and where it
+  was created. Untraced Release builds compile the log out completely — method-for-method
+  identical IL.
+
+- **Input journaling (`Journal`{fsharp})** records external inputs (`Signal`{fsharp} writes,
+  `AsyncSource`{fsharp} outcomes, and `Mvu`{fsharp} messages) in *any* build (`0 B` / one null
+  check per input when disabled) so production sessions can be replayed deterministically in a
+  traced build.
 
 ## Enabling traced builds
 
-Debug source builds enable tracing by default; Release builds compile it out unless `-p:RanvierTrace=true` is passed. From NuGet, define `$(RanvierSuffix)` once so `.Traced` is appended dynamically across every `Ranvier*` package (`Ranvier`, `Ranvier.CSharp`, `Ranvier.Elmish`, `Ranvier.Query`, `Ranvier.Wire`, `Ranvier.Dom`, `Fable.Ranvier.Dom`) without duplicating `<PackageReference>` items:
+Debug source builds enable tracing by default; Release builds compile it out unless
+`-p:RanvierTrace=true` is passed.
+
+From NuGet, define `$(RanvierSuffix)` once so `.Traced` is appended dynamically across every
+`Ranvier*` package (`Ranvier`, `Ranvier.CSharp`, `Ranvier.Elmish`, `Ranvier.Query`,
+`Ranvier.Wire`, `Ranvier.Dom`, `Fable.Ranvier.Dom`) without duplicating `<PackageReference>`
+items:
 
 ```xml
 <PropertyGroup>
@@ -24,11 +37,18 @@ Debug source builds enable tracing by default; Release builds compile it out unl
 </ItemGroup>
 ```
 
-Guard `Trace.*`{fsharp} query calls with `#if RANVIER_TRACE`{fsharp} in multi-configuration projects. Traced flushes also guard against runaway loops, raising `InvalidOperationException`{fsharp} once a node self-requeues `1,000` times or is dequeued `100,000` times in one flush.
+Guard `Trace.*`{fsharp} query calls with `#if RANVIER_TRACE`{fsharp} in multi-configuration
+projects. Traced flushes also guard against runaway loops, raising
+`InvalidOperationException`{fsharp} once a node self-requeues `1,000` times or is dequeued
+`100,000` times in one flush.
 
 ### Labels and node identity
 
-`Trace.named "name" (fun () -> ...)`{fsharp} labels the first node or owner created inside its thunk and compiles in every build (inlining to `f ()`{fsharp} when untraced). `Trace.label (graph, node, $"row[{i}]")`{fsharp} assigns computed labels and carries `[<Conditional("RANVIER_TRACE")>]`{fsharp} so interpolated strings are elided in untraced callers:
+`Trace.named "name" (fun () -> ...)`{fsharp} labels the first node or owner created inside its
+thunk and compiles in every build (inlining to `f ()`{fsharp} when untraced).
+
+`Trace.label (graph, node, $"row[{i}]")`{fsharp} assigns computed labels and carries
+`[<Conditional("RANVIER_TRACE")>]`{fsharp} so interpolated strings are elided in untraced callers:
 
 ```fsharp
 open Ranvier
@@ -49,11 +69,19 @@ let banner = Trace.named "banner" (fun () -> effect {
 })
 ```
 
-Each node has a runtime integer id (`1..N`{fsharp} per graph), a **located path** (`/Cart.fsx:11` when any segment lacks a label), or a stable **named path** (`/subtotal`, with `#n` disambiguating duplicate sibling labels and `@k` numbering incarnations recreated under an owning scope). Resolve paths or handles with `Trace.lookup graph (TraceAddress.ByPath "/subtotal")`{fsharp} (`Live`{fsharp}, `Disposed`{fsharp}, `Checkpointed`{fsharp}, `Missing`{fsharp}, `Foreign`{fsharp}), `Trace.lookupNode`{fsharp}, or `Trace.resolve`{fsharp}.
+Each node has a runtime integer id (`1..N`{fsharp} per graph), a **located path** (`/Cart.fsx:11`
+when any segment lacks a label), or a stable **named path** (`/subtotal`, with `#n` disambiguating
+duplicate sibling labels and `@k` numbering incarnations recreated under an owning scope).
+
+Resolve paths or handles with `Trace.lookup graph (TraceAddress.ByPath "/subtotal")`{fsharp}
+(`Live`{fsharp}, `Disposed`{fsharp}, `Checkpointed`{fsharp}, `Missing`{fsharp},
+`Foreign`{fsharp}), `Trace.lookupNode`{fsharp}, or `Trace.resolve`{fsharp}.
 
 ## Why did it run
 
-`Trace.why graph node`{fsharp} walks backwards from `node`{fsharp}'s latest run to the root cause (use `Trace.whyAt graph node run`{fsharp} for an earlier run or `Trace.whyDepth graph depth node`{fsharp} to cap depth):
+`Trace.why graph node`{fsharp} walks backwards from `node`{fsharp}'s latest run to the root cause
+(use `Trace.whyAt graph node run`{fsharp} for an earlier run or
+`Trace.whyDepth graph depth node`{fsharp} to cap depth):
 
 ```fsharp
 lines.Value <- [ 8m ]
@@ -70,11 +98,14 @@ why /banner run 2
   root: user write #31
 ```
 
-Read bottom-up: `#31 Write /lines` marked `/subtotal`, whose value moved to `8`, moving `/total` and triggering `/banner`. Chains terminate at `user write`, `created`, reader pull, `settle`, `before the checkpoint`, or `unrecorded`.
+Read bottom-up: `#31 Write /lines` marked `/subtotal`, whose value moved to `8`, moving `/total`
+and triggering `/banner`. Chains terminate at `user write`, `created`, reader pull, `settle`,
+`before the checkpoint`, or `unrecorded`.
 
 ## Why did it not run
 
-When a write leaves downstream outputs equal, `Trace.whyNot`{fsharp} reports why an observer stayed quiet:
+When a write leaves downstream outputs equal, `Trace.whyNot`{fsharp} reports why an observer
+stayed quiet:
 
 ```fsharp
 lines.Value <- [ 3m; 5m ] // subtotal stays 8m
@@ -93,7 +124,9 @@ Trace.whyNot graph banner |> Trace.render graph |> printfn "%s"
 
 ## What did each run do
 
-`Trace.history graph node`{fsharp} summarizes every retained run in chronological order — its `RunStart`{fsharp} event, completion status (`ok`, `pending`, `error`, `abandoned`), whether the output `moved`, flush number, value preview, and root cause:
+`Trace.history graph node`{fsharp} summarizes every retained run in chronological order — its
+`RunStart`{fsharp} event, completion status (`ok`, `pending`, `error`, `abandoned`), whether the
+output `moved`, flush number, value preview, and root cause:
 
 ```text
 history /total
@@ -103,7 +136,10 @@ history /total
 
 ## What is it waiting on
 
-`Trace.waitingOn graph node`{fsharp} names the pending upstream source a suspended reader stopped at, and for an `AsyncMemo`{fsharp} lists its flights newest-first (`in flight`, `settled`, `failed`, `cancelled`, or `dropped` as `superseded` / `disposed` / `suspended` / `trailing` / `retried`):
+`Trace.waitingOn graph node`{fsharp} names the pending upstream source a suspended reader stopped
+at, and for an `AsyncMemo`{fsharp} lists its flights newest-first (`in flight`, `settled`,
+`failed`, `cancelled`, or `dropped` as `superseded` / `disposed` / `suspended` / `trailing` /
+`retried`):
 
 ```text
 waiting /total
@@ -114,11 +150,17 @@ waiting /shipping
   flight 1 #26 run 1 dropped #63 superseded
 ```
 
-For `debounce`{fsharp} / `throttle*`{fsharp} gates, inspect live window state alongside `whyNot`{fsharp} via `Trace.timing graph node`{fsharp} (`CapturedStatus`{fsharp}, `PublishedStatus`{fsharp}, `WindowOpen`{fsharp}, `RemainingMilliseconds`{fsharp}, `WinningCapture`{fsharp}).
+For `debounce`{fsharp} / `throttle*`{fsharp} gates, inspect live window state alongside
+`whyNot`{fsharp} via `Trace.timing graph node`{fsharp} (`CapturedStatus`{fsharp},
+`PublishedStatus`{fsharp}, `WindowOpen`{fsharp}, `RemainingMilliseconds`{fsharp},
+`WinningCapture`{fsharp}).
 
 ## Where did it come from
 
-`Trace.origin graph node`{fsharp} returns a `TraceOrigin`{fsharp} naming the node's kind, innermost user stack frame (`file:line`, skipping `Ranvier*` and BCL frames), enclosing `Owners`{fsharp} chain, and creating `Run`{fsharp} (`0`{fsharp} for startup nodes vs `> 0`{fsharp} for dynamically recreated child nodes):
+`Trace.origin graph node`{fsharp} returns a `TraceOrigin`{fsharp} naming the node's kind,
+innermost user stack frame (`file:line`, skipping `Ranvier*` and BCL frames), enclosing
+`Owners`{fsharp} chain, and creating `Run`{fsharp} (`0`{fsharp} for startup nodes vs `> 0`{fsharp}
+for dynamically recreated child nodes):
 
 ```text
 /total Memo at Cart.fsx:12 #8
@@ -126,7 +168,8 @@ For `debounce`{fsharp} / `throttle*`{fsharp} gates, inspect live window state al
 
 ## What the graph looks like
 
-`Trace.snapshot graph`{fsharp} (and historical `Trace.snapshotAt graph seq`{fsharp}) folds the owner hierarchy with each node's status, run count, and active source edges:
+`Trace.snapshot graph`{fsharp} (and historical `Trace.snapshotAt graph seq`{fsharp}) folds the
+owner hierarchy with each node's status, run count, and active source edges:
 
 ```text
 /
@@ -159,13 +202,29 @@ controls [
 
 ### Memo tables, signal ports, bridges, and bounded export
 
-In addition to core node, flight, timing (`Timed*`{fsharp}), and stream (`Stream*`{fsharp}) events ([Streams and threading](streams-and-threading.md#streams)), the log records $O(1)$ events for bounded caches and cross-graph channels:
+In addition to core node, flight, timing (`Timed*`{fsharp}), and stream (`Stream*`{fsharp}) events
+([Streams and threading](streams-and-threading.md#streams)), the log records $O(1)$ events for
+bounded caches and cross-graph channels:
 
-- **`MemoTable`{fsharp} (`SlotState`{fsharp}):** records per-key slot transitions (`Empty`{fsharp}, `Resident`{fsharp}, `Evicted`{fsharp}, `StampEvicted`{fsharp} with retained `'Stamp`{fsharp} payload and oversized flag) under a `TraceNodeKind.MemoTable`{fsharp} host.
-- **`SignalPort`{fsharp} (`PortPosted`{fsharp}, `PortDrained`{fsharp}):** `PortPosted`{fsharp} logs inline owner-thread posts (plus any queued off-thread posts superseded); `PortDrained`{fsharp} logs the winning value and count of off-thread posts coalesced into one inbox drain.
-- **`bridge`{fsharp} (`BridgeLink`{fsharp}, `BridgePosted`{fsharp}, `BridgeSuppressed`{fsharp}):** tracks target signal links (same-graph or cross-graph via target graph uid), posted values, and source-side equality cutoffs.
+- **`MemoTable`{fsharp} (`SlotState`{fsharp}):** records per-key slot transitions
+  (`Empty`{fsharp}, `Resident`{fsharp}, `Evicted`{fsharp}, `StampEvicted`{fsharp} with retained
+  `'Stamp`{fsharp} payload and oversized flag) under a `TraceNodeKind.MemoTable`{fsharp} host.
 
-Each event appends to the per-graph log in $O(1)$ amortized time; untraced builds allocate `0 B`. Because an uncheckpointed log retains events and object payload references in memory, bound long-running traced sessions with incremental cursors, checkpoints, or ring-bounded `Trace.export`{fsharp}:
+- **`SignalPort`{fsharp} posts:** `PortPosted`{fsharp} logs inline owner-thread posts (plus any
+  queued off-thread posts superseded).
+
+- **Inbox drains:** `PortDrained`{fsharp} logs the winning value and count of off-thread posts
+  coalesced into one inbox drain.
+
+- **`bridge`{fsharp} (`BridgeLink`{fsharp}, `BridgePosted`{fsharp}, `BridgeSuppressed`{fsharp}):**
+  tracks target signal links (same-graph or cross-graph via target graph uid), posted values, and
+  source-side equality cutoffs.
+
+Each event appends to the per-graph log in $O(1)$ amortized time; untraced builds allocate `0 B`.
+
+Because an uncheckpointed log retains events and object payload references in memory, bound
+long-running traced sessions with incremental cursors, checkpoints, or ring-bounded
+`Trace.export`{fsharp}:
 
 ```fsharp
 let fresh = Trace.eventsSince graph cursor
@@ -181,11 +240,24 @@ use export =
     }
 ```
 
-For tools, tests, and agents, prefer schema 3 JSON contracts over rendered text: `Trace.state`{fsharp}, `Trace.runs`{fsharp}, `Trace.whyWith`{fsharp}, `Trace.whyNot`{fsharp}, `Trace.waitingOn`{fsharp}, and `Trace.lookup`{fsharp} serialize deterministically via `TraceJson.*`{fsharp} and `Trace.dumpTextWith graph codecs`{fsharp} (parsed offline via `TraceContract.parseDumpWith`{fsharp} / `TraceModel.parseDump`{fsharp}; C# callers use `Tracing.*Document`{fsharp} in [C#](csharp.md#tracing)). Custom `TraceCodec`{fsharp} entries encode domain types losslessly (`Null`{fsharp}, `Exact`{fsharp}, `Encoded`{fsharp}, `Lossy`{fsharp}). See [trace benchmarks](../benchmarks/tracing.md), [Native AOT notes](getting-started.md#native-aot-and-trimming), and the [core API reference](/reference/ranvier/index.md).
+For tools, tests, and agents, prefer schema 3 JSON contracts over rendered text:
+`Trace.state`{fsharp}, `Trace.runs`{fsharp}, `Trace.whyWith`{fsharp}, `Trace.whyNot`{fsharp},
+`Trace.waitingOn`{fsharp}, and `Trace.lookup`{fsharp} serialize deterministically via
+`TraceJson.*`{fsharp} and `Trace.dumpTextWith graph codecs`{fsharp}. Parse dumps offline via
+`TraceContract.parseDumpWith`{fsharp} / `TraceModel.parseDump`{fsharp}.
+
+C# callers use `Tracing.*Document`{fsharp} in [C#](csharp.md#tracing). Custom `TraceCodec`{fsharp}
+entries encode domain types losslessly (`Null`{fsharp}, `Exact`{fsharp}, `Encoded`{fsharp},
+`Lossy`{fsharp}). See [trace benchmarks](../benchmarks/tracing.md),
+[Native AOT notes](getting-started.md#native-aot-and-trimming), and the
+[core API reference](/reference/ranvier/index.md).
 
 ## Deterministic journal and replay
 
-Attach an `IInputJournal`{fsharp} (`MemoryJournal "cart"`{fsharp} or a custom sink) via `GraphOptions.Default.WithJournal journal`{fsharp} to record external inputs as schema 3 `JournalEntry`{fsharp} records (`Write`{fsharp}, `Settle`{fsharp}, `Fail`{fsharp}, `Message`{fsharp}, `Flush`{fsharp}, and `Setup`{fsharp}):
+Attach an `IInputJournal`{fsharp} (`MemoryJournal "cart"`{fsharp} or a custom sink) via
+`GraphOptions.Default.WithJournal journal`{fsharp} to record external inputs as schema 3
+`JournalEntry`{fsharp} records (`Write`{fsharp}, `Settle`{fsharp}, `Fail`{fsharp},
+`Message`{fsharp}, `Flush`{fsharp}, and `Setup`{fsharp}):
 
 ```fsharp
 let intCodec: JournalCodec<int> = {
@@ -211,8 +283,25 @@ qty.Value <- 3
 quote.Settle 10
 ```
 
-- **External vs derived vs produced:** writes/settles inside memos, effects, synchronous `Mvu`{fsharp} updates, or `Journal.derived`{fsharp} are *derived* and not recorded. Inputs arriving from outside computations record `Origin = External`{fsharp}. Async continuations started by `Mvu`{fsharp} commands, .NET effect continuations, or `Journal.work`{fsharp} + `Journal.produce`{fsharp} (required under [Fable](fable.md) where `AsyncLocal`{fsharp} is absent; name startup tasks with `Journal.name`{fsharp}) record `Origin = Produced (started, index, call)`{fsharp}.
-- **Keys & codecs:** register replayable inputs with `Journal.key`{fsharp} (signals), `Journal.keySource`{fsharp} (`AsyncSource`{fsharp} — `AsyncMemo`{fsharp} flights are derived from their inputs), `Mvu.journal`{fsharp}, or `Journal.messages`{fsharp} + `Journal.recordMessage`{fsharp}. Share codecs across .NET and Fable with `Ranvier.Wire` ([Wire transport](integrations.md#wire-transport)). Unkeyed external writes record `NonReplayable`{fsharp} and halt replay if reached.
+- **Derived inputs:** writes/settles inside memos, effects, synchronous `Mvu`{fsharp} updates, or
+  `Journal.derived`{fsharp} are *derived* and not recorded.
+
+- **External inputs:** inputs arriving from outside computations record
+  `Origin = External`{fsharp}.
+
+- **Produced inputs:** async continuations started by `Mvu`{fsharp} commands, .NET effect
+  continuations, or `Journal.work`{fsharp} + `Journal.produce`{fsharp} (required under
+  [Fable](fable.md) where `AsyncLocal`{fsharp} is absent; name startup tasks with
+  `Journal.name`{fsharp}) record `Origin = Produced (started, index, call)`{fsharp}.
+
+- **Replay keys:** register replayable inputs with `Journal.key`{fsharp} (signals),
+  `Journal.keySource`{fsharp} (`AsyncSource`{fsharp} — `AsyncMemo`{fsharp} flights are derived
+  from their inputs), `Mvu.journal`{fsharp}, or `Journal.messages`{fsharp} +
+  `Journal.recordMessage`{fsharp}. Unkeyed external writes record `NonReplayable`{fsharp} and halt
+  replay if reached.
+
+- **Codecs:** share codecs across .NET and Fable with `Ranvier.Wire`
+  ([Wire transport](integrations.md#wire-transport)).
 
 Replay recorded entries into a freshly constructed matching target graph on its owning thread:
 
@@ -222,6 +311,24 @@ buildCart fresh |> ignore
 Journal.replay ReplayMode.Diagnostic fresh journal.Entries
 ```
 
-- **`ReplayMode.Diagnostic`{fsharp}:** applies every recorded `External`{fsharp} and `Produced`{fsharp} entry in exact `Flush`{fsharp} batch order (replaying failures as `JournalReplayedFailure`{fsharp} and dropping duplicate live outputs of matched `Produced`{fsharp} calls; check `Journal.replaying graph <> Some ReplayMode.Diagnostic`{fsharp} to skip external I/O altogether). Replaying into a traced build reproduces the exact `Trace.snapshot`{fsharp} and effect `Trace.why`{fsharp} chains (see the [shop replay recipe](https://ranvier-org.github.io/Ranvier.Persistence/guide/shop-replay/)).
-- **`ReplayMode.Reenact`{fsharp}:** applies `External`{fsharp} entries and skips `Produced`{fsharp} entries so the application's own async commands/effects re-execute against new code or services while preserving exact external input timing.
-- **Target matching & snapshots:** before applying entries, `Journal.replay`{fsharp} verifies that the target's startup async works (`Journal.setupWorksOf graph`{fsharp}) match any recorded `Setup`{fsharp} entry, raising `JournalReplayException`{fsharp} on setup mismatches, missing keys, or codec version/decode errors. Combine `Journal.replay`{fsharp} with stored state snapshots via [Ranvier.Persistence journal restore](https://ranvier-org.github.io/Ranvier.Persistence/guide/journal-restore/).
+- **`ReplayMode.Diagnostic`{fsharp}:** applies every recorded `External`{fsharp} and
+  `Produced`{fsharp} entry in exact `Flush`{fsharp} batch order. It replays failures as
+  `JournalReplayedFailure`{fsharp} and drops duplicate live outputs of matched `Produced`{fsharp}
+  calls. Check `Journal.replaying graph <> Some ReplayMode.Diagnostic`{fsharp} to skip external
+  I/O altogether.
+
+  Replaying into a traced build reproduces the exact `Trace.snapshot`{fsharp} and effect
+  `Trace.why`{fsharp} chains (see the
+  [shop replay recipe](https://ranvier-org.github.io/Ranvier.Persistence/guide/shop-replay/)).
+
+- **`ReplayMode.Reenact`{fsharp}:** applies `External`{fsharp} entries and skips
+  `Produced`{fsharp} entries so the application's own async commands/effects re-execute against
+  new code or services while preserving exact external input timing.
+
+- **Target matching:** before applying entries, `Journal.replay`{fsharp} verifies that the
+  target's startup async works (`Journal.setupWorksOf graph`{fsharp}) match any recorded
+  `Setup`{fsharp} entry, raising `JournalReplayException`{fsharp} on setup mismatches, missing
+  keys, or codec version/decode errors.
+
+- **Snapshots:** combine `Journal.replay`{fsharp} with stored state snapshots via
+  [Ranvier.Persistence journal restore](https://ranvier-org.github.io/Ranvier.Persistence/guide/journal-restore/).
