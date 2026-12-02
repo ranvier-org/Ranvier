@@ -14,7 +14,12 @@ open Ranvier.Docs.Maps
 let graph = new Graph ()
 let active = graph.Activate ()
 (**
-Ranvier separates collection membership and order from individual row values so an edit to one key wakes only readers of that key. Start with [Signals](signals.md), [Memos and computation expressions](memos-and-ce.md), and [Lifetimes](lifetimes.md); for loading and errors, see [Async and boundaries](async-and-boundaries.md).
+Ranvier separates collection membership and order from individual row values so an edit to one key
+wakes only readers of that key.
+
+Start with [Signals](signals.md), [Memos and computation expressions](memos-and-ce.md), and
+[Lifetimes](lifetimes.md); for loading and errors, see
+[Async and boundaries](async-and-boundaries.md).
 
 ## Choosing a keyed or collection primitive
 
@@ -29,9 +34,26 @@ Ranvier separates collection membership and order from individual row values so 
 
 ## Editable keyed collections
 
-Use `createKeyedCollection keyOf`{fsharp} when updates arrive one key at a time. Each live key holds an intrusive doubly-linked node and row signal: `AddOrUpdate value`{fsharp} updates an existing key in $O(1)$ without scanning or copying a list, or appends a new key at the tail. `Remove key`{fsharp} unlinks a key in $O(1)$ and returns whether it was present, `Clear ()`{fsharp} retires all rows, `Edit`{fsharp} batches synchronous mutations into one flush, and `Dispose ()`{fsharp} releases all rows and resets delta readers to empty.
+Use `createKeyedCollection keyOf`{fsharp} when updates arrive one key at a time. Each live key
+holds an intrusive doubly-linked node and row signal.
 
-Its `.Rows`{fsharp} property is a `Projection<'K, 'V>`{fsharp} supporting every [view and aggregate](collection-views-and-aggregates.fsx). For direct or CE reads, use `KeyedCollection.get`{fsharp}, `KeyedCollection.tryGet`{fsharp} (`'V voption`{fsharp}), `KeyedCollection.tryRead`{fsharp} (`Reading<'V voption>`{fsharp}), `KeyedCollection.at`{fsharp}, `KeyedCollection.tryAt`{fsharp}, and `KeyedCollection.keys`{fsharp}:
+- `AddOrUpdate value`{fsharp} updates an existing key in $O(1)$ without scanning or copying a
+  list, or appends a new key at the tail.
+
+- `Remove key`{fsharp} unlinks a key in $O(1)$ and returns whether it was present.
+
+- `Clear ()`{fsharp} retires all rows.
+
+- `Edit`{fsharp} batches synchronous mutations into one flush.
+
+- `Dispose ()`{fsharp} releases all rows and resets delta readers to empty.
+
+Its `.Rows`{fsharp} property is a `Projection<'K, 'V>`{fsharp} supporting every
+[view and aggregate](collection-views-and-aggregates.fsx).
+
+For direct or CE reads, use `KeyedCollection.get`{fsharp}, `KeyedCollection.tryGet`{fsharp}
+(`'V voption`{fsharp}), `KeyedCollection.tryRead`{fsharp} (`Reading<'V voption>`{fsharp}),
+`KeyedCollection.at`{fsharp}, `KeyedCollection.tryAt`{fsharp}, and `KeyedCollection.keys`{fsharp}:
 *)
 type Todo = { Id: int; Title: string }
 
@@ -61,7 +83,8 @@ beforeRemove, afterRemove
 (([|1; 2|], "Review"), ([|1|], "Write"))
 ```
 
-Editing an existing key updates only that row's readers in $O(1)$, and appending a key updates `Keys`{fsharp} without recomputing surviving row memos:
+Editing an existing key updates only that row's readers in $O(1)$, and appending a key updates
+`Keys`{fsharp} without recomputing surviving row memos:
 *)
 (*** map timeline code=collapsed ***)
 let mapStore =
@@ -74,25 +97,49 @@ let mapStore =
 let mapTitles = mapStore.Rows |> Projection.map snd
 let mutable row1Runs = 0
 let mutable row2Runs = 0
-let mapRow1 = createMemo (fun _ -> row1Runs <- row1Runs + 1; mapTitles.Get 1)
-let mapRow2 = createMemo (fun _ -> row2Runs <- row2Runs + 1; mapTitles.Get 2)
+
+let mapRow1 =
+    createMemo (fun _ ->
+        row1Runs <- row1Runs + 1
+        mapTitles.Get 1)
+
+let mapRow2 =
+    createMemo (fun _ ->
+        row2Runs <- row2Runs + 1
+        mapTitles.Get 2)
+
 effect { let! a = mapRow1 in printfn "row 1 = %s" a }
 effect { let! b = mapRow2 in printfn "row 2 = %s" b }
 
-controls [
-    button "Rename key 2" (fun () -> mapStore.AddOrUpdate (2, "Review twice"))
-    |> describe "Updating key 2 wakes only row 2; row 1 does zero recomputations."
-    |> expect "Only row 2 recomputes." (fun () -> mapRow1.Peek = "Write" && mapRow2.Peek = "Review twice" && row1Runs = 1 && row2Runs = 2)
-    button "Append key 4" (fun () -> mapStore.AddOrUpdate (4, "Ship"))
-    |> describe "Appending key 4 updates Keys without recomputing existing row memos."
-    |> expect "Existing rows stay at 1 and 2 runs." (fun () -> mapTitles.Keys = [| 1; 2; 3; 4 |] && row1Runs = 1 && row2Runs = 2)
-]
+controls
+    [
+        button "Rename key 2" (fun () -> mapStore.AddOrUpdate (2, "Review twice"))
+        |> describe "Updating key 2 wakes only row 2; row 1 does zero recomputations."
+        |> expect "Only row 2 recomputes." (fun () ->
+            mapRow1.Peek = "Write"
+            && mapRow2.Peek = "Review twice"
+            && row1Runs = 1
+            && row2Runs = 2)
+        button "Append key 4" (fun () -> mapStore.AddOrUpdate (4, "Ship"))
+        |> describe "Appending key 4 updates Keys without recomputing existing row memos."
+        |> expect "Existing rows stay at 1 and 2 runs." (fun () ->
+            mapTitles.Keys = [| 1; 2; 3; 4 |]
+            && row1Runs = 1
+            && row2Runs = 2)
+    ]
 (**
-When your state lives in an immutable list or array inside a `Signal`{fsharp}, use `Signal.update`{fsharp} with `List.updateBy`{fsharp} or `Array.updateBy`{fsharp} to preserve unchanged element references (returning the original collection reference on a no-op), and use `memo { option ... }`{fsharp} (`createOptionMemo`{fsharp}) when selecting a single `'A option`{fsharp} element on .NET so `Some`{fsharp} wrapper allocation does not wake downstream readers when the inner value is unchanged.
+When your state lives in an immutable list or array inside a `Signal`{fsharp}, use
+`Signal.update`{fsharp} with `List.updateBy`{fsharp} or `Array.updateBy`{fsharp} to preserve
+unchanged element references. A no-op returns the original collection reference.
+
+Use `memo { option ... }`{fsharp} (`createOptionMemo`{fsharp}) when selecting a single
+`'A option`{fsharp} element on .NET so `Some`{fsharp} wrapper allocation does not wake downstream
+readers when the inner value is unchanged.
 
 ## Projections
 
-A `Projection<'K, 'V>`{fsharp} derives an ordered `Keys`{fsharp} array and one lazy reactive row per key from an upstream sequence:
+A `Projection<'K, 'V>`{fsharp} derives an ordered `Keys`{fsharp} array and one lazy reactive row
+per key from an upstream sequence:
 
 | Creator | Keyed by | Row evaluation & per-key lifetime |
 | --- | --- | --- |
@@ -113,8 +160,12 @@ let todos =
             ]
     }
 
-let titles = createProjection (fun (t: Todo) -> t.Id) _.Title (fun () -> todos.Value)
-let slots = createIndexProjection (fun (t: Todo) -> t.Title.ToUpper ()) (fun () -> todos.Value)
+let titles =
+    createProjection (fun (t: Todo) -> t.Id) _.Title (fun () -> todos.Value)
+
+let slots =
+    createIndexProjection (fun (t: Todo) -> t.Title.ToUpper ()) (fun () -> todos.Value)
+
 titles.Keys, slots.Get 0
 (**
 ```text
@@ -123,18 +174,34 @@ titles.Keys, slots.Get 0
 
 ## Identity
 
-`keyOf`{fsharp} determines whether an updated item keeps its row (key by stable ID) or creates a fresh row (key by `id`{fsharp} for unkeyed semantics):
+`keyOf`{fsharp} determines whether an updated item keeps its row (key by stable ID) or creates a
+fresh row (key by `id`{fsharp} for unkeyed semantics):
 
-- **Pure, structural keys.** Keys compare structurally (`HashIdentity.Structural`{fsharp}) regardless of `GraphOptions.Equality`{fsharp}, while items and row values compare under the graph's [equality policy](equality-and-timing.md). Keep `keyOf`{fsharp} a pure function of the item so passes can skip `keyOf`{fsharp} across unchanged prefix and suffix references; mutating a key field in place instead of publishing a new item can retain the old key.
-- **Unique keys.** Duplicate keys in one pass raise `InvalidOperationException`{fsharp} (also recorded on `Projection.Error`{fsharp} for scheduled passes). Validate untrusted inputs at boundaries with `Projection.ensureUniqueKeys`{fsharp}:
+- **Structural equality.** Keys compare structurally (`HashIdentity.Structural`{fsharp})
+  regardless of `GraphOptions.Equality`{fsharp}, while items and row values compare under the
+  graph's [equality policy](equality-and-timing.md).
+
+- **Key stability.** Keep `keyOf`{fsharp} a pure function of the item so passes can skip
+  `keyOf`{fsharp} across unchanged prefix and suffix references; mutating a key field in place
+  instead of publishing a new item can retain the old key.
+
+- **Unique keys.** Duplicate keys in one pass raise `InvalidOperationException`{fsharp} (also
+  recorded on `Projection.Error`{fsharp} for scheduled passes). Validate untrusted inputs at
+  boundaries with `Projection.ensureUniqueKeys`{fsharp}:
 *)
 Projection.ensureUniqueKeys (fun (t: Todo) -> t.Id) todos.Value
 (**
 ## The factory form
 
-`createProjectionWith`{fsharp} separates per-key setup from reactive row reads. The factory runs once per key, untracked, inside a child scope that lives until the key leaves: retiring a key unlinks its scope while preserving sibling order, notifies live readers, and disposes cleanups in reverse acquisition order.[^row-retire]
+`createProjectionWith`{fsharp} separates per-key setup from reactive row reads.
 
-Return a `row { ... }`{fsharp} computation expression from the factory to fuse the per-key item accessor (`unit -> 'T`{fsharp}) with external `IReactive<'A>`{fsharp} inputs into a zero-node `unit -> 'V`{fsharp} reader:
+The factory runs once per key, untracked, inside a child scope that lives until the key leaves:
+retiring a key unlinks its scope while preserving sibling order, notifies live readers, and
+disposes cleanups in reverse acquisition order.[^row-retire]
+
+Return a `row { ... }`{fsharp} computation expression from the factory to fuse the per-key item
+accessor (`unit -> 'T`{fsharp}) with external `IReactive<'A>`{fsharp} inputs into a zero-node
+`unit -> 'V`{fsharp} reader:
 *)
 let tag = signal { return "Todo" }
 let retired = ResizeArray<int>()
@@ -154,7 +221,10 @@ let badgedRows =
         (fun () -> todos.Value)
 
 let firstBadge = badgedRows.Get 1
-todos |> Signal.update (List.filter (fun t -> t.Id <> 3))
+
+todos
+|> Signal.update (List.filter (fun t -> t.Id <> 3))
+
 firstBadge, badgedRows.Keys, List.ofSeq retired
 (**
 ```text
@@ -162,7 +232,15 @@ firstBadge, badgedRows.Keys, List.ofSeq retired
 ```
 
 :::warning Factory vs reader rules
-Create owned nodes and `onCleanup`{fsharp} hooks in the factory body, never inside `createProjection`{fsharp}'s `map`{fsharp} or a `row { ... }`{fsharp} reader (which are pure and fail with `InvalidOperationException`{fsharp}). Conversely, read pending async sources inside the `row { ... }`{fsharp} reader rather than synchronously in the one-shot factory body. Note that `createProjectionOnce`{fsharp} omits row memos, so `NewValueReader`{fsharp}, `AsObservableCollection`{fsharp}, view combinators, and value aggregates raise `NotSupportedException`{fsharp} on it; use `createProjectionWith`{fsharp} when rows feed views or aggregates.
+Create owned nodes and `onCleanup`{fsharp} hooks in the factory body, never inside
+`createProjection`{fsharp}'s `map`{fsharp} or a `row { ... }`{fsharp} reader (which are pure and
+fail with `InvalidOperationException`{fsharp}). Conversely, read pending async sources inside the
+`row { ... }`{fsharp} reader rather than synchronously in the one-shot factory body.
+
+Note that `createProjectionOnce`{fsharp} omits row memos, so `NewValueReader`{fsharp},
+`AsObservableCollection`{fsharp}, view combinators, and value aggregates raise
+`NotSupportedException`{fsharp} on it; use `createProjectionWith`{fsharp} when rows feed views or
+aggregates.
 :::
 
 ## Reading a projection
@@ -188,7 +266,9 @@ let leadTitle =
             return first
     }
 
-let safeRow2 = memo { let! reading = tryRead (Projection.tryAt 2 titles) in return reading }
+let safeRow2 =
+    memo { let! reading = tryRead (Projection.tryAt 2 titles) in return reading }
+
 let uiList = titles.AsObservableCollection ()
 
 titleCount.Value, leadTitle.Value, titles.TryGet 99, safeRow2.Value, List.ofSeq uiList
@@ -197,13 +277,25 @@ titleCount.Value, leadTitle.Value, titles.TryGet 99, safeRow2.Value, List.ofSeq 
 (2, "Write the guide", ValueNone, Ready (ValueSome "Review it"), ["Write the guide"; "Review it"])
 ```
 
-A projection with no observers is lazy; once observed, upstream writes schedule passes ahead of woken effects.[^pass-before-effect]
+A projection with no observers is lazy; once observed, upstream writes schedule passes ahead of
+woken effects.[^pass-before-effect]
 
 ## Reading changes
 
-`NewKeyReader ()`{fsharp} returns a scope-owned `ProjectionReader<'K>`{fsharp} whose `Read ()`{fsharp} reports coalesced membership and order changes (`Added`{fsharp}, `Removed`{fsharp}, `Replaced`{fsharp}) in $O(\Delta)$ time.[^key-coalesce] `NewValueReader ()`{fsharp} adds `KeyChange.Changed`{fsharp} for unequal settled row values, with membership changes taking precedence over `Changed`{fsharp}.[^membership-precedes]
+`NewKeyReader ()`{fsharp} returns a scope-owned `ProjectionReader<'K>`{fsharp} whose
+`Read ()`{fsharp} reports coalesced membership and order changes (`Added`{fsharp},
+`Removed`{fsharp}, `Replaced`{fsharp}) in $O(\Delta)$ time.[^key-coalesce]
 
-The first read, projection disposal, or exceeding `max(64, N)` unread changes reports `IsReset = true`{fsharp} with empty `Changes`{fsharp} — rebuild from `delta.Keys`{fsharp}.[^reader-cap] Otherwise `delta.Positional`{fsharp} lazily computes `RemoveAt`{fsharp}, `InsertAt`{fsharp}, and `Move`{fsharp} edits via $O(N)$ prefix/suffix framing plus $O(M \log M)$ LIS over the changed middle window.[^positional-frame]
+`NewValueReader ()`{fsharp} adds `KeyChange.Changed`{fsharp} for unequal settled row values, with
+membership changes taking precedence over `Changed`{fsharp}.[^membership-precedes]
+
+The first read, projection disposal, or exceeding `max(64, N)` unread changes reports
+`IsReset = true`{fsharp} with empty `Changes`{fsharp} — rebuild from
+`delta.Keys`{fsharp}.[^reader-cap]
+
+Otherwise `delta.Positional`{fsharp} lazily computes `RemoveAt`{fsharp}, `InsertAt`{fsharp}, and
+`Move`{fsharp} edits via $O(N)$ prefix/suffix framing plus $O(M \log M)$ LIS over the changed
+middle window.[^positional-frame]
 *)
 let keyReader = titles.NewKeyReader ()
 let valueReader = titles.NewValueReader ()
@@ -220,10 +312,13 @@ let keyDelta = keyReader.Read ()
 let valueDelta = valueReader.Read ()
 
 let sortChanges (d: ProjectionDelta<int>) =
-    [ for c in d.Changes -> c.Key, c.Value ] |> List.sortBy fst
+    [ for c in d.Changes -> c.Key, c.Value ]
+    |> List.sortBy fst
 
 let seenVersion = titles.KeysVersion
-todos |> Signal.update (fun xs -> xs @ [ { Id = 6; Title = "Celebrate" } ])
+
+todos
+|> Signal.update (fun xs -> xs @ [ { Id = 6; Title = "Celebrate" } ])
 
 sortChanges keyDelta, sortChanges valueDelta, titles.ChangedSince seenVersion
 (**
@@ -231,7 +326,12 @@ sortChanges keyDelta, sortChanges valueDelta, titles.ChangedSince seenVersion
 ([(1, Removed); (5, Added)], [(1, Removed); (2, Changed); (5, Added)], ValueSome struct (2, 1, 2))
 ```
 
-`KeysVersion`{fsharp} and `ChangedSince version`{fsharp} expose the single changed index window `ValueSome struct (start, previousEnd, end)`{fsharp} in $O(1)$ after a pass (`ValueNone`{fsharp} if more than one pass intervened). For measured instruction counts across commits, see [Benchmarks → Projections](../benchmarks/projections.md).
+`KeysVersion`{fsharp} and `ChangedSince version`{fsharp} expose the single changed index window
+`ValueSome struct (start, previousEnd, end)`{fsharp} in $O(1)$ after a pass (`ValueNone`{fsharp}
+if more than one pass intervened).
+
+For measured instruction counts across commits, see
+[Benchmarks → Projections](../benchmarks/projections.md).
 
 [^row-retire]: [`unlink_active_removes_child`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#unlink_active_removes_child), [`owner_links_active_mid_unlink_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Collections.html#owner_links_active_mid_unlink_spec), [`notify_removed_wakes_observers`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#notify_removed_wakes_observers), [`dispose_reverse_order`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#dispose_reverse_order).
 [^pass-before-effect]: [`pass_runs_before_effect`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#pass_runs_before_effect), [`run_passes_returns_clean`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#run_passes_returns_clean).

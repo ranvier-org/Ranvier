@@ -3,9 +3,13 @@ title: Memo tables
 description: Bounded per-key reactive memoization with O(1) weighted LRU eviction, stamp cutoff, and passive disposal.
 ---
 
-A `Memo<'T>`{fsharp} retains its last computed value even after disposal.[^disposed-memo] When deriving heavy payloads — syntax trees, rendered buffers, query plans, or layout frames — across a large or open key space `'K`{fsharp}, retaining every value forever grows memory without bound.
+A `Memo<'T>`{fsharp} retains its last computed value even after disposal.[^disposed-memo] When
+deriving heavy payloads — syntax trees, rendered buffers, query plans, or layout frames — across a
+large or open key space `'K`{fsharp}, retaining every value forever grows memory without bound.
 
-`MemoTable<'K, 'V>`{fsharp} memoizes a pure derivation `'K -> 'V`{fsharp} under an $O(1)$ intrusive LRU budget while keeping reactive dependency edges and downstream observer wiring live across payload eviction[^memotable-inv]:
+`MemoTable<'K, 'V>`{fsharp} memoizes a pure derivation `'K -> 'V`{fsharp} under an $O(1)$
+intrusive LRU budget while keeping reactive dependency edges and downstream observer wiring live
+across payload eviction[^memotable-inv]:
 
 ```fsharp
 open Ranvier
@@ -23,7 +27,11 @@ let parseTable (revision: Signal<int>) (loadSource: string -> int -> ParsedDoc) 
     }
 ```
 
-Choose the read surface that matches whether a missing key should allocate a slot or throw on `Pending`{fsharp} / `Failed`{fsharp}:
+The example binds the table key alongside the reactive `revision`{fsharp} input. See
+[The graph — Graph inference](graph.md#graph-inference) for how reactive inputs determine a graph.
+
+Choose the read surface that matches whether a missing key should allocate a slot or throw on
+`Pending`{fsharp} / `Failed`{fsharp}:
 
 | Method / pipe | CE descriptor | Missing key | Unready key |
 | --- | --- | --- | --- |
@@ -33,14 +41,19 @@ Choose the read surface that matches whether a missing key should allocate a slo
 
 ## Two cutoff tiers: stamps vs value comparers
 
-When an entry's payload is evicted to stay within `MaxWeight`{fsharp}, its lightweight reactive slot remains wired into the graph. How an evicted slot answers a subsequent upstream write depends on its cutoff tier:
+When an entry's payload is evicted to stay within `MaxWeight`{fsharp}, its lightweight reactive
+slot remains wired into the graph. How an evicted slot answers a subsequent upstream write depends
+on its cutoff tier:
 
 | Tier / CE header | Retained on eviction | Downstream cutoff after eviction |
 | --- | --- | --- |
 | `stamp stampOf`{fsharp} (`MemoTable.CreateByStamp*`{fsharp}, optional `stampComparer cmp`{fsharp}) | Lightweight `'Stamp`{fsharp} (`8`–`32 B`, e.g. content hash or length) | **Exact**: recomputes `'Stamp`{fsharp} and suppresses downstream observer runs whenever the stamp compares equal.[^evicted-cutoff] |
 | Default or `comparer cmp`{fsharp} (`MemoTable.Create*`{fsharp}) | `0` payload bytes | **Resident-exact, evicted-conservative**: cuts off equal outputs while resident; evicted slots conservatively wake downstream readers on upstream change. |
 
-Step through the timeline below: loading `"b"`{fsharp} and `"c"`{fsharp} into a `2`-entry table evicts `"a"`{fsharp} into its dashed stamp-retained state (`⌗7` for `"a:alpha"`{fsharp}). Writing `"bravo"`{fsharp} (same length `7`{fsharp}) verifies `"a"`{fsharp}'s stamp and cuts off the downstream effect without re-running it:
+Step through the timeline below: loading `"b"`{fsharp} and `"c"`{fsharp} into a `2`-entry table
+evicts `"a"`{fsharp} into its dashed stamp-retained state (`⌗7` for `"a:alpha"`{fsharp}). Writing
+`"bravo"`{fsharp} (same length `7`{fsharp}) verifies `"a"`{fsharp}'s stamp and cuts off the
+downstream effect without re-running it:
 
 ```fsharp map timeline
 let suffix = signal { return "alpha" }
@@ -74,7 +87,9 @@ controls [
 
 ## Entry budgets, weighted budgets and oversized values
 
-Bound resident memory by entry count (`maxEntries n`{fsharp}, weight `1L`{fsharp} each) or byte/cost weight (`maxWeight budget weigh`{fsharp}), and optionally cap unobserved skeleton slots with `maxDormant n`{fsharp}:
+Bound resident memory by entry count (`maxEntries n`{fsharp}, weight `1L`{fsharp} each) or
+byte/cost weight (`maxWeight budget weigh`{fsharp}), and optionally cap unobserved skeleton slots
+with `maxDormant n`{fsharp}:
 
 ```fsharp
 let frameCache (scale: Signal<float>) (render: int -> float -> byte array) =
@@ -87,15 +102,36 @@ let frameCache (scale: Signal<float>) (render: int -> float -> byte array) =
     }
 ```
 
-- **Clean refill:** reading an evicted clean slot reconstructs `'V`{fsharp} without perturbing observer announcements or reactive run counts.[^refill-clean]
-- **Stack pinning:** active keys stay pinned across nested `Get`{fsharp} / `TryRead`{fsharp} calls so inner lookups cannot evict an active caller's slot.[^get-pin]
-- **Oversized values & dormant retirement:** values with `weigh v > MaxWeight`{fsharp} (or `maxEntries 0`{fsharp}) return directly without evicting warm entries (retaining `'Stamp`{fsharp} when stamped; negative weights clamp to `0L`{fsharp}).[^weigh-clamp] Unobserved slots (`ObserverCount = 0`{fsharp}) beyond `maxDormant`{fsharp} detach upstream edges passively.[^retire-dormant] Call `table.Evict key`{fsharp} or `table.Trim ()`{fsharp} for explicit eviction, and `table.Dispose ()`{fsharp} (or enclosing `Owner`{fsharp} teardown) for passive disposal.[^passive-dispose]
+- **Clean refill:** reading an evicted clean slot reconstructs `'V`{fsharp} without perturbing
+  observer announcements or reactive run counts.[^refill-clean]
 
-`MemoTable`{fsharp} bodies run in `ScopeMode.Pure`{fsharp},[^body-pure] while calling `table.Get`{fsharp} from inside another pure `memo`{fsharp} is always safe because lazy slots attach to the table's internal scope.[^pure-caller]
+- **Stack pinning:** active keys stay pinned across nested `Get`{fsharp} / `TryRead`{fsharp} calls
+  so inner lookups cannot evict an active caller's slot.[^get-pin]
+
+- **Oversized values:** when `weigh v > MaxWeight`{fsharp} or `maxEntries 0`{fsharp} applies, the
+  table returns the value directly and keeps warm entries resident. A stamped slot retains its
+  `'Stamp`{fsharp}. Negative weights clamp to `0L`{fsharp}.[^weigh-clamp]
+
+- **Dormant slots:** unobserved slots (`ObserverCount = 0`{fsharp}) beyond `maxDormant`{fsharp}
+  detach their upstream edges passively.[^retire-dormant]
+
+- **Explicit eviction:** call `table.Evict key`{fsharp} or `table.Trim ()`{fsharp}.
+
+- **Passive disposal:** call `table.Dispose ()`{fsharp} or dispose the enclosing
+  [owner](lifetimes.md).[^passive-dispose]
+
+`MemoTable`{fsharp} bodies run in `ScopeMode.Pure`{fsharp},[^body-pure] while calling
+`table.Get`{fsharp} from inside another pure `memo`{fsharp} is always safe because lazy slots
+attach to the table's internal scope.[^pure-caller]
 
 ## Cycle detection and recovery
 
-Keys that depend on other keys dynamically (such as spreadsheet formulas or module imports) raise `CycleDetectedException`{fsharp} on re-entry by default, or recover cleanly via `onCycle`{fsharp} untracked without poisoning outer keys.[^cycle-recover] Bind recursive lookups in Phase 1 with `for`{fsharp} + `let! v = MemoTable.at dep table`{fsharp} so every dynamic cell edge is tracked (avoiding `RAN016` untracked Phase-2 reads):
+Keys that depend on other keys dynamically (such as spreadsheet formulas or module imports) raise
+`CycleDetectedException`{fsharp} on re-entry by default, or recover cleanly via `onCycle`{fsharp}
+untracked without poisoning outer keys.[^cycle-recover]
+
+Bind recursive lookups in Phase 1 with `for`{fsharp} + `let! v = MemoTable.at dep table`{fsharp}
+so every dynamic cell edge is tracked (avoiding `RAN016` untracked Phase-2 reads):
 
 ```fsharp
 let evalCell (formulas: Map<string, Signal<string list>>) =
@@ -126,11 +162,20 @@ let evalCell (formulas: Map<string, Signal<string list>>) =
 | Evicted `stamp`{fsharp} check on upstream write | $O(\text{compute} + \text{deps})$ | `0` downstream observer runs when `'Stamp`{fsharp} is equal |
 | `Evict key`{fsharp} / `Trim ()`{fsharp} / passive `Dispose ()`{fsharp} | $O(1)$ evict; $O(\text{slots})$ trim or passive teardown | Releases all cached `'V`{fsharp} and `'Stamp`{fsharp} payloads |
 
-See [Benchmarks → Memos](../benchmarks/memos.md) for `memotable-hit`, `memotable-evict-cutoff`, and `memotable-churn` instruction counts.
+See [Benchmarks → Memos](../benchmarks/memos.md) for `memotable-hit`, `memotable-evict-cutoff`,
+and `memotable-churn` instruction counts.
 
 ## Multi-core incremental demand graphs (Ranvier.Dag)
 
-`MemoTable<'K, 'V>`{fsharp} runs inside a single-owner `Ranvier.Graph`{fsharp}, tracking live `Signal<'T>`{fsharp} and `Memo<'T>`{fsharp} reads with `Pending`{fsharp}/`Failed`{fsharp} propagation on both .NET and Fable. When your workload is a **multi-core, pull-only demand pipeline** (compiler frontends, static analyzers, or build graphs) evaluating rules in parallel via `Fork`{fsharp}/`Join`{fsharp} with 128-bit content-hash firewalls, pair [`Ranvier.Dag`](https://github.com/ranvier-org/Ranvier.Dag) with a UI-thread `Ranvier.Graph`{fsharp} via `Graph.Dispatch`{fsharp} (see [Streams and threading](streams-and-threading.md#multi-graph-and-parallel-topologies)).
+`MemoTable<'K, 'V>`{fsharp} runs inside a single-owner `Ranvier.Graph`{fsharp}, tracking live
+`Signal<'T>`{fsharp} and `Memo<'T>`{fsharp} reads with `Pending`{fsharp}/`Failed`{fsharp}
+propagation on both .NET and Fable.
+
+For a **multi-core, pull-only demand pipeline** (compiler frontends, static analyzers, or build
+graphs) that evaluates rules in parallel via `Fork`{fsharp}/`Join`{fsharp} with 128-bit
+content-hash firewalls, use [`Ranvier.Dag`](https://github.com/ranvier-org/Ranvier.Dag) for the
+pipeline. Publish results to a UI-thread `Ranvier.Graph`{fsharp} via `Graph.Dispatch`{fsharp} (see
+[Streams and threading](streams-and-threading.md#multi-graph-and-parallel-topologies)).
 
 [^disposed-memo]: [`disposed_memo_answers`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#disposed_memo_answers).
 [^memotable-inv]: [`memotable_inv_preserved`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.MemoTable.html#memotable_inv_preserved).

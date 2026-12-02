@@ -3,7 +3,9 @@ title: Editable values, drafts and forms
 description: Choose single-value and async primitives, buffer local edits, and validate multi-field forms.
 ---
 
-Forms and interactive editors mix owned inputs, optimistic overrides, derived validation, and async state. Start with the primitive whose write capability, lifetime, and upstream-refresh rule match each value.
+Forms and interactive editors mix owned inputs, optimistic overrides, derived validation, and
+async state. Start with the primitive whose write capability, lifetime, and upstream-refresh rule
+match each value.
 
 ## Choosing a single-value or async primitive
 
@@ -21,11 +23,17 @@ Forms and interactive editors mix owned inputs, optimistic overrides, derived va
 | `Boundary<'T>`{fsharp} | `boundary`{fsharp} / `createBoundary`{fsharp} | Owns body scope; output cutoff | Catches `Pending`{fsharp} and/or `Failed`{fsharp} reads into displayable `Ready`{fsharp} values (optionally retaining `last`{fsharp} via `'T voption`{fsharp}). |
 | `Timed<'T>`{fsharp} | `debounced`{fsharp} / `throttled`{fsharp} | $O(1)$ capture; $\le 1$ timer (`0` for `throttledFirst`{fsharp}) | Timed admission gate ahead of expensive memos, effects, or async flights (see [Equality, buffers and timing](equality-and-timing.md)). |
 
-For shared key-indexed remote caches with lease retention and mutation invalidation, see [`Ranvier.Query`](queries.md); for open-key bounded caches, see [Memo tables](memo-tables.md).
+For shared key-indexed remote caches with lease retention and mutation invalidation, see
+[`Ranvier.Query`](queries.md); for open-key bounded caches, see [Memo tables](memo-tables.md).
 
 ## Editable values
 
-An `Editable<'T>`{fsharp} built with `editable`{fsharp} (or `createEditable`{fsharp}, C# `Reactive.Editable`{fsharp}) derives its initial value from upstream sources, accepts local assignments via `field.Value <- v`{fsharp}, and **drops its local edit** whenever the seed publishes an unequal value under the graph's equality policy (matching Solid 2's writable memo semantics).
+An `Editable<'T>`{fsharp} built with `editable`{fsharp} (or `createEditable`{fsharp}, C#
+`Reactive.Editable`{fsharp}) derives its initial value from upstream sources. Assign a local value
+with `field.Value <- v`{fsharp}.
+
+The field **drops its local edit** when the seed publishes an unequal value under the graph's
+equality policy (matching Solid 2's writable memo semantics).
 
 | Member / descriptor | Behavior |
 | --- | --- |
@@ -35,17 +43,29 @@ An `Editable<'T>`{fsharp} built with `editable`{fsharp} (or `createEditable`{fsh
 | `field.Reset ()`{fsharp} | Clears the local edit and reveals `Upstream`{fsharp}. |
 | `TryValue`{fsharp}, `Peek`{fsharp}, `Status`{fsharp} | Non-throwing `Reading<'T>`{fsharp}, untracked read, and `Status`{fsharp} flags. |
 
-Bind `let! prev = editable.previous`{fsharp} (`'T voption`{fsharp}) or `editable.previousOr seed`{fsharp} when the seed needs its own prior publication.
+Bind `let! prev = editable.previous`{fsharp} (`'T voption`{fsharp}) or
+`editable.previousOr seed`{fsharp} when the seed needs its own prior publication.
 
 :::warning Reference-type seeds under `JsIdentityPolicy`
-Under the default `JsIdentityPolicy`{fsharp}, returning a freshly allocated record on every run looks like a new value and drops local edits. Project a primitive/string field per `editable`{fsharp}, return `prev`{fsharp} when fields match, or configure equality (see [Equality, buffers and timing](equality-and-timing.md)).
+Under the default `JsIdentityPolicy`{fsharp}, returning a freshly allocated record on every run
+looks like a new value and drops local edits. Project a primitive/string field per
+`editable`{fsharp}, return `prev`{fsharp} when fields match, or configure equality (see
+[Equality, buffers and timing](equality-and-timing.md)).
 :::
 
 ## Drafts
 
-`draft`{fsharp} (or `createDraft`{fsharp}, C# `Reactive.Draft`{fsharp}) returns an `Editable<'T>`{fsharp} whose local edit **survives upstream reloads**, `Pending`{fsharp} refreshes, and `Failed`{fsharp} seeds until `Reset ()`{fsharp} is called. While edited, `field.Upstream`{fsharp} still tracks the latest server value so the UI can surface a reload banner without overwriting user input (`draft.previous`{fsharp} and `draft.previousOr seed`{fsharp} track the seed's own history).
+`draft`{fsharp} (or `createDraft`{fsharp}, C# `Reactive.Draft`{fsharp}) returns an
+`Editable<'T>`{fsharp} whose local edit **survives upstream reloads**, `Pending`{fsharp}
+refreshes, and `Failed`{fsharp} seeds until `Reset ()`{fsharp} is called.
 
-Edit both fields to `"Grace"`{fsharp}, then push `"Katherine"`{fsharp} to `savedName`{fsharp}: `quickEdit`{fsharp} adopts `"Katherine"`{fsharp}, while `formDraft`{fsharp} preserves `"Grace"`{fsharp} until **Reset draft**.
+While edited, `field.Upstream`{fsharp} still tracks the latest server value so the UI can surface
+a reload banner without overwriting user input. The `draft.previous`{fsharp} and
+`draft.previousOr seed`{fsharp} tokens track the seed's own history.
+
+Edit both fields to `"Grace"`{fsharp}, then push `"Katherine"`{fsharp} to `savedName`{fsharp}:
+`quickEdit`{fsharp} adopts `"Katherine"`{fsharp}, while `formDraft`{fsharp} preserves
+`"Grace"`{fsharp} until **Reset draft**.
 
 ```fsharp map timeline
 let savedName = signal { return "Ada" }
@@ -92,7 +112,12 @@ controls [
 
 ## Form validation
 
-Represent a form as a record of per-field `draft`{fsharp}s (or `signal`{fsharp}s for purely local forms) rather than one whole-record signal: typing in `Name`{fsharp} wakes only `Name`{fsharp}'s readers and validator without copying the record or running unrelated field selectors. Wrap multi-field resets and commits in `batched { ... }`{fsharp} so downstream observers flush once:
+Represent a form as a record of per-field `draft`{fsharp}s (or `signal`{fsharp}s for purely local
+forms) rather than one whole-record signal. Typing in `Name`{fsharp} wakes only `Name`{fsharp}'s
+readers and validator without copying the record or running unrelated field selectors.
+
+Wrap multi-field resets and commits in `batched { ... }`{fsharp} so downstream observers flush
+once:
 
 ```fsharp
 open Ranvier

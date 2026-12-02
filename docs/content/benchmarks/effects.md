@@ -3,7 +3,12 @@ title: Effects
 order: 4
 ---
 
-Scheduled `Effect`{fsharp} flushes, split Phase-1 `createEffectOn`{fsharp} cutoffs, dynamic branch switching, `Mvu`{fsharp} vs per-field signals, and `Editable<'T>`{fsharp} form fields — derived live from recorded CI commits ([chart & measure guide](counters.md#interactive-chart-controls)):
+The charts measure scheduled `Effect`{fsharp} flushes, split Phase-1 `createEffectOn`{fsharp}
+cutoffs, and dynamic branch switching. Application scenarios compare `Mvu`{fsharp} with per-field
+signals and measure `Editable<'T>`{fsharp} form fields.
+
+Explore the recorded CI commits using the
+[chart & measure guide](counters.md#interactive-chart-controls).
 
 <div data-perf-tabs data-perf-data="effects"><p role="status">Loading recorded measurements…</p></div>
 <link rel="stylesheet" href="/Ranvier/benchmarks/perf-charts.css">
@@ -22,7 +27,9 @@ Scheduled `Effect`{fsharp} flushes, split Phase-1 `createEffectOn`{fsharp} cutof
 
 ## Local BenchmarkDotNet classes
 
-For single-source fan-out (`EffectBenchmarks`), 8–256 field scaling (`FieldWriteBenchmarks`), `EditableBenchmarks`, and one-source `bindSignal`{fsharp} / `bindMemo`{fsharp} vs `Effect`{fsharp} comparisons (`BindingLifecycleBenchmarks`, `BindingUpdateBenchmarks`), run:
+For single-source fan-out (`EffectBenchmarks`), 8–256 field scaling (`FieldWriteBenchmarks`),
+`EditableBenchmarks`, and one-source `bindSignal`{fsharp} / `bindMemo`{fsharp} vs `Effect`{fsharp}
+comparisons (`BindingLifecycleBenchmarks`, `BindingUpdateBenchmarks`), run:
 
 ```shell
 dotnet run --project bench/Ranvier.Benchmarks -c Release -- --anyCategories Effect,Model,Editable,Binding

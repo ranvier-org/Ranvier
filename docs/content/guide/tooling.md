@@ -4,7 +4,8 @@ order: 6
 description: Running the declaration-incremental ranvierautocomplete LSP with Ionide, static Ranvier graph analysis, Ranvier.Analyzers, and rfs.
 ---
 
-Three static tools inspect F# and Ranvier code before it runs — complementing runtime [tracing and journaling](tracing-and-journal.md) and interactive [signal maps](signal-maps.md):
+Three static tools inspect F# and Ranvier code before it runs — complementing runtime
+[tracing and journaling](tracing-and-journal.md) and interactive [signal maps](signal-maps.md):
 
 | Tool | Package / CLI | Where it runs | What it provides |
 | --- | --- | --- | --- |
@@ -14,22 +15,36 @@ Three static tools inspect F# and Ranvier code before it runs — complementing 
 
 ## `Ranvier.AutoComplete` with Ionide
 
-`ranvierautocomplete` is a drop-in stdio replacement for `fsautocomplete` built on `Ranvier` itself and `fickle-fsharp` (`FSharp.Compiler.Service`). Instead of re-checking entire files and retaining compiler `TcState` graphs across open tabs, it models F# declarations, signatures, and `ProjectReference` edges as a demand-driven `Ranvier` graph:
+`ranvierautocomplete` is a drop-in stdio replacement for `fsautocomplete` built on `Ranvier`
+itself and `fickle-fsharp` (`FSharp.Compiler.Service`).
 
-- **Declaration-level cutoff:** editing inside a function body re-checks only that declaration (~`1.7–12.6` declarations per edit) and cuts off downstream files when the inferred signature is unchanged.
-- **Zero compiler retention at rest:** hovers, classifications, diagnostics, and symbol uses are projected into compact immutable records (`0` `FSharpCheckFileResults` retained on the heap).
-- **Live cross-project propagation:** unsaved buffer edits propagate across `ProjectReference` boundaries in memory without rebuilding DLLs on disk.
+Instead of re-checking entire files and retaining compiler `TcState` graphs across open tabs, it
+models F# declarations, signatures, and `ProjectReference` edges as a demand-driven `Ranvier`
+graph:
+
+- **Declaration-level cutoff:** editing inside a function body re-checks only that declaration
+  (~`1.7–12.6` declarations per edit) and cuts off downstream files when the inferred signature is
+  unchanged.
+
+- **Zero compiler retention at rest:** hovers, classifications, diagnostics, and symbol uses are
+  projected into compact immutable records (`0` `FSharpCheckFileResults` retained on the heap).
+
+- **Live cross-project propagation:** unsaved buffer edits propagate across `ProjectReference`
+  boundaries in memory without rebuilding DLLs on disk.
 
 ### Installing and connecting to Ionide
 
-Requires the **.NET 10 SDK** (plus `fantomas` on `PATH` or in `.config/dotnet-tools.json` for document formatting):
+Requires the **.NET 10 SDK** (plus `fantomas` on `PATH` or in `.config/dotnet-tools.json` for
+document formatting):
 
 ```bash
 dotnet tool install -g Ranvier.AutoComplete
 ranvierautocomplete --version
 ```
 
-Point Ionide's `FSharp.fsac.netCoreDllPath` at `ranvierautocomplete.dll` (from a portable release bundle or the global `.NET` tool store), enable semantic highlighting, and run **`F#: Restart Language Server`** (or **`Developer: Reload Window`**):
+Point Ionide's `FSharp.fsac.netCoreDllPath` at `ranvierautocomplete.dll` (from a portable release
+bundle or the global `.NET` tool store), enable semantic highlighting, and run
+**`F#: Restart Language Server`** (or **`Developer: Reload Window`**):
 
 ::::tabs
 :::tab VS Code (Ionide settings.json)
@@ -71,13 +86,20 @@ vim.lsp.enable('fsautocomplete')
 
 ## Static Ranvier graph analysis (`FSharp.ranvierAnalysis`)
 
-In projects referencing `Ranvier.dll`, `ranvierautocomplete` can extract your reactive graph directly from the compiler's typed F# AST without executing user code. It is **off by default** (zero background threads or memory when disabled) and updates 500 ms after edits pause when enabled via `"FSharp.ranvierAnalysis": true` (or `--ranvier-analysis`):
+In projects referencing `Ranvier.dll`, `ranvierautocomplete` can extract your reactive graph
+directly from the compiler's typed F# AST without executing user code.
+
+It is **off by default** (zero background threads or memory when disabled) and updates 500 ms
+after edits pause when enabled via `"FSharp.ranvierAnalysis": true` (or `--ranvier-analysis`):
 
 ![Ionide running ranvierautocomplete with RanvierAnalysis wake CodeLenses, write inlay hints, and RVR002/RVR003 diagnostics](/Ranvier/img/tooling/ionide-ranvier-analysis.png)
 
 ### What the static graph surfaces
 
-The analyzer models `Signal`{fsharp}, `SignalPort`{fsharp} (`Post`{fsharp}, `Signal.post`{fsharp}), `Memo`{fsharp}, `MemoTable`{fsharp} (`memoTable { ... }`{fsharp}), `Effect`{fsharp}, `bridge`{fsharp}, `bindSignalTo`{fsharp} / `bindMemoTo`{fsharp}, record/class fields holding signals or ports, and `Ranvier.View` template bindings:
+The analyzer models `Signal`{fsharp}, `SignalPort`{fsharp} (`Post`{fsharp},
+`Signal.post`{fsharp}), `Memo`{fsharp}, `MemoTable`{fsharp} (`memoTable { ... }`{fsharp}),
+`Effect`{fsharp}, `bridge`{fsharp}, `bindSignalTo`{fsharp} / `bindMemoTo`{fsharp}, record/class
+fields holding signals or ports, and `Ranvier.View` template bindings:
 
 | Surface | Default | Example & behaviour |
 | --- | --- | --- |
@@ -91,11 +113,15 @@ The analyzer models `Signal`{fsharp}, `SignalPort`{fsharp} (`Post`{fsharp}, `Sig
 
 ### Configuring `FSharp.ranvierHints`, hold, and toggle modes
 
-Leaving `bindings` and `fields` on `"hold"` keeps editors clean while editing and reveals full signal-flow provenance on demand when holding a chord (`ranvier.hold`) or toggling (`ranvier.toggle`):
+Leaving `bindings` and `fields` on `"hold"` keeps editors clean while editing and reveals full
+signal-flow provenance on demand when holding a chord (`ranvier.hold`) or toggling
+(`ranvier.toggle`):
 
 ![VS Code split view showing Ionide RanvierHints configuration alongside CartView.fs with Alt+B hold hints and OKLCH colour swatch](/Ranvier/img/tooling/ionide-ranvier-hints-hold.png)
 
-Each key in `"FSharp.ranvierHints"` accepts `"off"`, `"on"`, `"hold"`, or `"toggle"` (`"everything"` expands all four surfaces in full without `+N more` truncation and explains every `+ unknown` boundary):
+Each key in `"FSharp.ranvierHints"` accepts `"off"`, `"on"`, `"hold"`, or `"toggle"`
+(`"everything"` expands all four surfaces in full without `+N more` truncation and explains every
+`+ unknown` boundary):
 
 ::::tabs
 :::tab .vscode/settings.json
@@ -137,19 +163,44 @@ Each key in `"FSharp.ranvierHints"` accepts `"off"`, `"on"`, `"hold"`, or `"togg
 ::::
 
 :::note Static scope & `+ unknown` boundaries
-- **Open boundaries:** when a signal or record escapes into unannotated external code or generic `#ISignalTarget`{fsharp} interfaces, hints append `+ unknown` rather than issuing false `RVR003` warnings.
-- **Single-graph & thread model:** static hints model nodes as sharing one `Graph`{fsharp} (bridges report `after the current update` even across separate runtime graphs, and `SignalPort.Post`{fsharp} never triggers `RVR002` because off-thread posts coalesce in the target graph's inbox). Timed builders (`debounce`{fsharp}, `throttle*`{fsharp}) report `+ unknown`.
-- **Hold keybinding tip:** bind `ranvier.hold` to a repeating key chord (such as `alt+b`, avoiding `ctrl+alt` if VS Code's `editor.inlayHints.enabled` uses `onUnlessPressed`), and set `"[fsharp]": { "editor.inlayHints.maximumLength": 0 }` so VS Code does not truncate multi-site hints at 43 characters.
+- **Open boundaries:** when a signal or record escapes into unannotated external code or generic
+  `#ISignalTarget`{fsharp} interfaces, hints append `+ unknown` rather than issuing false `RVR003`
+  warnings.
+
+- **Graph inference:** static hints model nodes as sharing one `Graph`{fsharp}. Bridges report
+  `after the current update` even across separate runtime graphs.
+
+- **Off-thread writes:** `SignalPort.Post`{fsharp} never triggers `RVR002` because off-thread
+  posts coalesce in the target graph's inbox.
+
+- **Timed builders:** `debounce`{fsharp} and `throttle*`{fsharp} report `+ unknown`.
+
+- **Keyboard shortcut:** bind `ranvier.hold` to a repeating key chord (such as `alt+b`, avoiding
+  `ctrl+alt` if VS Code's `editor.inlayHints.enabled` uses `onUnlessPressed`).
+
+- **Hint length:** set `"[fsharp]": { "editor.inlayHints.maximumLength": 0 }` so VS Code does not
+  truncate multi-site hints at 43 characters.
 :::
 
 ### Parse-tree colour swatches & traced LSP packages
 
-- **Colour swatches (`FSharp.colors.*`):** `ranvierautocomplete` renders editable VS Code colour swatches from the parse tree (even before project load completes) across CSS hex strings, `0xrrggbb` literals, `{ R; G; B }` records, tuples, and named `HSL`, `HSV`/`HSB`, `Lab`, `LCH`/`HCL`, `OKLab`, `OKLCH`, and `CMYK` bindings — writing edits back in the literal's original colour space and scale.
-- **Embeddable `.Traced` checker & server:** library consumers embedding `Ranvier.FSharp.Checker$(RanvierSuffix)` or `Ranvier.FSharp.Server$(RanvierSuffix)` can switch to `.Traced` builds using the same `$(RanvierSuffix)` MSBuild property as core `Ranvier` to unlock live `rfs/why` causal declaration queries.
+- **Colour swatches (`FSharp.colors.*`):** `ranvierautocomplete` renders editable VS Code colour
+  swatches from the parse tree (even before project load completes) across CSS hex strings,
+  `0xrrggbb` literals, `{ R; G; B }` records, tuples, and named `HSL`, `HSV`/`HSB`, `Lab`,
+  `LCH`/`HCL`, `OKLab`, `OKLCH`, and `CMYK` bindings — writing edits back in the literal's
+  original colour space and scale.
+
+- **Embeddable `.Traced` checker & server:** library consumers embedding
+  `Ranvier.FSharp.Checker$(RanvierSuffix)` or `Ranvier.FSharp.Server$(RanvierSuffix)` can switch
+  to `.Traced` builds using the same `$(RanvierSuffix)` MSBuild property as core `Ranvier` to
+  unlock live `rfs/why` causal declaration queries.
 
 ## Compile-time `Ranvier.Analyzers` (`RAN001`–`RAN016`)
 
-`Ranvier.Analyzers` (shipped from [`ranvier-org/Ranvier.View`](https://ranvier-org.github.io/Ranvier.View/analyzers/)) runs over the typed F# AST via `fsharp-analyzers` in CI or MSBuild (`-p:RanvierAnalyze=true`) to enforce reactive invariants as build errors or warnings:
+`Ranvier.Analyzers` (shipped from
+[`ranvier-org/Ranvier.View`](https://ranvier-org.github.io/Ranvier.View/analyzers/)) runs over the
+typed F# AST via `fsharp-analyzers` in CI or MSBuild (`-p:RanvierAnalyze=true`) to enforce
+reactive invariants as build errors or warnings:
 
 | Rule family | What it catches |
 | --- | --- |
@@ -165,7 +216,10 @@ dotnet fsi --exec build.fsx -- analyze --group library --build
 
 ## CLI and coding-agent daemon (`rfs`)
 
-`Ranvier.FSharp.Agent` (`dotnet tool install -g Ranvier.FSharp.Agent`) runs the same declaration-incremental `Ranvier` compiler graph in a shared background daemon per workspace — giving terminal users and AI coding agents sub-second type-checking without repeated `dotnet build` loops:
+`Ranvier.FSharp.Agent` (`dotnet tool install -g Ranvier.FSharp.Agent`) runs the same
+declaration-incremental `Ranvier` compiler graph in a shared background daemon per workspace —
+giving terminal users and AI coding agents sub-second type-checking without repeated
+`dotnet build` loops:
 
 | Command | Purpose |
 | --- | --- |

@@ -1,66 +1,80 @@
 ---
 title: Lifetimes
-description: Graph activation, hierarchical owner scopes, LIFO cleanups, and deterministic disposal.
+description: Hierarchical Owner scopes, child roots, LIFO cleanups, and deterministic disposal.
 ---
 
-Every reactive node belongs to a `Graph`{fsharp} (`new Graph ()`{fsharp} or `new Graph options`{fsharp}). Disposing a graph (`use graph = new Graph ()`{fsharp}) tears down its `Root`{fsharp} owner, detaches all dependency edges, and cancels running flights and streams in $O(\text{nodes})$ time.
+Every derived or side-effecting node (`Memo`{fsharp}, `MemoTable`{fsharp}, `Effect`{fsharp},
+`Boundary`{fsharp}, `AsyncMemo`{fsharp}, `StreamMemo`{fsharp}, `Timed`{fsharp},
+`Projection`{fsharp}, `Lookup`{fsharp}) attaches at construction to `Graph.CurrentOwner`{fsharp}.
+Disposing a `Graph`{fsharp} tears down `graph.Root`{fsharp} and every child scope under it in
+$O(\text{nodes})$ time.
 
-| Option (`GraphOptions.Default`{fsharp}) | Role |
-| --- | --- |
-| `Equality`{fsharp} | Cutoff policy (`JsIdentityPolicy`{fsharp} default, or `StructuralPolicy`{fsharp}; see [Equality and timing](equality-and-timing.md)). |
-| `ThreadAffinity`{fsharp} | `Guarded`{fsharp} (owning thread), `Serialised`{fsharp} ([Blazor Server](blazor-server.md)), or `Unchecked`{fsharp}. |
-| `FlightPolicy`{fsharp} | Default overlap policy for `asyncMemo`{fsharp} (`CancelPrevious`{fsharp} default; see [Async and boundaries](async-and-boundaries.md)). |
-| `Dispatcher`{fsharp} | Cross-thread inbox wakeup (`SynchronizationContext`{fsharp} when present, else `ManualDispatcher`{fsharp}). |
+Root input cells — `Signal<'T>`{fsharp}, `ReadOnlySignal<'T>`{fsharp}, `SignalPort<'T>`{fsharp},
+and `AsyncSource<'T>`{fsharp} — hold no `Owner`{fsharp} and are collected by the GC once
+unreferenced.
 
 ## Activating a graph
 
-Cold source builders (`signal { ... }`{fsharp}, `root { ... }`{fsharp}, `createSignal`{fsharp}, `createAsyncSource`{fsharp}) resolve `Graph.Current`{fsharp}. Enter a graph scope in $O(1)$ (`0 B` struct scope) with the implicit `graph { ... }`{fsharp} computation expression (`open Ranvier.CE`{fsharp}), `use _ = graph.Activate ()`{fsharp}, or `graph.Run (fun () -> ...)`{fsharp} (available in C# via [`Ranvier.CSharp`](csharp.md)):
+Scope helpers (`root`{fsharp}, `scope { ... }`{fsharp}, `cleanup`{fsharp}, `getOwner ()`{fsharp})
+resolve `Graph.Current`{fsharp}, whereas source-bound derivations (`memo`{fsharp},
+`effect`{fsharp}, `boundary`{fsharp}, `asyncMemo`{fsharp}, `stream`{fsharp}) infer `source.Graph`{fsharp}
+directly from their Phase-1 `let!`{fsharp} / `and!`{fsharp} inputs and attach to
+`source.Graph.CurrentOwner`{fsharp}.
+
+See **[The graph](graph.md)** for full details on:
+
+- [Configuring `GraphOptions`](graph.md#configuring-a-graph) (`Equality`{fsharp},
+  `ThreadAffinity`{fsharp}, `FlightPolicy`{fsharp}, `Dispatcher`{fsharp}, `Journal`{fsharp}).
+- [Activating `Graph.Current`](graph.md#activating-a-graph) with `graph { ... }`{fsharp},
+  `use _ = graph.Activate ()`{fsharp}, `graph.Run`{fsharp}, and automatic hosting inside turns.
+- [Graph inference rules](graph.md#graph-inference) and
+  [single-graph / threading requirements](graph.md#requirements-and-invariants).
+
+## Roots and owners
+
+Create a disposable child `Owner`{fsharp} scope in $O(1)$ inside an active graph with
+`root { ... }`{fsharp} (`createRoot`{fsharp}):
+
+- **Unit body returns `Owner`{fsharp}:** a `unit`{fsharp} body returns the newly created
+  `Owner`{fsharp} directly (`use scope = root { ... }`{fsharp}).
+
+- **Custom return value (`root.owner`{fsharp}):** bind `let! o = root.owner`{fsharp} and end with
+  `return (o, result)`{fsharp} when setup returns domain handles alongside the scope.
+
+- **Re-entering a captured owner (`scope { ... }`{fsharp}):** any `scope: Owner`{fsharp} is itself
+  a `0 B` computation expression builder (`scope { ... }`{fsharp}, wrapping
+  `runWithOwner scope`{fsharp}) that attaches new nodes or cleanups to `scope`{fsharp}. Because
+  `Owner`{fsharp} stores no back-reference to `Graph`{fsharp}, ensure its graph is active when
+  re-entering outside a turn (`graph { scope { ... } }`{fsharp}).
+
+- **Inspecting the current owner:** call `getOwner ()`{fsharp} inside an owning scope, or
+  `tryGetOwner ()`{fsharp} (`Owner voption`{fsharp}) when helper code may also run inside a pure
+  memo (where `tryGetOwner ()`{fsharp} returns `ValueNone`{fsharp} without throwing).
+
+- **Attaching external disposables:** call `scope.Attach disposable`{fsharp} to dispose any
+  `IDisposable`{fsharp} resource automatically with `scope`{fsharp}.
 
 ```fsharp
 open Ranvier
 open Ranvier.CE
 
-use graph = new Graph ()
-
-let count =
+let mountPage (graph: Graph) (route: Signal<string>) =
     graph {
-        return signal { return 0 }
+        return
+            root {
+                let! owner = root.owner
+                let title = memo { let! r = route in return $"Page: {r}" }
+                effect { let! t = title in printfn "%s" t }
+                return owner, title
+            }
     }
 ```
 
-**Source-bound computations infer their graph automatically — no `Activate ()`{fsharp} required.** Any Phase-1 `let!`{fsharp} or `and!`{fsharp} bind over an existing reactive source (`memo`{fsharp}, `effect`{fsharp}, `asyncMemo`{fsharp}, `stream`{fsharp}, `editable`{fsharp}, `draft`{fsharp}, `boundary`{fsharp}, `bridge`{fsharp}, or combinators such as `Signal.map`{fsharp}) resolves `source.Graph`{fsharp} directly:
+### Disposing an owner
 
-```fsharp
-// Outside `graph { ... }`: inferred from `count.Graph`
-let doubled =
-    memo {
-        let! n = count
-        return n * 2
-    }
-
-// `memoTable` with no static reactive bind can target an explicit graph header:
-let parsed =
-    memoTable {
-        graph graph
-        maxEntries 64
-        let! text = memoTable.key
-        return text.Trim()
-    }
-```
-
-Activations stack and restore on `Dispose`{fsharp}. Under `ThreadAffinity.Guarded`{fsharp}, `Graph.Current`{fsharp} is thread-local to the activating thread; under `Serialised`{fsharp} and `Unchecked`{fsharp}, it flows with `ExecutionContext`{fsharp}. Separate threads or workers can each own an independent `Graph`{fsharp} and marshal updates across graphs via `bridge`{fsharp} or `dispatch targetGraph { ... }`{fsharp} (see [Streams and threading](streams-and-threading.md#multi-graph-and-parallel-topologies)).
-
-## Roots and owners
-
-Every derived or side-effecting node (`Memo`{fsharp}, `MemoTable`{fsharp}, `Effect`{fsharp}, `Boundary`{fsharp}, `AsyncMemo`{fsharp}, `StreamMemo`{fsharp}, `Timed`{fsharp}, `Projection`{fsharp}, `Lookup`{fsharp}) attaches at construction to `Graph.CurrentOwner`{fsharp}. `Signal<'T>`{fsharp} and `AsyncSource<'T>`{fsharp} are unowned values collected by the GC once unreferenced.
-
-Create a disposable child scope in $O(1)$ with `root { ... }`{fsharp} (`createRoot`{fsharp}):
-
-- A `unit`{fsharp} body returns the new `Owner`{fsharp} directly (`use scope = root { ... }`{fsharp}).
-- Binding `let! o = root.owner`{fsharp} and ending with `return`{fsharp} returns a custom `'T`{fsharp} alongside the owner.
-- An existing `scope: Owner`{fsharp} is itself a computation expression builder (`scope { ... }`{fsharp}, wrapping `runWithOwner scope`{fsharp}) that attaches new nodes or cleanups to a previously captured owner (obtained via `getOwner ()`{fsharp}, or `tryGetOwner ()`{fsharp} which returns `ValueNone`{fsharp} inside pure memos without faulting). Use `scope.Attach disposable`{fsharp} to tie non-reactive `IDisposable`{fsharp} handles to the same lifetime.
-
-Disposing an `Owner`{fsharp} tears down its subtree in $O(\text{subtree})$ time, unlinking every upstream observer edge[^disposed-no-edges] so subsequent signal writes never wake disposed effects.[^disposed-effect] Disposal is idempotent[^retire-idempotent]:
+Disposing an `Owner`{fsharp} tears down its entire subtree in $O(\text{subtree})$ time, unlinking
+every upstream observer edge[^disposed-no-edges] so subsequent signal writes never wake disposed
+effects.[^disposed-effect] Disposal is idempotent:[^retire-idempotent]
 
 ```fsharp map replay code=collapsed
 let count = signal { return 0 }
@@ -87,11 +101,18 @@ controls [
 ]
 ```
 
-A disposed `Memo<'T>`{fsharp} detaches its upstream sources and stops recomputing, while answering reads with its last cached value.[^disposed-memo] When cached values themselves must be freed on eviction or disposal, use a [`MemoTable<'K, 'V>`](memo-tables.md).
+A disposed `Memo<'T>`{fsharp} detaches its upstream sources and stops recomputing, while answering
+reads with its last cached value.[^disposed-memo] When cached payloads themselves must be freed on
+eviction or disposal, use a [`MemoTable<'K, 'V>`](memo-tables.md).
 
 ## Cleanup
 
-Register teardown logic on the innermost active scope with `cleanup { ... }`{fsharp} (`onCleanup f`{fsharp}) in $O(1)$. Inside an `effect`{fsharp}, `boundary`{fsharp}, or `memo { owning; ... }`{fsharp}, each registered cleanup runs untracked **before the next re-run** and **on scope disposal**, executing at most once[^cleanup-once]:
+Register teardown logic on the innermost active scope with `cleanup { ... }`{fsharp}
+(`onCleanup f`{fsharp}) in $O(1)$.
+
+Inside an `effect`{fsharp}, `boundary`{fsharp}, or `memo { owning; ... }`{fsharp}, each registered
+cleanup runs untracked **before the next re-run** and **on scope disposal**, executing at most
+once:[^cleanup-once]
 
 ```fsharp map replay code=collapsed
 let user = signal { return "Ada" }
@@ -118,9 +139,26 @@ controls [
 ]
 ```
 
-- **LIFO interleaving:** cleanups and child scopes share a single reverse-acquisition stack[^lifo-order]: a cleanup registered *after* a child node runs *before* that child is disposed.
-- **Pure scope guard:** calling `cleanup`{fsharp} inside a pure `memo`{fsharp} raises `InvalidOperationException`{fsharp};[^memo-scope-violation] add the `owning`{fsharp} header (`memo { owning; ... }`{fsharp}) when a derived computation owns resources.
-- **Fault isolation & cleanup writes:** a throwing cleanup records its exception in `scope.Errors`{fsharp} (or `graph.Root.Errors`{fsharp} for computation scopes; inspect new entries via `scope.ErrorCount`{fsharp} and `scope.ErrorsFrom idx`{fsharp}) while remaining cleanups still run.[^cleanup-fault] Signal writes inside a cleanup are visible to the incoming re-run without scheduling a duplicate run.[^cleanup-writes] See [Benchmarks → Lifetimes](../benchmarks/lifetimes.md) for creation and teardown instruction counts.
+### Ordering, purity, and error containment
+
+- **LIFO interleaving:** cleanups and child scopes share one reverse-acquisition
+  stack:[^lifo-order] a cleanup registered *after* a child node runs *before* that child is
+  disposed.
+
+- **Pure scope guard:** calling `cleanup`{fsharp} inside a pure `memo`{fsharp} raises
+  `InvalidOperationException`{fsharp}.[^memo-scope-violation] Add the `owning`{fsharp} header
+  (`memo { owning; ... }`{fsharp}) when a derived computation owns resources.
+
+- **Fault isolation:** a throwing cleanup records its exception in `scope.Errors`{fsharp} (or
+  `graph.Root.Errors`{fsharp} for computation scopes; inspect new entries via
+  `scope.ErrorCount`{fsharp} and `scope.ErrorsFrom idx`{fsharp}) while remaining cleanups still
+  run.[^cleanup-fault]
+
+- **Writes during cleanup:** signal writes inside a cleanup are visible to the incoming re-run
+  without scheduling a duplicate run.[^cleanup-writes]
+
+See [Benchmarks → Lifetimes](../benchmarks/lifetimes.md) for creation and teardown instruction
+counts.
 
 [^disposed-no-edges]: [`disposed_no_edges_new_graph`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#disposed_no_edges_new_graph).
 [^disposed-effect]: [`disposed_effect_never_runs`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#disposed_effect_never_runs).

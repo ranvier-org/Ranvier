@@ -3,7 +3,12 @@ title: Suspension
 order: 7
 ---
 
-Async `FlightPolicy`{fsharp} cancellation and scheduling, three-state `Pending`{fsharp} / `Failed`{fsharp} boundary handling, and error-origin propagation — derived live from recorded CI commits ([chart & measure guide](counters.md#interactive-chart-controls)):
+The charts measure cancellation and scheduling under async `FlightPolicy`{fsharp} settings. They
+also cover three-state boundary handling for `Pending`{fsharp} and `Failed`{fsharp}, and
+propagation of the error's origin.
+
+Explore the recorded CI commits using the
+[chart & measure guide](counters.md#interactive-chart-controls).
 
 <div data-perf-tabs data-perf-data="suspension"><p role="status">Loading recorded measurements…</p></div>
 <link rel="stylesheet" href="/Ranvier/benchmarks/perf-charts.css">
@@ -19,7 +24,9 @@ Async `FlightPolicy`{fsharp} cancellation and scheduling, three-state `Pending`{
 
 ## Local BenchmarkDotNet classes
 
-To measure transparent `Pending`{fsharp} unwind depth (`SuspensionBenchmarks`), clean vs pending `BoundaryBenchmarks`, inline `AsyncSource.Settle`{fsharp} (`SettleBenchmarks`), and `FailureChainBenchmarks`, run:
+To measure transparent `Pending`{fsharp} unwind depth (`SuspensionBenchmarks`), clean vs pending
+`BoundaryBenchmarks`, inline `AsyncSource.Settle`{fsharp} (`SettleBenchmarks`), and
+`FailureChainBenchmarks`, run:
 
 ```shell
 dotnet run --project bench/Ranvier.Benchmarks -c Release -- --anyCategories Suspension

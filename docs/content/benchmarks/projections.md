@@ -3,7 +3,12 @@ title: Projections
 order: 6
 ---
 
-Keyed `Projection<'K, 'V>`{fsharp} updates, view pipelines (`filter → sortBy → map`), structural list reconciliation (`keyed-*`), `NewKeyReader`{fsharp} delta overhead, and application-shaped table/detail workloads — derived live from recorded CI commits ([chart & measure guide](counters.md#interactive-chart-controls)):
+The charts measure keyed `Projection<'K, 'V>`{fsharp} updates, `filter → sortBy → map` pipelines,
+structural list reconciliation (`keyed-*`), and `NewKeyReader`{fsharp} delta overhead. Table and
+detail scenarios exercise these operations in application-shaped workloads.
+
+Explore the recorded CI commits using the
+[chart & measure guide](counters.md#interactive-chart-controls).
 
 <div data-perf-tabs data-perf-data="projections"><p role="status">Loading recorded measurements…</p></div>
 <link rel="stylesheet" href="/Ranvier/benchmarks/perf-charts.css">
@@ -19,7 +24,9 @@ Keyed `Projection<'K, 'V>`{fsharp} updates, view pipelines (`filter → sortBy �
 
 ## Local BenchmarkDotNet classes
 
-For pointwise cached row reads (`ProjectionBenchmarks.ReadRow`), multi-reader key-churn scaling (`DeltaReaderBenchmarks`, `DeltaReaderChurnBenchmarks`), and `Lookup`{fsharp} / `Selector`{fsharp} cell reuse (`LookupBenchmarks`), run:
+For pointwise cached row reads (`ProjectionBenchmarks.ReadRow`), multi-reader key-churn scaling
+(`DeltaReaderBenchmarks`, `DeltaReaderChurnBenchmarks`), and `Lookup`{fsharp} / `Selector`{fsharp}
+cell reuse (`LookupBenchmarks`), run:
 
 ```shell
 dotnet run --project bench/Ranvier.Benchmarks -c Release -- --anyCategories Projection

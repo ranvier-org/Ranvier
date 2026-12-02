@@ -3,12 +3,19 @@ title: Equality, buffers and timing
 description: Configure graph and per-node equality cutoffs, publish in-place buffers, and gate updates with debounce and throttle.
 ---
 
-`GraphOptions.Equality`{fsharp} sets the default equality cutoff across a graph (`GraphOptions.Default.WithEquality policy`{fsharp} or a custom `IEqualityPolicy`{fsharp}), and individual nodes or Phase-1 inputs can override it with a typed `IEqualityComparer<'T>`{fsharp}:
+`GraphOptions.Equality`{fsharp} sets the [graph-wide default](graph.md#configuring-a-graph) for
+equality cutoff (`GraphOptions.Default.WithEquality policy`{fsharp} or a custom
+`IEqualityPolicy`{fsharp}). Individual nodes or Phase-1 inputs can override it with a typed
+`IEqualityComparer<'T>`{fsharp}:
 
-- **`JsIdentityPolicy`{fsharp} (default):** JavaScript `===` semantics — primitives and strings by value, reference types by reference, `nan <> nan`{fsharp}.
-- **`StructuralPolicy`{fsharp}:** `EqualityComparer<'T>.Default`{fsharp} — cuts off equal records, tuples, lists, `Some x`{fsharp}, and `nan`{fsharp} on .NET.
+- **`JsIdentityPolicy`{fsharp} (default):** JavaScript `===` semantics — primitives and strings by
+  value, reference types by reference, `nan <> nan`{fsharp}.
 
-Writing the same object instance back is cut off on both targets. For separately constructed equal values, `.NET` and [Fable](fable.md) compare as follows:
+- **`StructuralPolicy`{fsharp}:** `EqualityComparer<'T>.Default`{fsharp} — cuts off equal records,
+  tuples, lists, `Some x`{fsharp}, and `nan`{fsharp} on .NET.
+
+Writing the same object instance back is cut off on both targets. For separately constructed equal
+values, `.NET` and [Fable](fable.md) compare as follows:
 
 | Type | Default on .NET | Default under Fable | `StructuralPolicy`{fsharp}, both targets |
 | --- | --- | --- | --- |
@@ -21,7 +28,8 @@ Writing the same object instance back is cut off on both targets. For separately
 
 ## Per-node comparers
 
-Override equality on a single source, Phase-1 input key, or Phase-2 output without changing the rest of the graph:
+Override equality on a single source, Phase-1 input key, or Phase-2 output without changing the
+rest of the graph:
 
 ```fsharp
 open System
@@ -63,11 +71,21 @@ let configure (rawHost: Signal<string>) (fetchTag: string -> System.Threading.Ca
 | **Async memo** | `asyncMemo { comparer cmp; ... }`{fsharp} (`create*Async*WithComparer`{fsharp}) | Suppresses downstream wakes on equal settled `Ready -> Ready`{fsharp} refreshes ([Settled-value cutoff](async-and-boundaries.md#settled-value-cutoff)). |
 | **Boundary, bridge & memoTable** | `comparer cmp`{fsharp} header (`keyComparer kcmp`{fsharp} on `memoTable`{fsharp}) | Typed output/key equality (`AsyncSource`{fsharp} has no cutoff; `StreamMemo`{fsharp} uses `GraphOptions.Equality`{fsharp}). |
 
-Null comparers raise `ArgumentNullException`{fsharp} at construction. A throwing signal comparer aborts the write and surfaces to the writer; a throwing computed-node comparer fails that node.[^comparer-throw] From C#, see [C#](csharp.md).
+Null comparers raise `ArgumentNullException`{fsharp} at construction. A throwing signal comparer
+aborts the write and surfaces to the writer; a throwing computed-node comparer fails that
+node.[^comparer-throw] From C#, see [C#](csharp.md).
 
 ## Buffers updated in place
 
-Arrays compare by reference on .NET under both `JsIdentityPolicy`{fsharp} and `StructuralPolicy`{fsharp}: mutating `float32[]`{fsharp} in place and writing the same reference back is cut off, while allocating a new array above `85,000 B` hits the Large Object Heap (`3.9x` slower at `512 KB` and `199` Gen2 GCs per `1,000` ticks at `4 MB`). For large buffers (~`85 KB`+) or sparse element edits (~`37–40 ns` vs copying megabytes), publish in place with either a **version counter** or an **always-unequal comparer**:
+On .NET, `JsIdentityPolicy`{fsharp} and `StructuralPolicy`{fsharp} both compare arrays by
+reference. If you mutate a `float32[]`{fsharp} in place and write the same reference back,
+equality cutoff suppresses the write.
+
+Allocating a new array above `85,000 B` hits the Large Object Heap. Benchmarks measured `3.9x`
+slower performance at `512 KB` and `199` Gen2 GCs per `1,000` ticks at `4 MB`.
+
+For large buffers (about `85 KB` or more) or sparse element edits (about `37–40 ns` versus copying
+megabytes), publish in place with a **version counter** or an **always-unequal comparer**:
 
 ```fsharp
 open System.Collections.Generic
@@ -96,12 +114,21 @@ let setupBuffer (integrate: float32[] -> unit) (upload: float32[] -> unit) =
     positions.Value <- positions.Peek
 ```
 
-- **Downstream memos:** a `memo`{fsharp} returning that same `float32[]`{fsharp} reference cuts off under default equality; add `comparer everyWrite`{fsharp} if it passes the array on, or return a scalar summary (such as `Array.sum`{fsharp}).
-- **Batching and thread safety:** multiple writes inside `batched { ... }`{fsharp} wake effects and [bindings](effects-and-bindings.md#one-source-bindings) once per flush. Ranvier's thread guard covers `positions.Value <- ...`{fsharp}, not concurrent element mutations across threads.
+- **Downstream memos:** a `memo`{fsharp} returning that same `float32[]`{fsharp} reference cuts
+  off under default equality; add `comparer everyWrite`{fsharp} if it passes the array on, or
+  return a scalar summary (such as `Array.sum`{fsharp}).
+
+- **Batching:** multiple writes inside `batched { ... }`{fsharp} wake effects and
+  [bindings](effects-and-bindings.md#one-source-bindings) once per flush.
+
+- **Thread safety:** Ranvier's thread guard covers `positions.Value <- ...`{fsharp}, not
+  concurrent element mutations across threads.
 
 ## Debounce and throttle
 
-Timed nodes capture upstream changes eagerly on every mark and delay **publication** according to four rules (all four publish their first ready value immediately; zero duration propagates inline without allocating a timer):
+Timed nodes capture upstream changes eagerly on every mark and delay **publication** according to
+four rules (all four publish their first ready value immediately; zero duration propagates inline
+without allocating a timer):
 
 | Mode | Pipe combinator / CE header | Admission rule |
 | --- | --- | --- |
@@ -111,10 +138,18 @@ Timed nodes capture upstream changes eagerly on every mark and delay **publicati
 | Leading + trailing | `throttled interval src`{fsharp} / `throttle interval`{fsharp} | Admits the leading change and the latest trailing change; trailing admission starts the next cooldown. |
 
 :::warning Capture runs eagerly
-Timing gates publication, not capture evaluation. Keep expensive projections and IO **downstream** of the timed gate — either in Phase 2 of a timed CE or in a node reading a `Timed<'T>`{fsharp}.
+Timing gates publication, not capture evaluation. Keep expensive projections and IO **downstream**
+of the timed gate — either in Phase 2 of a timed CE or in a node reading a `Timed<'T>`{fsharp}.
 :::
 
-In F#, gate an entire static Phase-1 key with a CE header (`debounce`{fsharp}, `throttle`{fsharp}, `throttleFirst`{fsharp}, `throttleLast`{fsharp}, plus optional `clock customClock`{fsharp}) on `memo`{fsharp}, `effect`{fsharp}, `bridge`{fsharp}, `asyncMemo`{fsharp}, or `stream`{fsharp}, or pipe individual inputs through `debounced*`{fsharp} / `throttled*`{fsharp} (and `*With options`{fsharp} accepting `TimedOptions<'T>`{fsharp} with `Clock`{fsharp} and `Comparer`{fsharp}):
+In F#, a CE header gates the entire static Phase-1 key. Use `debounce`{fsharp},
+`throttle`{fsharp}, `throttleFirst`{fsharp}, or `throttleLast`{fsharp} on `memo`{fsharp},
+`effect`{fsharp}, `bridge`{fsharp}, `asyncMemo`{fsharp}, or `stream`{fsharp}. Add
+`clock customClock`{fsharp} to supply a clock.
+
+To gate individual inputs, pipe each one through `debounced*`{fsharp} or `throttled*`{fsharp}. The
+`*With options`{fsharp} variants accept `TimedOptions<'T>`{fsharp} with `Clock`{fsharp} and
+`Comparer`{fsharp}:
 
 ```fsharp
 let search (http: System.Net.Http.HttpClient) (query: Signal<string>) =
@@ -127,15 +162,27 @@ let search (http: System.Net.Http.HttpClient) (query: Signal<string>) =
     }
 ```
 
-Explicit-graph factories (`debounce*`{fsharp}, `throttle*`{fsharp} in `TimedCombinators`{fsharp}) and C# `Reactive.Debounce`{fsharp} / `Throttle*`{fsharp} build the same `Timed<'T>`{fsharp} node. `Pending`{fsharp} captures cancel held candidates (`Failed`{fsharp} captures publish immediately, preserving `ErrorOrigin`{fsharp}). `TimedClock.system`{fsharp} uses `Stopwatch`{fsharp} on .NET (`TimedClock.ofTimeProvider`{fsharp} is available on `net10.0`) and `performance.now()` under Fable; without a `SynchronizationContext`{fsharp}, call `graph.Pump ()`{fsharp} on the owning thread when real timers fire (see [Streams, threading and multi-graph dispatch](streams-and-threading.md#dispatcher-selection)).
+Explicit-graph factories (`debounce*`{fsharp}, `throttle*`{fsharp} in `TimedCombinators`{fsharp})
+and C# `Reactive.Debounce`{fsharp} / `Throttle*`{fsharp} build the same `Timed<'T>`{fsharp} node.
+
+`Pending`{fsharp} captures cancel held candidates. `Failed`{fsharp} captures publish immediately,
+preserving `ErrorOrigin`{fsharp}.
+
+`TimedClock.system`{fsharp} uses `Stopwatch`{fsharp} on .NET (`TimedClock.ofTimeProvider`{fsharp}
+is available on `net10.0`) and `performance.now()` under Fable. Without a
+`SynchronizationContext`{fsharp}, call `graph.Pump ()`{fsharp} on the owning thread when real
+timers fire (see
+[Streams, threading and multi-graph dispatch](streams-and-threading.md#dispatcher-selection)).
 
 ## Watch admission on the signal map
 
-Both replays inject deterministic `MapClock()`{fsharp} steps (`clock.Advance ms`{fsharp} advances simulated time rather than wall-clock time; see [Signal maps](signal-maps.md)).
+Both replays inject deterministic `MapClock()`{fsharp} steps (`clock.Advance ms`{fsharp} advances
+simulated time rather than wall-clock time; see [Signal maps](signal-maps.md)).
 
 ### Debounce waits for quiet
 
-Capture `1`{fsharp} at `0 ms` and `2`{fsharp} at `50 ms`: at `100 ms` output stays `0`{fsharp} because the second capture extended the quiet deadline to `150 ms`.
+Capture `1`{fsharp} at `0 ms` and `2`{fsharp} at `50 ms`: at `100 ms` output stays `0`{fsharp}
+because the second capture extended the quiet deadline to `150 ms`.
 
 ```fsharp map replay code=open code-max-height=24rem
 let clock = MapClock()
@@ -162,7 +209,12 @@ controls [
 
 ### Compare the three throttle modes
 
-`first`{fsharp} admits `1`{fsharp} immediately and drops `2`{fsharp} during its cooldown; `last`{fsharp} holds until `100 ms` and publishes `2`{fsharp}; `both`{fsharp} publishes `1`{fsharp} at `0 ms` and `2`{fsharp} at `100 ms`, starting a fresh cooldown from that trailing admission.
+`first`{fsharp} admits `1`{fsharp} immediately and drops `2`{fsharp} during its cooldown.
+
+`last`{fsharp} holds until `100 ms` and publishes `2`{fsharp}.
+
+`both`{fsharp} publishes `1`{fsharp} at `0 ms` and `2`{fsharp} at `100 ms`, starting a fresh
+cooldown from that trailing admission.
 
 ```fsharp map replay
 let clock = MapClock()

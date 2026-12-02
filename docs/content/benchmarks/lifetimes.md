@@ -3,7 +3,11 @@ title: Lifetimes
 order: 5
 ---
 
-Mounting (`create`) and tearing down (`dispose`) 1,000-row hierarchical `Owner`{fsharp} scopes — derived live from recorded CI commits ([chart & measure guide](counters.md#interactive-chart-controls)):
+The charts measure the cost of mounting (`create`) and tearing down (`dispose`) 1,000-row
+hierarchical `Owner`{fsharp} scopes.
+
+Explore the recorded CI commits using the
+[chart & measure guide](counters.md#interactive-chart-controls).
 
 <div data-perf-tabs data-perf-data="lifetimes"><p role="status">Loading recorded measurements…</p></div>
 <link rel="stylesheet" href="/Ranvier/benchmarks/perf-charts.css">
@@ -18,7 +22,10 @@ Mounting (`create`) and tearing down (`dispose`) 1,000-row hierarchical `Owner`{
 
 ## Local BenchmarkDotNet classes
 
-For isolated single-node allocation footprints (`SizeOfProbe`), single `Signal`{fsharp} / `Memo`{fsharp} / `Effect`{fsharp} creation (`ConstructionBenchmarks`, `ReadingNodeBenchmarks`), nested child scopes (`ScopeBenchmarks`), and wide-source observer removal/churn (`ObserverRemoval` category), run:
+For isolated single-node allocation footprints (`SizeOfProbe`), single `Signal`{fsharp} /
+`Memo`{fsharp} / `Effect`{fsharp} creation (`ConstructionBenchmarks`, `ReadingNodeBenchmarks`),
+nested child scopes (`ScopeBenchmarks`), and wide-source observer removal/churn (`ObserverRemoval`
+category), run:
 
 ```shell
 dotnet run --project bench/Ranvier.Benchmarks -c Release -- --anyCategories Lifetime,ObserverRemoval
