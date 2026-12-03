@@ -37,7 +37,7 @@ let commandFor (npm: string list -> Cmd) =
             let project = "fable/Ranvier.Counters"
             let outputDir = project + "/output"
             let worker = "bench/Ranvier.Counters/bin/counters"
-            cmd $"dotnet tool restore"
+            Proc.ofAsync (async { return Tools.restore (System.IO.Directory.GetCurrentDirectory ()) [ "fickl" ] })
 
             npm
                 [

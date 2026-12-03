@@ -214,18 +214,28 @@ module Options =
         |> Input.map (List.map (fun name -> Spec.sourceProjectsMap[name].Path))
 
 module Stages =
+    let restoreTools names =
+        input {
+            let! quick = Options.quick
+
+            return
+                stage "restore tools" {
+                    when' (not quick)
+                    perform (fun () -> Tools.restore root names)
+                }
+        }
+
     let restore =
         input {
             let! quick = Options.quick
 
             return
                 stage "restore" {
-                    quiet
                     workdir root
                     when' (not quick)
                     parallel' Environment.ProcessorCount
-                    stage "restore solution" { cmd $"dotnet restore Ranvier.slnx -v q" }
-                    stage "restore tools" { cmd $"dotnet tool restore -v q" }
+                    stage "restore solution" { cmd $"dotnet restore Ranvier.slnx" }
+                    stage "restore tools" { perform (fun () -> Tools.restore root []) }
                 }
         }
 
@@ -562,12 +572,10 @@ module Stages =
                     }
 
                     stage "compile tests" {
-                        quiet
                         cmd $"dotnet fickl fable/Ranvier.Tests.Fable -e .fs.js -o dist/tests -c Release"
                     }
                     // RanvierTrace compiles the trace log into the Release build.
                     stage "compile traced tests" {
-                        quiet
                         env "RanvierTrace" "true"
                         cmd $"dotnet fickl fable/Ranvier.Tests.Fable -e .fs.js -o dist/tests-traced -c Release"
                     }
@@ -1812,6 +1820,7 @@ let main argv =
 
         command "ci-tools" {
             command "restore-solution" { stage "restore solution" { cmd $"dotnet restore Ranvier.slnx" } }
+            command "restore-tools" { resolve "restore" (Stages.restoreTools []) }
             command "proof-reference" { stage "build the proof harness reference" { cmd $"dotnet build src/Ranvier -c Release -f net10.0 --nologo" } }
             command "test-counters" { stage "test counters" { cmd $"dotnet test bench/Ranvier.Counters.Tests -c Release" } }
 
@@ -2099,7 +2108,7 @@ let main argv =
                 stage "restore Fable qualification tools" {
                     when' fable
                     nodeTool "npm" [ "ci" ]
-                    cmd $"dotnet tool restore"
+                    perform (fun () -> Tools.restore root [])
                 }
 
                 perform (fun () -> Ranvier.Build.Compatibility.verify root fable)
@@ -2225,15 +2234,14 @@ let main argv =
 
         command "test-fable" {
             description "Runs the test suite under Fable and Node.js, untraced and traced, and writes docs/.ai/fable-compat.md"
-            resolve "restore" Stages.restore
+            resolve "restore" (Stages.restoreTools [ "fickl" ])
             resolve "testFable" Stages.testFable
         }
 
         command "format" {
             alias "apply-style"
             description "Formats the source files"
-            resolve "restore" Stages.restore
-            resolve "clean" Stages.clean
+            resolve "restore" (Stages.restoreTools [ "fantomas" ])
             resolve "format" (Stages.format (Input.ret true) Options.dryFormat)
         }
     }

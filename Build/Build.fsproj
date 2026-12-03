@@ -18,6 +18,7 @@
     <Compile Include="McpSupervise.fs" />
     <Compile Include="ReviewComments.fs" />
     <Compile Include="Hooks.fs" />
+    <Compile Include="Tools.fs" />
     <Compile Include="Counters.fs" />
     <Compile Include="TraceFixtures.fs" />
     <Compile Include="Vendor.fs" />
