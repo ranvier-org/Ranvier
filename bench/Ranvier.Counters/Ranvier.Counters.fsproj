@@ -46,7 +46,7 @@
         <InternalsVisibleTo Include="Ranvier.Counters.Tests" />
         <!-- Comparators float to their newest stable release; each run records the version it restored. -->
         <PackageReference Include="FSharp.Data.Adaptive" Version="*" />
-        <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="4.0.0" />
+        <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="4.0.2" />
         <PackageReference Include="R3" Version="*" />
         <PackageReference Include="System.Reactive" Version="*" />
         <PackageReference Include="SignalsDotnet" Version="*" />

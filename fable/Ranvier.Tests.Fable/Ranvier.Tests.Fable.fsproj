@@ -31,7 +31,7 @@
         <!-- Desktop design-time checks type the linked tests against their .NET dependencies. -->
         <PackageReference Include="Expecto" Version="11.1.1" />
         <PackageReference Include="Expecto.FsCheck" Version="11.1.1" />
-        <PackageReference Include="IcedTasks" Version="0.11.9" />
+        <PackageReference Include="IcedTasks" Version="0.11.10" />
     </ItemGroup>
 
 </Project>
