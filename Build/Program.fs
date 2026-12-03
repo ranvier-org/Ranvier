@@ -233,7 +233,7 @@ module Stages =
                 stage "restore" {
                     workdir root
                     when' (not quick)
-                    parallel' Environment.ProcessorCount
+                    // A fresh SDK creates the NuGet migration mutex on its first invocation.
                     stage "restore solution" { cmd $"dotnet restore Ranvier.slnx" }
                     stage "restore tools" { perform (fun () -> Tools.restore root []) }
                 }
