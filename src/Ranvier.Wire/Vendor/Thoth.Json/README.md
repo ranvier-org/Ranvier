@@ -38,5 +38,5 @@ SHA-256 of each patch file, as committed (LF line ends, kept by `.gitattributes`
 
 ## Changing the vendored files
 
-Edit only through a patch: add or change a file in `patches/`, run `pwsh refresh.ps1`, review `git diff`, and update
+Edit only through a patch: add or change a file in `patches/`, run `./build.sh refresh-thoth`, review `git diff`, and update
 the SHA-256 table. Fantomas and the repository's comment rules do not apply here (`.fantomasignore`).

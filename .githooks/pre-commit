@@ -1,2 +1,2 @@
 #!/bin/sh
-exec pwsh -NoLogo -NoProfile -File scripts/check-staged.ps1
+exec "$(dirname "$0")/../build.sh" hooks check --repository "$PWD"

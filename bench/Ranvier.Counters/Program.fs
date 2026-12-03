@@ -71,7 +71,7 @@ Usage: Ranvier.Counters [options]
   --help            Print this text.
 
 Processor counters need an elevated process. Build with -p:RanvierCounters=true,
-or pass --counters-worker, for the library counter columns. counters.ps1 at the
+or pass --counters-worker, for the library counter columns. ./build.sh counters at the
 repository root compiles both Fable builds and runs this tool with --fable."""
 
 type private Options =
@@ -321,7 +321,7 @@ let private measureNode (options: Options) (sha: string) (output: string) : Repo
     let counters = NodeRuns.script output "counters"
 
     if not (File.Exists plain) then
-        failwith $"No Fable harness at %s{plain}. counters.ps1 compiles it."
+        failwith $"No Fable harness at %s{plain}. ./build.sh counters compiles it."
 
     let runs (script: string) (name: string) =
         Array.init options.Repeat (fun i ->

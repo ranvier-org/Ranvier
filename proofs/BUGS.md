@@ -104,7 +104,7 @@ Each entry of Task 12 was closed (fixed or ruled under `## Closed`).
   `Memo.Dispose` clears the memo's sources and leaves its observers (Core.fs 4377-4398), so a reader keeps its edge to the
   disposed memo. Program: an effect reads memo `m` over `s`, the host disposes `m`, then writes `s <- 5`. The model ends with
   `m` disposed at 0 and observed by the effect, and the effect `Clean`, unqueued, with one run; trace
-  `[EvRun 3; EvLog 3 0; EvDispose 2]`. F#, scenario `disposed_memo_keeps_observers` of `Scenarios.fsx`, with
+  `[EvRun 3; EvLog 3 0; EvDispose 2]`. F#, scenario `disposed_memo_keeps_observers` of `Tools/Scenarios.fs`, with
   `check_disposed_memo_keeps_observers` in `Conformance/Check.v`: `m.Peek` 0, `s.Peek` 5, `ObserverCount` 1, one effect run, `queued` false, `Clean`, and the same events. Core.fs
   4372-4376 documents both halves: a disposed memo "still answers reads, with the last value it computed" and "stops being
   woken". The reader holds that value, which no later write moves, so no mark is owed.
@@ -159,7 +159,7 @@ Statements Task 12 leaves unproved, with no `Admitted` behind them. None is a di
 
 Quantified statements defined as `Prop` outside the present proof reach, together with the proved
 counterexamples or resolved-bug witnesses in `theories/Pure/Witnesses.v` and the proved theorems
-used by later layers. `check.sh` rejects every `Admitted`, `admit`, `give_up`, `Axiom`, `Parameter`
+used by later layers. `./build.sh proofs check` rejects every `Admitted`, `admit`, `give_up`, `Axiom`, `Parameter`
 and `Conjecture` under `theories/`.
 
 - `resolve_clean_no_move_statement` (`theories/Pure/Check.v`): unqualified `~ moved_since_last_run` without `reads_settled`. Former bug counterexample `check_resolves_over_moved_source` is closed as fixed, and `resolve_clean_no_move_falsified` proves that resolved witness; later layers prove `resolve_clean_unmoved` under `reads_settled`.

@@ -112,8 +112,8 @@ During the site build, `LiveExampleMetadata` prepares `.dll.txt` references and 
 ```shell
 dotnet run --project docs/maps/tests/Ranvier.Docs.Maps.Tests.fsproj
 dotnet build docs/plugin/Nacara.Plugin.Ranvier.fsproj
-dotnet fsi --exec docs/plugin/tests/MetadataTests.fsx
-dotnet fsi --exec build.fsx -- docs
+./build.sh check-doc-metadata
+./build.sh docs
 ```
 
 Playwright suites under `docs/maps/tests/browser` verify map hydration, replay scrubbing, source-line highlighting, and live-editor compilation.

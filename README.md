@@ -160,16 +160,18 @@ Ranvier began as experiments in a repository called Partas.Signals.
 
 ## Contributing
 
-Repository tasks run through `build.fsx`, a
-[Partas.Build](https://github.com/shayanhabibi/partas.build) script
-(`dotnet fsi build.fsx -- --help`). See [CONTRIBUTING.md](CONTRIBUTING.md) for the build CLI, git
+Use `./build.sh --schema` to list commands and `./build.sh build --explain` to inspect the build
+plan. Use `./build.sh tui` for the interactive interface or `--json` for structured output.
+
+Repository tasks run through the cached NativeAOT runner at `./build.sh` or `.\build.cmd`
+(`./build.sh --help`). See [CONTRIBUTING.md](CONTRIBUTING.md) for the build CLI, git
 hooks, commit rules, and PR checks, [AGENTS.md](AGENTS.md) for coding-agent tooling, and
 [Publishing packages](docs/releasing.md) for release automation.
 
 ## Layout
 
 ```
-build.fsx                         the build CLI
+Build/                            the compiled build CLI
 src/Ranvier/                      the core reactive graph library
 src/Ranvier.CSharp/               the C# façade
 src/Ranvier.Elmish/               the MVU bridge (Mvu)

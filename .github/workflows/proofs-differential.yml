@@ -15,6 +15,10 @@ on:
       - 'src/Ranvier/Ranvier.fsproj'
       - 'global.json'
       - 'proofs/**'
+      - 'Build/**'
+      - 'build.sh'
+      - 'Directory.Build.*'
+      - 'nuget.config'
       - '.github/workflows/proofs-differential.yml'
   pull_request:
     paths:
@@ -28,6 +32,10 @@ on:
       - 'src/Ranvier/Ranvier.fsproj'
       - 'global.json'
       - 'proofs/**'
+      - 'Build/**'
+      - 'build.sh'
+      - 'Directory.Build.*'
+      - 'nuget.config'
       - '.github/workflows/proofs-differential.yml'
 
 permissions:
@@ -49,7 +57,8 @@ jobs:
       - uses: ocaml/setup-ocaml@v3
         with:
           ocaml-compiler: '4.14.2'
+      - uses: ./.github/actions/cache-build
       - name: Build src/Ranvier
-        run: dotnet build src/Ranvier -c Release -f net10.0 --nologo
+        run: ./build.sh ci-tools proof-reference
       - name: Compare the model and the F#
-        run: opam exec -- bash proofs/differential/run.sh 2000 "$GITHUB_RUN_NUMBER"
+        run: opam exec -- ./build.sh proofs differential --count 2000 --seed "$GITHUB_RUN_NUMBER"

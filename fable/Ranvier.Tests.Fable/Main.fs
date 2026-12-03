@@ -1,5 +1,6 @@
 module Ranvier.Tests.Fable.Main
 
+#if FABLE_COMPILER
 open Fable.Core
 open Fable.Mocha
 
@@ -143,3 +144,4 @@ let all =
         ]
 
 Mocha.runTests all |> ignore
+#endif

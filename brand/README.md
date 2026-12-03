@@ -30,7 +30,7 @@ Do not reintroduce these:
 
 - **Name**: write **Ranvier** in running text. Until a new mark exists, the identity is the
   lowercase word `ranvier` set in Geist 600. The favicon is an interim `r` lettermark. The NuGet package icon, `icon/ranvier-icon.png`, is the same lettermark in the dark scheme,
-  drawn by `icon/ranvier-icon.py`.
+  drawn by `./build.sh render-icon`.
 - **Type**: Geist for headings, navigation and the wordmark; the system sans stack for body
   copy; Geist Mono for code.
 - **Motif**: a short contour line in `--rv-contour`, used for section rules, the active navigation
@@ -44,8 +44,8 @@ Do not reintroduce these:
 the wordmark and the state marks in this folder. Run it from the repository root:
 
 ```sh
-dotnet fsi brand/og/render.fsx              # every card
-dotnet fsi brand/og/render.fsx home async   # the named cards
+./build.sh render-cards              # every card
+./build.sh render-cards home async   # the named cards
 ```
 
 Each card is a `Ranvier.View.Dsl` SVG component, mounted in a headless `Ranvier.View.WebCore` host and

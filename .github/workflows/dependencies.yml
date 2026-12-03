@@ -31,8 +31,9 @@ jobs:
           global-json-file: global.json
       - name: Prepare Ranvier.View and Ranvier.Anime inside the dependency scan
         run: .github/scripts/view-sibling.sh "$RanvierViewRoot" "$RanvierAnimeRoot"
+      - uses: ./.github/actions/cache-build
       - name: Restore solution dependencies
-        run: dotnet restore Ranvier.slnx
+        run: ./build.sh ci-tools restore-solution
       - name: Submit dependency snapshot
         uses: advanced-security/component-detection-dependency-submission-action@9887d3a4295305f4e7b03a1cfdb2099d44cadf52
         with:

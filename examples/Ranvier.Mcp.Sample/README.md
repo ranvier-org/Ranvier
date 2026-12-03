@@ -69,8 +69,8 @@ Register the sample as a second stdio server next to `sagefs` in the client's `.
     },
     "ranvier-cart": {
       "type": "stdio",
-      "command": "dotnet",
-      "args": ["fsi", "--quiet", "tools/mcp-supervise.fsx", "examples/Ranvier.Mcp.Sample/bin/Debug/net10.0/Ranvier.Mcp.Sample.dll"],
+      "command": "python",
+      "args": ["Build/bootstrap.py", "mcp-supervise", "examples/Ranvier.Mcp.Sample/bin/Debug/net10.0/Ranvier.Mcp.Sample.dll"],
       "env": {}
     }
   }

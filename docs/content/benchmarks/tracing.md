@@ -26,7 +26,7 @@ load and null check (`0 B` steady-state overhead).
 Changes to `Trace`{fsharp} instrumentation are validated with the dual untraced/traced harness:
 
 ```shell
-dotnet fsi --exec build.fsx -- perf trace <output-directory>
+./build.sh perf trace <output-directory>
 ```
 
 | Gate | Requirement |

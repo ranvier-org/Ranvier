@@ -88,13 +88,11 @@ jobs:
       # The signal maps compile the view projects of a Ranvier.View checkout against this core.
       - name: Check out Ranvier.View beside the repository
         run: .github/scripts/view-sibling.sh
+      - uses: ./.github/actions/cache-build
       - name: Build the site
-        run: dotnet fsi build.fsx -- docs
+        run: ./build.sh docs
       - name: Install browser test dependencies
-        working-directory: docs/maps/tests/browser
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
+        run: ./build.sh ci-tools install-browser-tests
       # The live editor's browser compiler and the command-line tool come from the manifest's one fickl release.
       # On Linux, fickl prints its version in ANSI colours, with the colour reset on a line of its own.
       - name: Record the fickl compiler version
@@ -104,9 +102,7 @@ jobs:
           echo "FICKL_COMPILER_VERSION=$version" >> "$GITHUB_ENV"
       - name: Check the signal maps in a browser
         if: inputs.compiler_diagnostic != true
-        working-directory: docs/maps/tests/browser
-        run: |
-          npx playwright test
+        run: ./build.sh ci-tools test-browser
       - name: Compare live compiler worker counts
         if: inputs.compiler_diagnostic == true
         working-directory: docs/maps/tests/browser

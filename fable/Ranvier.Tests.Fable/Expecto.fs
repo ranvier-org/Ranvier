@@ -1,3 +1,4 @@
+#if FABLE_COMPILER
 /// <summary>The part of Expecto the suite uses, over Fable.Mocha, so its files compile unchanged under Fable.</summary>
 [<AutoOpen>]
 module Expecto
@@ -145,3 +146,6 @@ module Expect =
         | Some _ when typeof<'e>.FullName.StartsWith "System." -> ()
         | Some e -> failwithf "%s. Expected %s, got: %s" message typeof<'e>.Name e.Message
         | None -> failwithf "%s. Expected %s" message typeof<'e>.Name
+#else
+module internal Ranvier.Tests.Fable.Desktop
+#endif
