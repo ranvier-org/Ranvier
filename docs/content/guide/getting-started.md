@@ -201,10 +201,10 @@ workflows both as self-checking console scenarios and as tabs of a shared Avalon
 ```shell
 git clone --recurse-submodules https://github.com/shayanhabibi/Ranvier.Examples.git
 cd Ranvier.Examples
-dotnet fsi --exec build.fsx -- build
-dotnet fsi --exec build.fsx -- test
-dotnet fsi --exec build.fsx -- run-fsharp-console
-dotnet fsi --exec build.fsx -- run-csharp-desktop
+./build.sh build
+./build.sh test
+./build.sh run-fsharp-console
+./build.sh run-csharp-desktop
 ```
 
 Matching introductory order-pricing apps also run via

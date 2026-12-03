@@ -7,3 +7,5 @@ proofs/** text eol=lf
 # Extraction output, compared byte for byte by check.sh. Its line wrapping can leave trailing spaces.
 proofs/differential/engine.ml -whitespace
 proofs/differential/engine.mli -whitespace
+build.sh text eol=lf
+Build/** text eol=lf

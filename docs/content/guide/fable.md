@@ -58,7 +58,7 @@ HTML, hydration, and document-head ownership (or build custom UI adapters on
 
 ## Supported surface
 
-The shared Node.js test suite (`dotnet fsi --exec build.fsx -- test-fable`) verifies all core
+The shared Node.js test suite (`./build.sh test-fable`) verifies all core
 reactive primitives under inline and promise delivery:
 
 | Area | Supported under Fable | Target-specific adapters |

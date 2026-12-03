@@ -45,7 +45,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - run: node --test .github/scripts/*.test.cjs
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: ./.github/actions/cache-build
+      - run: ./build.sh workflow-scripts
 
   # Each .NET test job builds the core in one flavour, untraced or traced. The two flavours share bin and obj, and a
   # switch between them recompiles every project.
@@ -60,18 +64,18 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+      - uses: ./.github/actions/cache-build
       - name: Test Ranvier.Tests
-        run: dotnet test tests/Ranvier.Tests -c Release
+        run: ./build.sh qualify dotnet --suite Ranvier.Tests
       - name: Test Ranvier.CSharp.Tests
-        run: dotnet test tests/Ranvier.CSharp.Tests -c Release
+        run: ./build.sh qualify dotnet --suite Ranvier.CSharp.Tests
       - name: Test Ranvier.Wire.Tests
-        run: dotnet test tests/Ranvier.Wire.Tests -c Release
+        run: ./build.sh qualify dotnet --suite Ranvier.Wire.Tests
       - name: Test shared mutation observation
-        run: dotnet run --project tests/MutationObservation/Shared.fsproj -c Release
+        run: ./build.sh qualify dotnet --suite mutation
       # The vendored Thoth.Json files must equal the pinned upstream commit plus src/Ranvier.Wire/Vendor/Thoth.Json/patches.
       - name: Check the vendored Thoth.Json
-        shell: pwsh
-        run: ./src/Ranvier.Wire/Vendor/Thoth.Json/refresh.ps1 -Check
+        run: ./build.sh refresh-thoth --check
 
   dotnet-traced:
     name: .NET tests, traced
@@ -84,8 +88,9 @@ jobs:
         with:
           global-json-file: global.json
       # The trace log and its queries compile in only with RanvierTrace, and their tests with them.
+      - uses: ./.github/actions/cache-build
       - name: Test Ranvier.Tests, traced
-        run: dotnet test tests/Ranvier.Tests -c Release -p:RanvierTrace=true
+        run: ./build.sh qualify traced
 
   # The signal map tests build the docs map workspace end to end, a Fable compile included, in a job of their own.
   docs-maps:
@@ -102,8 +107,9 @@ jobs:
       - name: Check out Ranvier.View beside the repository
         run: .github/scripts/view-sibling.sh
       # The signal map model reads the trace log, so its tests compile only in a traced build.
+      - uses: ./.github/actions/cache-build
       - name: Test Ranvier.Docs.Maps.Tests, traced
-        run: dotnet test docs/maps/tests -c Release -p:RanvierTrace=true
+        run: ./build.sh qualify maps
 
   # Packs the five core libraries untraced and traced, then builds and runs a net8.0 consumer of the netstandard2.1
   # packages (which needs the .NET 8 runtime) and compiles and runs the Fable tests against the packages' Fable sources.
@@ -121,13 +127,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - name: Install npm packages
-        run: npm ci
-      - name: Restore tools
-        run: dotnet tool restore
+      - uses: ./.github/actions/cache-build
       - name: Check package compatibility
-        shell: pwsh
-        run: ./tests/check-package-compatibility.ps1 -CheckFable
+        run: ./build.sh package-compatibility --check-fable
 
   # A NativeAOT publish over the library assemblies, Ranvier.Wire included, rooted: any IL2xxx/IL3xxx warning fails
   # the publish, and the binary exits non-zero when an exception or a ToString text differs from the expected text,
@@ -145,10 +147,9 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+      - uses: ./.github/actions/cache-build
       - name: Publish
-        run: dotnet publish tests/Ranvier.AotSmoke -c Release -r linux-x64 -p:RanvierTrace=${{ matrix.trace }} -o artifacts/aot
-      - name: Run
-        run: ./artifacts/aot/Ranvier.AotSmoke
+        run: ./build.sh qualify aot --runtime linux-x64 --trace ${{ matrix.trace }}
 
   # The publish command's release pipeline with the push replaced by a listing: builds, packs every source project
   # untraced and traced, then checks each package's id, version, lib frameworks and trace build. The two .NET test jobs
@@ -169,12 +170,11 @@ jobs:
       # The solution restore includes the signal maps, which reference a Ranvier.View checkout's view projects.
       - name: Check out Ranvier.View beside the repository
         run: .github/scripts/view-sibling.sh
+      - uses: ./.github/actions/cache-build
       - name: Pack and dry-publish
-        run: dotnet fsi build.fsx -- publish --dry-publish --skip-tests
+        run: ./build.sh publish --dry-publish --skip-tests
       - name: Check the packages
-        run: node .github/scripts/packages.cjs bin src
-      - name: Check shared DOM package consumers
-        run: node .github/scripts/dom-package-consumer.cjs bin
+        run: ./build.sh qualify packages
       - uses: actions/upload-artifact@v7
         with:
           name: nuget-packages
@@ -189,11 +189,9 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-      - name: Restore tools
-        run: dotnet tool restore
-      # Tracked F# sources only: `build.fsx --dry-format` also globs untracked output such as dist/.
+      - uses: ./.github/actions/cache-build
       - name: Check formatting
-        run: dotnet fantomas --check $(git ls-files '*.fs' ':(exclude)src/Ranvier.Wire/Vendor/**')
+        run: ./build.sh format --dry-format --tracked
 
   # Every page under docs/content is in a Theme.menu of docs/Site.fs (docs/MenuCoverage.fs). Runs on
   # documentation-only changes too: the site itself builds only after a merge, in docs.yml.
@@ -205,8 +203,9 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+      - uses: ./.github/actions/cache-build
       - name: Check every docs page is in a menu
-        run: dotnet run --project docs/docs.fsproj -- check-menus
+        run: ./build.sh qualify menus
 
   fable:
     name: Fable tests
@@ -221,26 +220,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - name: Install npm packages
-        run: npm ci
-      - name: Restore tools
-        run: dotnet tool restore
-      - name: Compile the tests
-        run: dotnet fickl fable/Ranvier.Tests.Fable -e .fs.js -o dist/tests -c Release
-      - name: Compile the traced tests
-        run: dotnet fickl fable/Ranvier.Tests.Fable -e .fs.js -o dist/tests-traced -c Release
-        env:
-          RanvierTrace: 'true'
-      - name: Run the tests and report
-        run: node fable/Ranvier.Tests.Fable/Report.mjs
-      - name: Compile browser mutation observation
-        run: dotnet fickl tests/MutationObservation/Browser.fsproj -c Release --noCache -o artifacts/mutation-browser
-      - name: Install browser mutation fixture dependencies
-        run: npm ci --prefix tests/MutationObservation
-      - name: Install Chromium
-        run: npx --prefix tests/MutationObservation playwright install --with-deps chromium
-      - name: Test browser mutation observation
-        run: node tests/MutationObservation/run-browser.mjs artifacts/mutation-browser
+      - uses: ./.github/actions/cache-build
+      - name: Run untraced, traced and browser Fable tests
+        run: ./build.sh test-fable --clean-install
 
   # The fickl release in .config/dotnet-tools.json carries the browser compiler the docs live editor runs. Runs on
   # documentation-only changes too: the docs build only after a merge, so a roll that lacks it fails here first.

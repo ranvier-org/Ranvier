@@ -211,7 +211,7 @@ reactive invariants as build errors or warnings:
 In this repository, run the full analyzer gate across library projects with:
 
 ```bash
-dotnet fsi --exec build.fsx -- analyze --group library --build
+./build.sh analyze --group library --build
 ```
 
 ## CLI and coding-agent daemon (`rfs`)

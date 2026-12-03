@@ -7,12 +7,20 @@ on:
     branches: [master]
     paths:
       - 'proofs/**'
+      - 'Build/**'
+      - 'build.sh'
+      - 'Directory.Build.*'
+      - 'nuget.config'
       - 'src/Ranvier/**'
       - 'global.json'
       - '.github/workflows/proofs-site.yml'
   pull_request:
     paths:
       - 'proofs/**'
+      - 'Build/**'
+      - 'build.sh'
+      - 'Directory.Build.*'
+      - 'nuget.config'
       - 'src/Ranvier/**'
       - 'global.json'
       - '.github/workflows/proofs-site.yml'
@@ -45,7 +53,7 @@ jobs:
       - name: Key the site by its inputs
         id: key
         run: |
-          key="$(git rev-parse HEAD:proofs HEAD:global.json HEAD:.github/workflows/proofs-site.yml | sha256sum | cut -c1-40)"
+          key="$(git rev-parse HEAD:proofs HEAD:Build HEAD:build.sh HEAD:global.json HEAD:Directory.Build.props HEAD:Directory.Build.targets HEAD:nuget.config HEAD:.github/workflows/proofs-site.yml | sha256sum | cut -c1-40)"
           echo "name=proofs-site-$key" >> "$GITHUB_OUTPUT"
       # A site is reused only from a run of this repository whose workflow file is this one, which computed the name by
       # the step above. A fork's run can upload under any name.
@@ -103,14 +111,15 @@ jobs:
           opam update
           opam install rocq-core.9.1.0 rocq-stdlib.9.2.0 rocq-stdpp.1.13.0 rocq-iris-heap-lang.4.5.0 zarith.1.14
           opam clean --all-switches --download-cache --logs --repo-cache --untracked
+      - uses: ./.github/actions/cache-build
       - name: Audit the proofs
         if: steps.reuse.outputs.hit != 'true'
-        run: bash proofs/check.sh --part rocq
+        run: ./build.sh proofs check --part rocq
       - name: Build the site
         if: steps.reuse.outputs.hit != 'true'
         env:
           PROOFS_BASE_URL: /Ranvier/proofs/
-        run: bash proofs/site.sh
+        run: ./build.sh proofs site
       # A reused site is uploaded again, which restarts its retention.
       - uses: actions/upload-artifact@v7
         with:
@@ -135,8 +144,9 @@ jobs:
       - uses: ocaml/setup-ocaml@v3
         with:
           ocaml-compiler: '4.14.2'
+      - uses: ./.github/actions/cache-build
       - name: Check the model against the F# core
-        run: opam exec -- bash proofs/check.sh --part conformance
+        run: opam exec -- ./build.sh proofs check --part conformance
 
   publish:
     needs: [site, conformance]

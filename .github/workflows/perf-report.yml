@@ -99,11 +99,12 @@ jobs:
             assert.equal(m.run, String(run.id));
             assert.equal(m.head, run.head_sha);
             assert.match(m.head, /^[0-9a-f]{40}$/);
-      - run: dotnet build bench/Ranvier.Counters -c Release -p:RanvierTrace=false -p:RanvierCounters=false -o out/head/worker
+      - uses: ./.github/actions/cache-build
+      - run: ./build.sh ci-tools build-timing-worker out/head/worker
       - name: Record master measurement
         env:
           HEAD: ${{ github.event.workflow_run.head_sha }}
-        run: dotnet fsi build.fsx -- perf record "$HEAD" "$RUNNER_TEMP/record/runs/$HEAD.json" "$RUNNER_TEMP/report/ab-arm64-counters.json" "$RUNNER_TEMP/report/ab-x64-timing.json"
+        run: ./build.sh perf record "$HEAD" "$RUNNER_TEMP/record/runs/$HEAD.json" "$RUNNER_TEMP/report/ab-arm64-counters.json" "$RUNNER_TEMP/report/ab-x64-timing.json"
       - name: Preserve and publish history with optimistic retries
         env:
           HEAD: ${{ github.event.workflow_run.head_sha }}

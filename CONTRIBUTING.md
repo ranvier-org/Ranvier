@@ -19,10 +19,10 @@ gh api -X PUT repos/ranvier-org/Ranvier/rulesets/<id> --input .github/rulesets/m
 
 ## Build CLI and pre-commit checks
 
-Every repository task runs through `build.fsx`, a [Partas.Build](https://github.com/shayanhabibi/partas.build) script:
+Run repository tasks with `./build.sh` (or `.\build.cmd` on Windows). The wrapper republishes the native runner when its inputs change.
 
 ```shell
-dotnet fsi build.fsx -- --help
+./build.sh --help
 ```
 
 | Command | What it does |
@@ -39,19 +39,19 @@ dotnet fsi build.fsx -- --help
 | `publish` | Builds, tests, packs, and pushes to NuGet (`--api-key` / `NUGET_API_KEY`; `--dry-publish` validates only) |
 
 Global flags: `--quick` skips restores and cleaning, `--format` formats before building, `--dry-format` checks formatting before building, and `-c` selects configuration (default `Release`).
-`build.fsx` discovers `src/` and `tests/` projects automatically via `Partas.TypeProvider.BuildHelper` once added to the solution.
+The build runner reads library and test projects from `Ranvier.slnx`.
 
 ### Git hooks
 
 Enable the tracked pre-commit hook after cloning (requires Git, PowerShell 7, and the .NET SDK):
 
 ```powershell
-pwsh -NoProfile -File scripts/setup-hooks.ps1
+.\build.cmd hooks setup
 ```
 
 It checks staged whitespace, whole staged F# files with the pinned Fantomas version, and `FOR-REVIEW` markers via the comment-hygiene scanner (string literals containing markers are allowed). Checks inspect a temporary copy of index contents without modifying or staging files.
 
-Run the hook checks manually with `pwsh -NoProfile -File scripts/check-staged.ps1`, bypass when needed with `git commit --no-verify`, and test the hook itself in a disposable repository with `pwsh -NoProfile -File scripts/test-hooks.ps1`.
+Run the hook checks manually with `./build.sh hooks check`, bypass when needed with `git commit --no-verify`, and test the hook itself in a disposable repository with `.\build.cmd hooks test`.
 
 See [Publishing packages](docs/releasing.md) for release automation.
 
@@ -88,7 +88,7 @@ squash commit message.
 
 ## Publishing
 
-`dotnet fsi build.fsx -- publish` pushes a package only when each of its dependencies resolves on nuget.org, on a
+`./build.sh publish` pushes a package only when each of its dependencies resolves on nuget.org, on a
 source that [`nuget.config`](nuget.config) maps to its id, or among the packages of the same push ([`feed.cjs`](.github/scripts/feed.cjs)). It holds back the rest, then fails
 naming them. `--dry-publish` lists what a push would accept and refuse, and the feed that satisfies each external
 dependency.
@@ -104,7 +104,7 @@ NuGet, or this checkout as a sibling directory for changes that span both reposi
 |----------|-----|------------|
 | CI | .NET tests | `Ranvier.Tests` (untraced or traced), `Ranvier.CSharp.Tests`, `Ranvier.Wire.Tests`, `MutationObservation/Shared.fsproj`, or traced `Ranvier.Docs.Maps.Tests` fails, vendored Thoth.Json drifts from its pin plus patches, or package compatibility fails |
 | CI | NativeAOT smoke | NativeAOT publish or `Ranvier.AotSmoke` exits non-zero (traced or untraced) |
-| CI | Packages | `build.fsx -- publish --dry-publish --skip-tests` fails, or a package differs from expected `.Traced`/untraced id, version, or target frameworks, or DOM consumer checks fail |
+| CI | Packages | `./build.sh publish --dry-publish --skip-tests` fails, or a package differs from expected `.Traced`/untraced id, version, or target frameworks, or DOM consumer checks fail |
 | CI | Formatting | `fantomas --check` reports an unformatted `.fs` file |
 | CI | Docs menu coverage | `docs/Site.fs` (`check-menus`) finds docs pages missing from a menu |
 | CI | Fable tests | traced or untraced Node.js suites, Playwright/Chromium `MutationObservation`, or Fable package consumer checks fail |

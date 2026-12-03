@@ -7,10 +7,10 @@ If it is not setup in your environment, ask your USER for permission to set it u
 
 For `///` XML documentation comments, read the `fsharp-xml-docs` skill
 (`.claude/skills/fsharp-xml-docs/SKILL.md`) before writing, reviewing or fixing them. It covers the
-tag set and ships an audit script (`scripts/audit.fsx`) for FS3390 and convention checks.
+tag set. Run scoped convention checks with `./build.sh xml-doc-audit <paths>`.
 
 Use scoped structural XML checks and an FS3390-enabled project build for documentation
-validation. Do not run `audit.fsx --compiler`: even a four-file invocation has retained
+validation. Do not run `./build.sh xml-doc-audit --compiler`: even a four-file invocation has retained
 32 GB of managed memory on this solution, and earlier attempts exceeded 49 GB. Treat this
 as a tooling limitation; preserve the actual project build and analyzer gates.
 
@@ -41,5 +41,5 @@ helpers, applying these repository-specific limits:
 - **Known bridge/check quirks.** Restart the client if tools drop after `initialize` ([SageFs#138](https://github.com/WillEhrendreich/SageFs/issues/138));
   ignore `sagefs check` SDK version mismatches from `global.json` roll-forward ([SageFs#139](https://github.com/WillEhrendreich/SageFs/issues/139));
   wait for `Ready` before `switch_session` ([SageFs#140](https://github.com/WillEhrendreich/SageFs/issues/140)). Ask the user before stopping or reinstalling the SageFs daemon.
-- **Final gate through `build.fsx`.** Always finish with `dotnet fsi build.fsx -- test` and the analyzer gate:
-  `dotnet fsi build.fsx -- analyze --group <library|examples> --build` (one run per group).
+- **Final gate through the native runner.** Always finish with `./build.sh test` and the analyzer gate:
+  `./build.sh analyze --group <library|examples> --build` (one run per group).

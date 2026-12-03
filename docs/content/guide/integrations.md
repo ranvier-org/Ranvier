@@ -209,7 +209,7 @@ use host =
 | **In-process `Exposure`{fsharp}** | Register `Expose.value`{fsharp}, `Expose.messages`{fsharp}, `Expose.messageShapes`{fsharp}, and `Expose.node`{fsharp} before `Start ()`{fsharp}; call thread-safe `Dispatch`{fsharp} and `WaitVersion`{fsharp} |
 | **MCP resources & core tools** | Resources `ranvier://state` and `ranvier://state/{name}` (with `resources/subscribe`); tools `snapshot`, `dispatch` (single or batch step diffs), and `wait_version` |
 | **Traced MCP tools (`RANVIER_TRACE`)** | `explain` (`{node, messages}` → value, source line, `why`, `whyNot`, `stale:`, `unread:`, `cutoff:`), `graph`, and `node` (`around` 0–2 hops); configured via `McpAdapterOptions`{fsharp} |
-| **Dev & CI scripts** | `dotnet fsi --quiet --exec tools/mcp-supervise.fsx <app.dll>` (hot assembly reload + history replay) and `tools/mcp-call.fsx` (stateless single-command CLI) |
+| **Dev & CI scripts** | `./build.sh mcp-supervise <app.dll>` (hot assembly reload + history replay) and `./build.sh mcp-call` (stateless single-command CLI) |
 
 [^mvu-apply]: [`mvu_apply_writes_before_commands`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#mvu_apply_writes_before_commands), [`mvu_apply_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#mvu_apply_spec).
 [^mvu-disposed]: [`mvu_disposed_drops_dispatch`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#mvu_disposed_drops_dispatch).

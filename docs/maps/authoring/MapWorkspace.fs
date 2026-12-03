@@ -647,7 +647,7 @@ module MapWorkspace =
                 match export units [] with
                 | Error found -> Error found
                 | Ok (live, found) ->
-                    // Fickl is a local tool of the repository; a build outside build.fsx may not have restored it.
+                    // Fickl is a local tool of the repository; a build outside the build driver may not have restored it.
                     let restored, output = run options.Repository [] "dotnet" [ "tool"; "restore" ]
 
                     match

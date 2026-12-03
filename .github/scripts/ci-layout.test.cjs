@@ -21,22 +21,35 @@ test('each core .NET gate runs in exactly one job', () => {
   }
 });
 
-test('the untraced and traced test jobs each build one flavour of the core', () => {
-  const tests = id => jobs[id].split(/\r?\n/).filter(line => /run: dotnet (test|run) /.test(line));
-  assert.ok(tests('dotnet').length > 0);
-  for (const line of tests('dotnet')) assert.doesNotMatch(line, /RanvierTrace=true/, line);
-  for (const id of ['dotnet-traced', 'docs-maps']) {
-    assert.ok(tests(id).length > 0, id);
-    for (const line of tests(id)) assert.match(line, /-p:RanvierTrace=true/, line);
+test('the untraced and traced test jobs each select one core flavour', () => {
+  const commands = id => jobs[id].split(/\r?\n/).map(line => line.trim())
+    .filter(line => line.startsWith('run: ./build.sh qualify '));
+  assert.deepEqual(commands('dotnet'), [
+    'run: ./build.sh qualify dotnet --suite Ranvier.Tests',
+    'run: ./build.sh qualify dotnet --suite Ranvier.CSharp.Tests',
+    'run: ./build.sh qualify dotnet --suite Ranvier.Wire.Tests',
+    'run: ./build.sh qualify dotnet --suite mutation',
+  ]);
+  assert.deepEqual(commands('dotnet-traced'), ['run: ./build.sh qualify traced']);
+  assert.deepEqual(commands('docs-maps'), ['run: ./build.sh qualify maps']);
+  for (const [name, target] of [['traced', 'tests/Ranvier.Tests'], ['maps', 'docs/maps/tests']]) {
+    const runner = fs.readFileSync(path.join(__dirname, '../../Build/Program.fs'), 'utf8');
+    const start = runner.indexOf(`command "${name}" {`);
+    assert.ok(start >= 0, name);
+    const body = runner.slice(start).split(/\n\s*command "/)[0];
+    assert.ok(body.includes(`dotnet test ${target} -c Release -p:RanvierTrace=true`), name);
   }
 });
 
 test('one job packs for both package consumer checks', () => {
-  const checks = Object.entries(jobs).filter(([, body]) => body.includes('check-package-compatibility.ps1')).map(([id]) => id);
+  const checks = Object.entries(jobs)
+    .filter(([, body]) => body.includes('run: ./build.sh package-compatibility')).map(([id]) => id);
   assert.deepEqual(checks, ['package-consumers']);
-  assert.match(jobs['package-consumers'], /check-package-compatibility\.ps1 -CheckFable/);
+  assert.match(jobs['package-consumers'], /run: \.\/build\.sh package-compatibility --check-fable/);
   assert.match(jobs['package-consumers'], /dotnet-version: 8\.0\.x/);
-  assert.match(jobs['package-consumers'], /dotnet tool restore/);
+  const runner = fs.readFileSync(path.join(__dirname, '../../Build/Program.fs'), 'utf8');
+  const gate = runner.split('command "package-compatibility" {')[1].split(/\n\s*command "/)[0];
+  assert.match(gate, /dotnet tool restore/);
 });
 
 test('required CI result waits for every verification job and rejects failed or cancelled jobs', () => {

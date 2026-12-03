@@ -1,0 +1,18 @@
+// Gate 1 of the verify-trace command compiles this file twice into a throwaway project, with and without the
+// LABEL define, against the untraced library. The two builds must compile to the same IL and the same JS.
+
+module LabelZeroCost
+
+open Ranvier
+
+let build (graph: Graph) (i: int) =
+    use _ = graph.Activate ()
+    let count = createSignal i
+    let total = createMemo (fun _ -> count.Value * 2)
+
+#if LABEL
+    Trace.label (graph, total, $"total {i} of {count.Value}")
+#endif
+
+    count.Value <- 3
+    total.Value

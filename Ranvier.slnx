@@ -11,7 +11,7 @@
     <File Path="package.json" />
   </Folder>
   <Folder Name="/Build/">
-    <File Path="build.fsx" />
+    <Project Path="Build/Build.fsproj" />
   </Folder>
   <Folder Name="/examples/Ranvier.Mcp.Sample/">
     <Project Path="examples/Ranvier.Mcp.Sample/Ranvier.Mcp.Sample.fsproj" />

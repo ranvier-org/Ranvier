@@ -6,11 +6,11 @@ collection, concurrency, and extension contracts across `src/Ranvier/`, `src/Ran
 
 ## Commands
 
-- Build: `bash proofs/build.sh`
-- Audit: `bash proofs/check.sh`
-- Differential check: `bash proofs/differential/run.sh [count] [seed]`
-- Documentation: `bash proofs/docs.sh`, which prints where the pages are. Start at the Guarantees page.
-- Navigator site: `bash proofs/site.sh`, which writes `site/output`. Published at `/proofs/` of the documentation site.
+- Build: `./build.sh proofs build`
+- Audit: `./build.sh proofs check`
+- Differential check: `./build.sh proofs differential [--count N] [--seed S]`
+- Documentation: `./build.sh proofs docs`, which prints where the pages are. Start at the Guarantees page.
+- Navigator site: `./build.sh proofs site`, which writes `site/output`. Published at `/proofs/` of the documentation site.
 
 All five run from any directory. See `VERSIONS.md` for the toolchain. The audit and the differential check also need the
 .NET SDK, since they rebuild `src/Ranvier`. Under WSL they run the Windows `dotnet.exe`.
@@ -32,12 +32,12 @@ differential check is testing evidence for that table, and it is not a proof: ag
 trace on the programs generated, and says nothing of other programs. Agreement also says nothing of whether the behaviour
 is right. A program can reach a Confirmed entry of `BUGS.md` and agree, since the model has that bug too.
 
-`differential/run.sh` generates programs, runs each on real `Signal`, `Memo` and `Effect` objects (`Generate.fsx`) and on
+`./build.sh proofs differential` generates programs, runs each on real `Signal`, `Memo` and `Effect` objects (`Tools/Generate.fs`) and on
 the extracted interpreter (`driver.ml`), and compares the traces and the end states. It exits nonzero on the first
 difference, printing the program, both sides and the seed, and also when 5% or more of the programs are skipped, when more
 than 1% are excluded, or when the compared programs fall below a coverage floor.
 
-The end states are `observed` in `theories/Extract.v` and `Interpreter.View` in `Generate.fsx`: each node's value, status,
+The end states are `observed` in `theories/Extract.v` and `Interpreter.View` in `Tools/Generate.fs`: each node's value, status,
 failure, freshness, `unannounced`, runs, disposal, queued flag, and source and observer counts, with the queue length and the
 root's error count. They are compared at the program's end and again after a closing that reads every memo and flushes. The
 first keeps a stale node visible, and the second shows what it was hiding. **The view reads private fields by name, so
@@ -46,10 +46,10 @@ runs it when `proofs/`, `src/Ranvier/Core.fs` or the files compiled before it ch
 run tries new programs. A change the generated programs do not distinguish passes, so the check narrows drift and does not
 eliminate it. The watchdog covers the F# side only: the workflow's `timeout-minutes` bounds the model driver.
 
-What the comparison leaves out, each reported by `run.sh`:
+What the comparison leaves out, each reported by `./build.sh proofs differential`:
 
 - **Pure-scope violations.** A pure memo's body creates no node or cleanup, by construction: the F# raises a new exception
-  each time, and the model has one failure identity. `run.sh` prints how many draws this drops.
+  each time, and the model has one failure identity. `./build.sh proofs differential` prints how many draws this drops.
 - **Repeated zero divisors and 32-bit integer overflows.** The same reason applies: the F# harness evaluates arithmetic in checked 32-bit `int` while the model computes over unbounded `Z`, so a program raising more than one zero divisor or overflowing `int` is excluded when it runs, up to a cap of 1%.
 - **Programs that diverge on both sides.** The model has no result, and the F# passed its budget or ended its process
   by a stack overflow or the watchdog (`fatal`). Any other exit of the F# process fails the check. Neither has a
@@ -61,8 +61,8 @@ and no second thread, since the command language has none. `Graph.Flush` appears
 to a higher creation index than the body's reads, or sit under a guard that stops changing the value, apart from a template
 whose effect cleanup writes its own source under the core's `inCleanup` guard.
 
-After changing the interpreter, copy the generated files: `bash proofs/build.sh`, then
-`cp proofs/engine.ml proofs/engine.mli proofs/differential/`. `check.sh` fails until they match. CI compiles the committed
+After changing the interpreter, copy the generated files: `./build.sh proofs build`, then
+`cp proofs/engine.ml proofs/engine.mli proofs/differential/`. `./build.sh proofs check` fails until they match. CI compiles the committed
 copy, so it needs no Rocq.
 
 ## Layout
@@ -103,18 +103,18 @@ copy, so it needs no Rocq.
 - `theories/Heap/Concurrency.v`: HeapLang separation-logic specifications for `guarded_enter_spec`, `serialised_acquire_spec`, `serialised_release_spec`, `post_queued_spec`, `pending_dispatch_claim_spec`, `pending_dispatch_close_spec`, `read_memo_fast_spec`, `signal_set_fast_split_spec`, `default_comparer_null_sentinel_spec`, and `fast_write_token_spec`.
 - `theories/Heap/Extensions.v`: HeapLang separation-logic specifications for `query_start_refresh_spec`, `query_publish_fenced_spec`, `query_lease_dispose_spec`, `query_commit_staging_spec`, and `mvu_apply_spec`.
 - `theories/Heap/Deltas.v`: HeapLang separation-logic specifications for `key_change_merge_spec`, `projection_reader_record_spec`, and `projection_reader_read_spec`.
-- `conformance/Harness.fsx`: the graph with its trace, and reflection over the core's private state.
-- `conformance/Scenarios.fsx`: the scenarios on real `Signal`, `Memo` and `Effect` objects.
-- `theories/Conformance/Expected.v`: their traces, generated by `Scenarios.fsx`.
+- `Tools/Harness.fs`: the graph with its trace, and reflection over the core's private state.
+- `Tools/Scenarios.fs`: the scenarios on real `Signal`, `Memo` and `Effect` objects.
+- `theories/Conformance/Expected.v`: their traces, generated by `Tools/Scenarios.fs`.
 - `theories/Conformance/Check.v`: the scenarios as programs, each checked against its trace.
 - `theories/Extract.v`: the end-state view and the closing, and the extraction of `trace_of`, `observed` and `current_flags` to OCaml.
 - `differential/engine.ml`, `differential/engine.mli`: the committed extraction.
 - `differential/driver.ml`: reads programs and runs the extracted `observed`.
-- `differential/Generate.fsx`: the program generator, the text form, and the interpreter over real objects.
-- `differential/run.sh`: the comparison.
-- `theories/Audit.v`: one `Print Assumptions` per theorem; `check.sh` reads it.
-- `docs.sh`, `docs/guarantees.py`, `docs/ranvier.css`, `docs/ranvier.js`: the pages, the Guarantees overview and their checks.
-- `site.sh`, `site/`: the Navigator site, built with `FSharp.Data.Rocq` and `Nacara.Plugin.Rocq`.
+- `Tools/Generate.fs`: the program generator, the text form, and the interpreter over real objects.
+- `./build.sh proofs differential`: the comparison.
+- `theories/Audit.v`: one `Print Assumptions` per theorem; `./build.sh proofs check` reads it.
+- `./build.sh proofs docs`, `Build/ProofToolchain/Guarantees.cs`, `docs/ranvier.css`, `docs/ranvier.js`: the pages, the Guarantees overview and their checks.
+- `./build.sh proofs site`, `site/`: the Navigator site, built with `FSharp.Data.Rocq` and `Nacara.Plugin.Rocq`.
 - `BUGS.md`: defect ledger. `CORRESPONDENCE.md`: model-to-F# map.
 
 ## Theorem index
@@ -351,7 +351,7 @@ copy, so it needs no Rocq.
 - **Core engine guarantees.** `check_invariant` (`engine_ok_all`), `engine_settled_preserved`, `no_lost_wakeups`, `engine_inv_preserved`, `sched_ok_all`, ownership teardown/disposal theorems, `well_behaved_nothing_passed`, `glitch_free_read`, `convergence`, and closed-program heap adequacy (`heap_refines_pure`, `heap_no_lost_wakeups`).
 - **Refinement fragment.** `weak_refinement_except`, `exact_refinement_except` (conditional on `runs_agree`), and `engine_of_answers_on` (under `refinable` + `bodies_total`). `BUGS.md` tracks the five remaining unproved obligations (`runs_agree_bridge`, `queue_order_through_memos`, `answers_where_reference_settles`, `memos_below_stuck_paths`, `cleanups_before_replacement`) and the open statements.
 - **Model-only saturated-write skip.** `Pure/Optimised.v` verifies the epoch/stamp notify-skip design (`SkipAll`) against `Pure/Engine.v` (`optimised_simulates`, `optimised_trace_eq`, `optimised_refines`, `optimised_cleanups`); `src/Ranvier/Core.fs` runs the base un-skipped engine without `g_epoch` / `g_stamps` fields.
-- **Boundary to F#.** Every model theorem reaches `src/` through `CORRESPONDENCE.md`, with `proofs/differential/run.sh` and `proofs/conformance/Scenarios.fsx` providing executable test evidence.
+- **Boundary to F#.** Every model theorem reaches `src/` through `CORRESPONDENCE.md`, with `./build.sh proofs differential` and `proofs/Tools/Scenarios.fs` providing executable test evidence.
 
 ## Literature
 

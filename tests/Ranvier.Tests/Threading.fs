@@ -170,7 +170,7 @@ let private holdFlush (context: SynchronizationContext) (g: Graph) : HeldFlush =
 
 /// <summary>
 /// A dispatcher that wakes an owner thread waiting in <c>WaitPost</c> on each post, as
-/// <c>samples/dispatch-async.fsx</c> does.
+/// <c>samples/DispatchAsync.fs</c> does.
 /// </summary>
 type private WakingDispatcher() =
     let wake = new AutoResetEvent (false)

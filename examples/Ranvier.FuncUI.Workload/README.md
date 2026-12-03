@@ -15,9 +15,9 @@ dotnet run --project examples/Ranvier.FuncUI.Workload/Workload.fsproj -c Release
 dotnet run --project examples/Ranvier.FuncUI.Workload/Workload.fsproj -c Release -p:RanvierTrace=false -- elmish
 dotnet run --project examples/Ranvier.FuncUI.Workload/Workload.fsproj -c Release -p:RanvierTrace=false -- elmish-cached
 dotnet run --project examples/Ranvier.FuncUI.Workload/Workload.fsproj -c Release -p:RanvierTrace=false -- --verify
-python examples/Ranvier.FuncUI.Workload/source_metadata.py
+./build.sh workload-metadata
 dotnet run --project examples/Ranvier.FuncUI.Workload/Workload.fsproj -c Release -p:RanvierTrace=false -- --measure --output examples/Ranvier.FuncUI.Workload/results/raw.json
-python examples/Ranvier.FuncUI.Workload/report.py examples/Ranvier.FuncUI.Workload/results/raw.json
+./build.sh workload-report examples/Ranvier.FuncUI.Workload/results/raw.json
 ```
 
 The desktop feed updates one task every 100 ms. The headless verifier checks real control properties after every message in four deterministic traces at 100 and 1,000 tasks, plus native identity, callbacks, disposal and independent instances. `--smoke` closes the desktop after two seconds.
@@ -28,4 +28,4 @@ Each scenario has 600 messages, two untimed warmups and eight measured repetitio
 
 Allocation counts cover the current UI thread only. GC collection counts are process-wide; GC runs between trials, outside timing. Results describe this machine and this workload. Headless Avalonia uses real controls and templates but does not measure desktop GPU rendering, presentation, frame rate or input latency. The dashboard deliberately retains just 50 visible rows. Fine-grained selectors still inspect the shared immutable model on writes, and search/page changes incur topology work.
 
-See `results/report.md`, `results/summary.json`, `results/raw.json` and `results/source.json` for the measured results, raw per-message samples and source identity. The metadata script uses RTK, Git and PowerShell to capture this Windows environment. Use `--items <count>` to change the desktop dataset; edit `Measurement.fs` and `Model.fs` to change the benchmark matrix or traces before generalizing to an application.
+See `results/report.md`, `results/summary.json`, `results/raw.json` and `results/source.json` for the measured results, raw per-message samples and source identity. The metadata script uses Git and PowerShell to capture this Windows environment. Use `--items <count>` to change the desktop dataset; edit `Measurement.fs` and `Model.fs` to change the benchmark matrix or traces before generalizing to an application.
