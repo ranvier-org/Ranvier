@@ -217,6 +217,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 65,073 | 164,790 | 1,530,704 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 65,044 | 164,790 | 1,530,756 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 65,043 | 164,768 | 1,530,924 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 65,044 | 164,813 | 1,530,897 |
 
 ## app-table
 
@@ -435,6 +436,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 2,068,965 | 4,207,367 | 60,994,650 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 2,068,926 | 4,207,745 | 60,994,636 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 2,068,899 | 4,207,347 | 60,993,921 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 2,068,893 | 4,207,160 | 60,993,947 |
 
 ## async-recover
 
@@ -653,6 +655,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 92,517 | 25,738 | 311,838 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 92,241 | 25,742 | 311,832 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 92,241 | 25,740 | 311,841 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 92,239 | 25,740 | 311,840 |
 
 ## async-resolve
 
@@ -871,6 +874,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 2,716,462 | 614,764 | 7,631,135 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 2,707,213 | 614,808 | 7,631,149 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 2,707,218 | 614,731 | 7,631,212 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 2,707,243 | 614,810 | 7,631,204 |
 
 ## batch
 
@@ -1089,6 +1093,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 30,154 | 1,624 | 13,934 | 7,007 | 3,591 | 19,696 | 115,933 | 67,375 | 178,791 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 30,027 | 1,554 | 13,934 | 7,005 | 3,591 | 19,696 | 115,933 | 67,353 | 178,803 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 30,027 | 1,554 | 13,934 | 7,117 | 3,591 | 19,696 | 149,469 | 67,353 | 178,824 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 30,027 | 1,554 | 13,934 | 7,117 | 3,591 | 19,696 | 149,469 | 67,353 | 178,824 |
 
 ## chain
 
@@ -1307,6 +1312,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,217 | 80,917 | 58,608 | 174,322 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 13,017 | 318 | 1,240 | 17,083 | 440 | 4,613 | 2,709 | 18,206 | 80,917 | 58,608 | 174,323 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 13,017 | 318 | 1,240 | 17,083 | 440 | 5,085 | 2,709 | 18,218 | 110,085 | 58,609 | 174,327 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 13,081 | 318 | 1,240 | 17,083 | 440 | 5,085 | 2,709 | 18,219 | 110,085 | 58,609 | 174,327 |
 
 ## chain-affinity
 
@@ -1525,6 +1531,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 1,240 | 1,985 | 1,447 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 1,240 | 1,985 | 1,447 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 1,240 | 1,985 | 1,447 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 1,240 | 1,985 | 1,447 |
 
 ## chain-map
 
@@ -1743,6 +1750,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 468 | 4,700 | 726 | 82,024 | 18,900 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 468 | 4,700 | 726 | 82,024 | 18,900 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 468 | 5,154 | 726 | 111,192 | 18,900 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 468 | 5,154 | 726 | 111,192 | 18,900 |
 
 ## chain-on
 
@@ -1961,6 +1969,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 2,021 | 4,449 | 85,379 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 2,021 | 4,437 | 84,558 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 2,021 | 4,437 | 84,558 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 2,021 | 4,437 | 84,558 |
 
 ## control
 
@@ -2179,6 +2188,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 74,681 | 466,258 | 2,281,398 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 74,682 | 466,093 | 2,281,363 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 74,681 | 471,722 | 2,277,772 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 74,681 | 471,763 | 2,277,671 |
 
 ## create
 
@@ -2397,6 +2407,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 13,440,126 | 2,840,112 | 1,580,927 | 9,400,337 | 5,369,258 | 2,075,410 | 1,661,916 | 3,968,754 | 33,406,146 | 33,522,006 | 44,664,696 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 13,440,125 | 2,840,238 | 1,580,925 | 9,399,337 | 5,349,328 | 2,075,528 | 1,661,987 | 3,971,526 | 33,405,986 | 33,521,729 | 44,664,902 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 13,440,074 | 2,840,175 | 1,580,926 | 9,399,338 | 5,349,264 | 1,599,054 | 1,662,249 | 3,873,557 | 34,759,723 | 33,521,955 | 44,674,977 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 13,440,117 | 2,840,176 | 1,580,878 | 9,399,338 | 5,365,261 | 1,599,271 | 1,662,250 | 3,875,196 | 34,760,021 | 33,521,716 | 44,675,042 |
 
 ## create-on
 
@@ -2615,6 +2626,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 1,888,369 | 2,002,077 | 39,082,890 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 1,888,370 | 2,001,564 | 39,082,054 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 1,888,370 | 2,001,784 | 39,083,180 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 1,888,370 | 2,002,002 | 39,082,488 |
 
 ## cutoff
 
@@ -2833,6 +2845,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 1,181 | 50 | 14 | 43 | 285 | 65 | 56 | 367 | 1,095 | 830 | 2,807 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 1,181 | 50 | 14 | 43 | 285 | 80 | 56 | 367 | 1,419 | 830 | 2,807 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 1,181 | 50 | 14 | 43 | 285 | 80 | 56 | 367 | 1,419 | 830 | 2,807 |
 
 ## derive-effect
 
@@ -3051,6 +3064,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 268 | 5,174 | 1,539 | 597 | 21,723 | 12,928 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 268 | 5,174 | 1,542 | 597 | 21,723 | 12,928 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 268 | 5,174 | 1,734 | 597 | 30,671 | 12,928 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 268 | 5,174 | 1,734 | 597 | 30,671 | 12,928 |
 
 ## derive-on
 
@@ -3269,6 +3283,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 9,933 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,522 | 29,881 | 13,663 | 67,242 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 9,934 | 205 | 276 | 4,226 | 334 | 2,085 | 589 | 8,521 | 29,881 | 13,663 | 67,244 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 9,934 | 205 | 276 | 4,226 | 334 | 2,344 | 589 | 8,519 | 41,798 | 13,663 | 67,237 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 9,982 | 205 | 276 | 4,226 | 334 | 2,344 | 589 | 8,519 | 41,798 | 13,663 | 67,237 |
 
 ## dispose
 
@@ -3487,6 +3502,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 2,705,980 | 806,292 | 284,345 | 75,676,526 | 2,556,541 | 479,446 | 856,998 | 522,682 | 11,184,426 | 7,329,260 | 6,828,169 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 2,706,049 | 806,292 | 284,345 | 75,676,523 | 2,556,478 | 479,218 | 856,719 | 522,443 | 11,184,493 | 7,328,932 | 6,828,219 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 2,705,984 | 806,292 | 284,345 | 75,676,523 | 2,556,541 | 750,642 | 856,874 | 522,430 | 18,374,449 | 7,329,267 | 6,828,445 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 2,705,983 | 806,292 | 284,345 | 75,676,586 | 2,556,575 | 750,628 | 857,107 | 522,361 | 18,374,213 | 7,328,956 | 6,828,491 |
 
 ## dispose-on
 
@@ -3705,6 +3721,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 284,345 | 856,860 | 7,329,258 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 284,345 | 856,800 | 7,329,093 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 284,345 | 856,680 | 7,329,211 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 284,345 | 857,001 | 7,329,649 |
 
 ## editable-edit
 
@@ -3923,6 +3940,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 73,609 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 73,609 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 73,609 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 73,609 |
 
 ## editable-upstream
 
@@ -4141,6 +4159,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 128,809 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 128,809 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 128,809 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 128,809 |
 
 ## fail-recompute
 
@@ -4359,6 +4378,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 54,645 | 725 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 54,565 | 725 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 54,565 | 725 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 54,565 | 725 |
 
 ## flight
 
@@ -4577,6 +4597,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 4,040 | 8,589 | 9,165 | 9,365 | 9,393 | 5,284 | 5,291 | 9,642 | 9,173 | 9,795 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 4,040 | 8,589 | 9,165 | 9,357 | 9,393 | 5,284 | 5,291 | 9,642 | 9,173 | 9,795 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 4,040 | 8,589 | 9,165 | 9,357 | 9,393 | 5,284 | 5,291 | 9,642 | 9,173 | 9,795 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 4,040 | 8,589 | 9,165 | 9,357 | 9,393 | 5,284 | 5,291 | 9,642 | 9,173 | 9,795 |
 
 ## keyed-insert
 
@@ -4795,6 +4816,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 1,503,332 | 13,063,789 | 1,114,462 | 26,219 | 26,808 | 2,121,838 | 464,144 | 476,368 | 5,055,898 | 36,832,292 | 2,598,499 | 2,611,624 | 51,609,476 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 1,503,251 | 13,064,313 | 1,114,474 | 26,220 | 26,824 | 2,114,639 | 464,113 | 476,366 | 5,055,880 | 36,835,916 | 2,598,881 | 2,618,574 | 51,609,369 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 1,503,283 | 13,064,313 | 1,114,463 | 26,218 | 26,808 | 2,129,085 | 464,360 | 476,255 | 5,055,896 | 36,834,860 | 2,597,842 | 2,618,559 | 51,609,601 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 1,503,251 | 13,064,340 | 1,114,474 | 26,216 | 26,827 | 2,129,124 | 464,369 | 476,255 | 5,055,866 | 36,837,462 | 2,597,847 | 2,618,544 | 51,609,593 |
 
 ## keyed-remove
 
@@ -5013,6 +5035,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 1,502,062 | 13,007,076 | 1,114,107 | 23,509 | 24,663 | 2,140,605 | 411,250 | 423,895 | 4,758,137 | 36,802,938 | 1,896,500 | 1,928,510 | 47,855,080 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 1,501,981 | 13,008,120 | 1,114,124 | 23,509 | 24,679 | 2,140,686 | 411,282 | 423,952 | 4,758,084 | 36,806,953 | 1,904,146 | 1,936,144 | 47,855,378 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 1,502,013 | 13,008,106 | 1,114,109 | 23,510 | 24,664 | 2,140,924 | 411,277 | 423,818 | 4,757,995 | 36,807,885 | 1,902,916 | 1,936,149 | 47,855,177 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 1,501,981 | 13,056,088 | 1,114,122 | 23,512 | 24,678 | 2,140,929 | 411,245 | 423,836 | 4,758,005 | 36,802,779 | 1,902,854 | 1,936,059 | 47,855,159 |
 
 ## keyed-swap
 
@@ -5231,6 +5254,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 1,463,836 | 1,584,691 | 1,094,758 | 30,619 | 31,006 | 2,688,176 | 365,795 | 91,232 | 5,548,632 | 37,471,154 | 690,132 | 703,374 | 49,798,245 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 1,463,762 | 1,584,245 | 1,094,766 | 30,619 | 31,021 | 2,688,113 | 365,798 | 91,339 | 5,548,585 | 37,470,936 | 690,235 | 703,333 | 49,798,043 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 1,463,787 | 1,584,245 | 1,094,758 | 30,619 | 31,006 | 2,688,122 | 365,835 | 91,298 | 5,548,615 | 37,470,915 | 690,169 | 703,347 | 49,798,133 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 1,463,749 | 1,584,245 | 1,094,766 | 30,619 | 31,022 | 2,688,644 | 365,832 | 91,400 | 5,548,612 | 37,470,937 | 690,151 | 703,372 | 49,798,168 |
 
 ## memotable-churn
 
@@ -5449,6 +5473,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 2,450 | 5,771 | 77,489 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 2,438 | 5,314 | 74,108 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 2,438 | 5,413 | 74,117 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 2,438 | 5,314 | 74,117 |
 
 ## memotable-evict-cutoff
 
@@ -5667,6 +5692,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 56,415 | 74,574 | 97,681 | 132,913 | 2,312,352 | 2,907,329 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 55,647 | 73,806 | 88,922 | 121,898 | 2,096,063 | 2,694,280 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 55,647 | 73,806 | 88,921 | 121,905 | 2,096,065 | 2,694,280 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 55,647 | 73,806 | 88,922 | 121,905 | 2,096,065 | 2,694,280 |
 
 ## memotable-hit
 
@@ -5885,6 +5911,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 205 | 271 | 5,312 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 205 | 271 | 5,312 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 205 | 271 | 5,312 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 205 | 271 | 5,312 |
 
 ## mvu-dispatch
 
@@ -6103,6 +6130,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 32,486 | 345 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 32,422 | 345 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 32,422 | 345 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 32,422 | 345 |
 
 ## persist-write
 
@@ -6321,6 +6349,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | — | — |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | — | — |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | — | — |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | — | — |
 
 ## project-chain
 
@@ -6539,6 +6568,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 58,806 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 58,739 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 58,692 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 58,724 |
 
 ## project-churn
 
@@ -6757,6 +6787,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 22,548 | 21,232 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 22,548 | 21,232 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 22,548 | 21,233 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 22,549 | 21,255 |
 
 ## project-edit
 
@@ -6975,6 +7006,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 22,491 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 22,491 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 22,475 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 22,475 |
 
 ## project-reorder
 
@@ -7193,6 +7225,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 239,683 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 239,683 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 239,667 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 239,667 |
 
 ## select
 
@@ -7411,6 +7444,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 11,064,897 | 3,801 | 274,514 | 5,030,112 | 786,456 | 29,243 | 461,986 | 3,559,537 | 71,336 | 15,525,618 | 102,843 | 10,030,279 | 35,020,111 | 239,459 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 11,065,868 | 3,769 | 274,514 | 5,030,112 | 786,438 | 29,246 | 461,965 | 3,559,618 | 71,180 | 15,525,586 | 102,813 | 10,030,265 | 35,021,336 | 239,576 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 11,065,859 | 3,769 | 274,514 | 5,030,128 | 933,705 | 29,206 | 461,974 | 3,559,694 | 70,890 | 24,000,478 | 102,768 | 10,030,250 | 35,021,205 | 239,560 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 11,065,884 | 3,769 | 274,514 | 5,030,128 | 933,711 | 29,188 | 462,019 | 3,559,651 | 70,900 | 24,000,500 | 102,754 | 10,030,250 | 35,021,194 | 239,569 |
 
 ## server-render
 
@@ -7629,6 +7663,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | — | — | — |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | — | — | — |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | — | — | — |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | — | — | — |
 
 ## shape-diamond
 
@@ -7847,6 +7882,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 436,251 | 44,476 | 8,013,950 | 142,630 | 82,554 | 492,071 | 2,406,043 | 1,544,580 | 4,805,355 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 434,648 | 44,476 | 8,013,952 | 142,629 | 82,554 | 492,263 | 2,406,021 | 1,544,580 | 4,805,363 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 436,888 | 44,476 | 8,013,950 | 158,748 | 82,554 | 492,072 | 3,146,726 | 1,544,581 | 4,805,284 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 434,648 | 44,476 | 8,014,701 | 158,748 | 82,554 | 492,266 | 3,146,726 | 1,544,581 | 4,805,297 |
 
 ## shape-dynamic
 
@@ -8065,6 +8101,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 994,160 | 95,651 | 44,640 | 670,291 | 226,659 | 86,815 | 650,675 | 2,850,783 | 1,604,703 | 5,599,866 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 992,500 | 95,651 | 44,640 | 670,291 | 226,652 | 86,815 | 650,682 | 2,850,774 | 1,604,703 | 5,599,578 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 992,500 | 95,651 | 44,640 | 671,091 | 241,659 | 86,814 | 650,645 | 3,949,121 | 1,604,706 | 5,600,727 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 992,501 | 95,651 | 44,640 | 671,092 | 241,660 | 86,814 | 650,736 | 3,949,115 | 1,604,706 | 5,600,968 |
 
 ## stream-burst-1
 
@@ -8283,6 +8320,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 188 | 1,194 | 825 | 1,693 | 183 | 12,417 | 4,336 | 12,602 | 35,054 | 33,256 | 43,788 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 188 | 1,121 | 825 | 1,609 | 183 | 12,414 | 4,337 | 12,594 | 35,032 | 33,256 | 43,766 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 188 | 1,121 | 825 | 1,609 | 183 | 12,414 | 4,338 | 12,594 | 35,032 | 33,256 | 43,766 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 188 | 1,121 | 825 | 1,609 | 183 | 12,414 | 4,338 | 12,595 | 35,032 | 33,256 | 43,767 |
 
 ## stream-burst-16
 
@@ -8501,6 +8539,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 2,723 | 2,454 | 12,990 | 3,283 | 2,643 | 13,476 | 26,618 | 13,645 | 81,475 | 521,627 | 77,759 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 2,723 | 2,381 | 12,990 | 3,199 | 2,643 | 13,474 | 26,619 | 13,638 | 81,452 | 521,628 | 77,736 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 2,723 | 2,381 | 12,990 | 3,199 | 2,643 | 13,474 | 26,619 | 13,639 | 81,452 | 521,628 | 77,738 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 2,723 | 2,381 | 12,990 | 3,199 | 2,643 | 13,474 | 26,619 | 13,639 | 81,452 | 521,627 | 77,738 |
 
 ## stream-burst-256
 
@@ -8719,6 +8758,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 43,283 | 22,591 | 207,630 | 28,703 | 42,003 | 83,803 | 410,455 | 57,647 | 821,859 | 8,331,793 | 620,677 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 43,283 | 22,523 | 207,630 | 28,621 | 42,003 | 83,800 | 410,466 | 57,643 | 821,819 | 8,331,774 | 620,607 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 43,283 | 22,523 | 207,630 | 28,621 | 42,003 | 83,800 | 410,557 | 57,640 | 821,836 | 8,331,782 | 620,655 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 43,283 | 22,523 | 207,630 | 28,621 | 42,003 | 83,800 | 410,557 | 57,634 | 821,841 | 8,331,775 | 620,663 |
 
 ## stream-restart
 
@@ -8937,6 +8977,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 3,132 | 3,508 | 17,345 | 14,809 | 39,056 | 66,904 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 3,132 | 3,494 | 17,347 | 14,808 | 39,053 | 66,903 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 3,132 | 3,494 | 17,345 | 14,811 | 39,052 | 66,903 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 3,132 | 3,494 | 17,347 | 14,812 | 39,054 | 66,905 |
 
 ## timed-admit-both
 
@@ -9155,6 +9196,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 34,759 | 83,107 | 112,519 | 2,282,511 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 34,759 | 80,995 | 110,485 | 2,278,510 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 34,759 | 80,995 | 110,484 | 2,278,486 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 34,759 | 80,995 | 110,486 | 2,278,486 |
 
 ## timed-admit-debounce
 
@@ -9373,6 +9415,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 35,207 | 82,595 | 185,079 | 110,363 | 2,256,612 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 35,207 | 80,483 | 185,079 | 107,920 | 2,252,565 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 35,207 | 80,483 | 183,863 | 107,931 | 2,252,606 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 35,207 | 80,483 | 185,079 | 107,930 | 2,252,606 |
 
 ## timed-admit-first
 
@@ -9591,6 +9634,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 34,695 | 45,668 | 62,479 | 1,407,798 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 34,695 | 43,556 | 59,922 | 1,403,764 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 34,695 | 43,556 | 59,924 | 1,403,764 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 34,695 | 43,556 | 59,923 | 1,403,764 |
 
 ## timed-admit-last
 
@@ -9809,6 +9853,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 34,951 | 82,851 | 111,704 | 2,266,686 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 34,951 | 80,739 | 109,262 | 2,262,588 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 34,951 | 80,739 | 109,273 | 2,262,628 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 34,951 | 80,739 | 109,262 | 2,262,654 |
 
 ## timed-capture-both
 
@@ -10027,6 +10072,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 12,655 | 25,291 | 40,069 | 749,064 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 12,655 | 23,179 | 37,505 | 745,031 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 12,655 | 23,179 | 37,513 | 745,067 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 12,655 | 23,179 | 37,513 | 745,069 |
 
 ## timed-capture-debounce
 
@@ -10245,6 +10291,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 18,927 | 24,971 | 86,742 | 38,607 | 734,801 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 18,927 | 22,859 | 86,741 | 36,239 | 730,768 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 18,927 | 22,859 | 85,526 | 36,239 | 730,766 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 18,927 | 22,859 | 86,742 | 36,239 | 730,766 |
 
 ## timed-capture-first
 
@@ -10463,6 +10510,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 12,399 | 24,075 | 34,443 | 677,904 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 12,399 | 21,963 | 28,493 | 673,870 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 12,399 | 21,963 | 28,493 | 673,870 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 12,399 | 21,963 | 28,494 | 673,870 |
 
 ## timed-capture-last
 
@@ -10681,6 +10729,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 12,655 | 25,035 | 38,671 | 732,432 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 12,655 | 22,923 | 36,303 | 728,398 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 12,655 | 22,923 | 36,303 | 728,398 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 12,655 | 22,923 | 36,303 | 728,398 |
 
 ## update
 
@@ -10899,6 +10948,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 1,087,297 | 38,805 | 28,506 | 567,365 | 66,005 | 210,197 | 71,289 | 846,546 | 2,872,727 | 1,334,501 | 7,030,448 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 1,087,397 | 38,805 | 28,506 | 567,365 | 66,005 | 210,189 | 71,280 | 846,533 | 2,872,692 | 1,334,468 | 7,031,440 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 1,087,397 | 38,805 | 28,506 | 567,365 | 66,005 | 227,534 | 71,286 | 846,320 | 4,023,006 | 1,334,501 | 7,035,112 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 1,090,597 | 38,805 | 28,506 | 567,370 | 66,005 | 227,547 | 71,290 | 846,305 | 4,023,006 | 1,334,479 | 7,035,159 |
 
 ## update-on
 
@@ -11117,6 +11167,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 35,606 | 82,599 | 1,633,625 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 35,606 | 82,586 | 1,633,596 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 35,606 | 82,583 | 1,633,637 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 35,606 | 82,584 | 1,633,640 |
 
 ## work-form
 
@@ -11335,6 +11386,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 1,928,662 | 79,637 | 72,041 | 1,014,208 | 1,141,350 | 720,581 | 648,769 | 255,152 | 269,261 | 1,507,509 | 1,569,272 | 10,378,130 | 9,432,145 | 3,956,626 | 4,028,309 | 12,432,283 | 11,769,452 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 1,930,787 | 79,637 | 72,041 | 1,014,208 | 1,141,349 | 720,567 | 648,752 | 255,131 | 269,302 | 1,507,555 | 1,569,288 | 10,378,116 | 9,432,130 | 3,956,652 | 4,028,304 | 12,432,898 | 11,778,304 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 1,930,787 | 79,637 | 72,041 | 1,014,208 | 1,141,349 | 762,793 | 697,443 | 255,151 | 269,288 | 1,507,249 | 1,569,026 | 13,073,012 | 11,797,005 | 3,956,623 | 4,028,339 | 12,430,237 | 11,768,619 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 1,932,787 | 79,637 | 72,041 | 1,014,212 | 1,141,349 | 762,798 | 697,472 | 255,150 | 269,255 | 1,507,452 | 1,569,030 | 13,073,012 | 11,797,005 | 3,956,594 | 4,028,346 | 12,430,216 | 11,776,449 |
 
 ## work-status
 
@@ -11553,6 +11605,7 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 996,627 | 25,204 | 51,629 | 31,985 | 481,831 | 542,278 | 253,450 | 288,820 | 181,557 | 79,592 | 947,229 | 3,233,360 | 2,602,064 | 1,594,538 | 1,389,266 | 7,043,500 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 996,727 | 25,204 | 51,630 | 31,985 | 481,831 | 542,278 | 253,454 | 288,992 | 181,556 | 79,595 | 947,158 | 3,233,302 | 2,602,049 | 1,594,529 | 1,389,411 | 7,050,157 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 996,727 | 25,204 | 51,629 | 31,985 | 481,831 | 542,278 | 272,590 | 302,675 | 181,583 | 79,621 | 946,976 | 4,596,865 | 3,617,772 | 1,594,549 | 1,389,420 | 7,051,733 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 1,001,527 | 25,204 | 51,629 | 31,985 | 481,835 | 542,278 | 272,618 | 302,705 | 181,620 | 79,719 | 946,955 | 4,596,856 | 3,617,770 | 1,594,479 | 1,389,427 | 7,051,665 |
 
 ## work-value
 
@@ -11771,4 +11824,5 @@
 | `3ec7e69` | 2026-11-30 | perf(collections): defer small-delta KeyMap, avoid excluded-append copy, compact Positional, and SIMD-prescan Wire (#442) | 1,026,494 | 57,643 | 58,743 | 66,043 | 1,008,376 | 550,551 | 412,318 | 288,931 | 181,787 | 198,143 | 947,273 | 4,595,682 | 2,586,630 | 1,579,177 | 1,877,074 | 7,035,207 |
 | `c65d3e0` | 2026-11-30 | perf(core): direct Batch delegate, Fable MemoTable direct host, single-call Stream snapshot, Timed/CreateOn/Mvu fast paths, and bump to 0.2.7 (#443) | 1,026,594 | 57,641 | 58,743 | 66,043 | 1,008,376 | 550,551 | 412,320 | 288,954 | 181,784 | 198,173 | 947,315 | 4,595,727 | 2,586,612 | 1,579,177 | 1,877,080 | 7,032,052 |
 | `123aeec` | 2026-12-03 | build: migrate repository automation to the native Ranvier.Build runner | 1,026,594 | 57,642 | 58,743 | 66,043 | 1,008,376 | 550,551 | 442,037 | 302,942 | 181,786 | 198,147 | 947,410 | 6,393,923 | 3,602,343 | 1,579,213 | 1,877,046 | 7,036,685 |
+| `410bf84` | 2026-12-03 | build: serialize SDK initialization during restore | 1,031,386 | 57,642 | 58,743 | 66,043 | 1,008,376 | 550,551 | 442,045 | 302,931 | 181,861 | 198,029 | 947,336 | 6,393,912 | 3,602,362 | 1,579,078 | 1,876,994 | 7,036,661 |
 
