@@ -49,7 +49,7 @@ test('one job packs for both package consumer checks', () => {
   assert.match(jobs['package-consumers'], /dotnet-version: 8\.0\.x/);
   const runner = fs.readFileSync(path.join(__dirname, '../../Build/Program.fs'), 'utf8');
   const gate = runner.split('command "package-compatibility" {')[1].split(/\n\s*command "/)[0];
-  assert.match(gate, /dotnet tool restore/);
+  assert.match(gate, /Tools\.restore root \[ "fickl" \]/);
 });
 
 test('required CI result waits for every verification job and rejects failed or cancelled jobs', () => {

@@ -571,9 +571,7 @@ module Stages =
                             nodeTool "npm" [ "install" ]
                     }
 
-                    stage "compile tests" {
-                        cmd $"dotnet fickl fable/Ranvier.Tests.Fable -e .fs.js -o dist/tests -c Release"
-                    }
+                    stage "compile tests" { cmd $"dotnet fickl fable/Ranvier.Tests.Fable -e .fs.js -o dist/tests -c Release" }
                     // RanvierTrace compiles the trace log into the Release build.
                     stage "compile traced tests" {
                         env "RanvierTrace" "true"
@@ -2108,7 +2106,7 @@ let main argv =
                 stage "restore Fable qualification tools" {
                     when' fable
                     nodeTool "npm" [ "ci" ]
-                    perform (fun () -> Tools.restore root [])
+                    perform (fun () -> Tools.restore root [ "fickl" ])
                 }
 
                 perform (fun () -> Ranvier.Build.Compatibility.verify root fable)
