@@ -10,7 +10,7 @@ Three static tools inspect F# and Ranvier code before it runs — complementing 
 | Tool | Package / CLI | Where it runs | What it provides |
 | --- | --- | --- | --- |
 | **`Ranvier.AutoComplete`** | `ranvierautocomplete` ([`ranvier-fsharp`](https://github.com/ranvier-org/ranvier-fsharp)) | Ionide (VS Code), Neovim, Helix, Zed, Emacs | Drop-in declaration-incremental F# LSP server, opt-in static reactive graph hints/lenses (`RVR001`–`RVR003`), and colour swatches |
-| **`Ranvier.Analyzers`** | `Ranvier.Analyzers` ([`Ranvier.View`](https://ranvier-org.github.io/Ranvier.View/analyzers/)) | CI (`fsharp-analyzers`), MSBuild (`RanvierAnalyze`), FSAC/LSP | Compile-time F# AST rules (`RAN001`–`RAN016`) catching untracked post-`await` reads, nested effects, and view/reactive pitfalls |
+| **`Ranvier.Analyzers`** | `Ranvier.Analyzers` ([`Ranvier.View`](https://ranvier-org.github.io/Ranvier.View.NET/analyzers/)) | CI (`fsharp-analyzers`), MSBuild (`RanvierAnalyze`), FSAC/LSP | Compile-time F# AST rules (`RAN001`–`RAN016`) catching untracked post-`await` reads, nested effects, and view/reactive pitfalls |
 | **`Ranvier.FSharp.Agent`** | `rfs` ([`ranvier-fsharp`](https://github.com/ranvier-org/ranvier-fsharp)) | Terminal CLI, stdio MCP (`rfs_*`), `rfs tui` | Persistent per-workspace incremental F# compiler daemon for type-checking, symbol lookup, call graphs, and safe renames |
 
 ## `Ranvier.AutoComplete` with Ionide
@@ -198,7 +198,7 @@ Each key in `"FSharp.ranvierHints"` accepts `"off"`, `"on"`, `"hold"`, or `"togg
 ## Compile-time `Ranvier.Analyzers` (`RAN001`–`RAN016`)
 
 `Ranvier.Analyzers` (shipped from
-[`ranvier-org/Ranvier.View`](https://ranvier-org.github.io/Ranvier.View/analyzers/)) runs over the
+[`ranvier-org/Ranvier.View.NET`](https://ranvier-org.github.io/Ranvier.View.NET/analyzers/)) runs over the
 typed F# AST via `fsharp-analyzers` in CI or MSBuild (`-p:RanvierAnalyze=true`) to enforce
 reactive invariants as build errors or warnings:
 

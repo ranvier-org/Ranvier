@@ -13,8 +13,8 @@ GitHub Actions runs on a pull request from a fork only after a maintainer approv
 The rules are defined in [`.github/rulesets`](.github/rulesets) and applied with the GitHub CLI:
 
 ```shell
-gh api -X POST repos/ranvier-org/Ranvier/rulesets --input .github/rulesets/master.json
-gh api -X PUT repos/ranvier-org/Ranvier/rulesets/<id> --input .github/rulesets/master.json   # update
+gh api -X POST repos/ranvier-org/Ranvier.NET/rulesets --input .github/rulesets/master.json
+gh api -X PUT repos/ranvier-org/Ranvier.NET/rulesets/<id> --input .github/rulesets/master.json   # update
 ```
 
 ## Build CLI and pre-commit checks
@@ -58,7 +58,7 @@ See [Publishing packages](docs/releasing.md) for release automation.
 ## Examples and playgrounds
 
 Ordinary examples, playgrounds and experimental demos use the current public authoring syntax.
-View examples live in [ranvier-org/Ranvier.View](https://github.com/ranvier-org/Ranvier.View), which
+View examples live in [ranvier-org/Ranvier.View.NET](https://github.com/ranvier-org/Ranvier.View.NET), which
 documents its authoring conventions.
 
 Explicit builders, manual mounting and low-level operations remain appropriate when demonstrating
@@ -94,8 +94,8 @@ naming them. `--dry-publish` lists what a push would accept and refuse, and the 
 dependency.
 
 The view, CSS and persistence packages are built and published from their own repositories:
-[Ranvier.View](https://github.com/ranvier-org/Ranvier.View), [Ranvier.Css](https://github.com/ranvier-org/Ranvier.Css)
-and [Ranvier.Persistence](https://github.com/ranvier-org/Ranvier.Persistence). Each references the core packages from
+[Ranvier.View](https://github.com/ranvier-org/Ranvier.View.NET), [Ranvier.Css](https://github.com/ranvier-org/Ranvier.Css.NET)
+and [Ranvier.Persistence](https://github.com/ranvier-org/Ranvier.Persistence.NET). Each references the core packages from
 NuGet, or this checkout as a sibling directory for changes that span both repositories.
 
 ## Checks on a pull request

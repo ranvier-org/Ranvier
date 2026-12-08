@@ -46,7 +46,7 @@ the **Cause**, the **Fix**, and the full guide reference. See
 - **Cause:** Mutating, creating/disposing nodes, pumping, or pulling a stale node on a
   `Guarded`{fsharp} graph off its owning thread M — commonly after an `await` resumes on the
   thread pool or inside a timer callback.
-  [RAN013](https://ranvier-org.github.io/Ranvier.View/analyzers/ran013/) flags off-thread writes
+  [RAN013](https://ranvier-org.github.io/Ranvier.View.NET/analyzers/ran013/) flags off-thread writes
   statically.
 
 - **Fix:** Marshal ordered commands via `Graph.Dispatch`{fsharp}
@@ -124,7 +124,7 @@ the **Cause**, the **Fix**, and the full guide reference. See
 - **Cause:** Allocating an owned node or `cleanup`{fsharp} inside a pure scope (`memo`{fsharp}
   without `owning`{fsharp}, `createMemo`{fsharp}, `createAsync`{fsharp},
   `createEffectOn`{fsharp}'s `compute`{fsharp}, `createLookup`{fsharp} callbacks, or aggregate
-  folders). [RAN010](https://ranvier-org.github.io/Ranvier.View/analyzers/ran010/) catches this
+  folders). [RAN010](https://ranvier-org.github.io/Ranvier.View.NET/analyzers/ran010/) catches this
   statically.
 
 - **Fix:** Move allocations to an owning scope (`root`{fsharp}, `effect`{fsharp},
@@ -212,7 +212,7 @@ the **Cause**, the **Fix**, and the full guide reference. See
 ### An `asyncMemo`{fsharp} ignores changes to a signal read after `await`
 
 - **Cause:** Dynamic tracking closes at the first suspending `await`
-  ([RAN012](https://ranvier-org.github.io/Ranvier.View/analyzers/ran012/)).
+  ([RAN012](https://ranvier-org.github.io/Ranvier.View.NET/analyzers/ran012/)).
 
 - **Fix:** Bind all reactive inputs with `let!`{fsharp} / `and!`{fsharp} in Phase 1 before
   awaiting tasks.
@@ -223,7 +223,7 @@ the **Cause**, the **Fix**, and the full guide reference. See
 
 - **Cause:** An `asyncMemo`{fsharp} or `AsyncSource`{fsharp} is being recreated inside a
   re-evaluating child scope
-  ([RAN011](https://ranvier-org.github.io/Ranvier.View/analyzers/ran011/)).
+  ([RAN011](https://ranvier-org.github.io/Ranvier.View.NET/analyzers/ran011/)).
 
 - **Fix:** Hoist async node creation outside the re-running body so the boundary only reads it.
 

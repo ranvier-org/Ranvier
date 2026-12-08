@@ -165,7 +165,7 @@ bounded:
   different signals or memos, when keys call each other recursively, or when unobserved heavy
   values should remain cached up to an explicit count or byte-weight budget.
 
-[^lookup-pass]: [`pass_runs_before_effect`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#pass_runs_before_effect), [`run_passes_returns_clean`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#run_passes_returns_clean), [`core_queue_drain_refines_priority`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#core_queue_drain_refines_priority).
+[^lookup-pass]: [`pass_runs_before_effect`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Collections.html#pass_runs_before_effect), [`run_passes_returns_clean`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Collections.html#run_passes_returns_clean), [`core_queue_drain_refines_priority`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Collections.html#core_queue_drain_refines_priority).
 *)
 (*** hide ***)
 active.Dispose ()

@@ -175,7 +175,7 @@ let decoded: Result<Price, WireError> = wire.Decode json
 :::info Experimental tooling (`Ranvier.Mcp`)
 `Ranvier.Mcp` is a source/tooling spike ([API reference](/reference/ranvier-mcp/index.md),
 runnable cart at
-[`examples/Ranvier.Mcp.Sample`](https://github.com/ranvier-org/Ranvier/tree/master/examples/Ranvier.Mcp.Sample));
+[`examples/Ranvier.Mcp.Sample`](https://github.com/ranvier-org/Ranvier.NET/tree/master/examples/Ranvier.Mcp.Sample));
 its tool names and schemas may evolve.
 :::
 
@@ -211,5 +211,5 @@ use host =
 | **Traced MCP tools (`RANVIER_TRACE`)** | `explain` (`{node, messages}` → value, source line, `why`, `whyNot`, `stale:`, `unread:`, `cutoff:`), `graph`, and `node` (`around` 0–2 hops); configured via `McpAdapterOptions`{fsharp} |
 | **Dev & CI scripts** | `./build.sh mcp-supervise <app.dll>` (hot assembly reload + history replay) and `./build.sh mcp-call` (stateless single-command CLI) |
 
-[^mvu-apply]: [`mvu_apply_writes_before_commands`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#mvu_apply_writes_before_commands), [`mvu_apply_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#mvu_apply_spec).
-[^mvu-disposed]: [`mvu_disposed_drops_dispatch`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#mvu_disposed_drops_dispatch).
+[^mvu-apply]: [`mvu_apply_writes_before_commands`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Extensions.html#mvu_apply_writes_before_commands), [`mvu_apply_spec`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Heap.Extensions.html#mvu_apply_spec).
+[^mvu-disposed]: [`mvu_disposed_drops_dispatch`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Extensions.html#mvu_disposed_drops_dispatch).

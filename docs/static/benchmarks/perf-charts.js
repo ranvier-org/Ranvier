@@ -506,7 +506,7 @@
     node.addEventListener('focus', () => { output.textContent = message; });
   }
   function commitLink(commit) {
-    return element('a', { href: `https://github.com/ranvier-org/Ranvier/commit/${commit.Commit}`, class: 'rv-perf-sha' }, short(commit));
+    return element('a', { href: `https://github.com/ranvier-org/Ranvier.NET/commit/${commit.Commit}`, class: 'rv-perf-sha' }, short(commit));
   }
   function appendDeltaBadge(container, deltaPct, suffix = '') {
     const rounded = Math.round(deltaPct * 10) / 10;
@@ -1446,7 +1446,7 @@
       if (currentWindow.length > 1) {
         provenance.append(
           document.createTextNode(' · '),
-          element('a', { href: `https://github.com/ranvier-org/Ranvier/compare/${firstCommit.Commit}...${lastCommit.Commit}`, class: 'rv-perf-compare-link' }, 'Compare diff ↗'),
+          element('a', { href: `https://github.com/ranvier-org/Ranvier.NET/compare/${firstCommit.Commit}...${lastCommit.Commit}`, class: 'rv-perf-compare-link' }, 'Compare diff ↗'),
         );
       }
       const startVer = ranvierVersion(firstCommit);

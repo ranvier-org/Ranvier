@@ -1,6 +1,6 @@
 # Ranvier.CSharp
 
-C# entry points for [Ranvier](https://github.com/ranvier-org/Ranvier): the `Reactive` factories take
+C# entry points for [Ranvier](https://github.com/ranvier-org/Ranvier.NET): the `Reactive` factories take
 delegates, and extension methods cover `Graph.Run`, `Signal.Update` and the projection operators.
 
 ## Per-node equality
@@ -15,7 +15,7 @@ Reactive.EffectOn(() => label.Value, Console.WriteLine, StringComparer.OrdinalIg
 ```
 
 Call these factories inside `graph.Run` or an active graph scope; see
-[Per-node equality](https://ranvier-org.github.io/Ranvier/guide/csharp/#per-node-equality).
+[Per-node equality](https://ranvier-org.github.io/Ranvier.NET/guide/csharp/#per-node-equality).
 
 ## Basic use
 
@@ -68,15 +68,15 @@ and cancels the token of the one in progress; `IsSearching` and `Error` follow t
 
 ## Binding to XAML
 
-The core's [fixed-dependency bindings](https://ranvier-org.github.io/Ranvier/guide/bindings/)
+The core's [fixed-dependency bindings](https://ranvier-org.github.io/Ranvier.NET/guide/bindings/)
 copy one source to a target. The `Reactive` facade has no `BindSignal` or `BindMemo` factories;
 the XAML notification adapter below serves view-model properties.
 
 `ReactiveBindings` raises `INotifyPropertyChanged` and `INotifyDataErrorInfo` for view-model properties backed by
 memos and signals, inside any existing view model; `ReactiveObject` is a base class over it. See the
-[C# guide](https://ranvier-org.github.io/Ranvier/guide/csharp/#binding-to-xaml).
+[C# guide](https://ranvier-org.github.io/Ranvier.NET/guide/csharp/#binding-to-xaml).
 `ReactiveCommand` is an `ICommand` whose `CanExecute` and busy state come from graph nodes; see
-[Commands](https://ranvier-org.github.io/Ranvier/guide/csharp/#commands).
+[Commands](https://ranvier-org.github.io/Ranvier.NET/guide/csharp/#commands).
 
 ## Editable collections
 
@@ -104,7 +104,7 @@ edits if the callback throws.
 for unequal settled values under the graph policy. First reads and overflow report a reset.
 Deltas contain coalesced key hints: read current values through the projection and handle its
 pending/error states there. Dispose readers to release shared observation. See the
-[C# collection guide](https://ranvier-org.github.io/Ranvier/guide/csharp/#collections).
+[C# collection guide](https://ranvier-org.github.io/Ranvier.NET/guide/csharp/#collections).
 
 ## Tracing
 

@@ -160,7 +160,7 @@ pages.InvalidateWhere(fun key -> key.SectionId = saved.SectionId)
 ```
 
 In multi-page workflows (see
-[`examples/Ranvier.Query.Dictionary`](https://github.com/ranvier-org/Ranvier/tree/master/examples/Ranvier.Query.Dictionary)),
+[`examples/Ranvier.Query.Dictionary`](https://github.com/ranvier-org/Ranvier.NET/tree/master/examples/Ranvier.Query.Dictionary)),
 one session owns the `QueryClient`{fsharp}, each navigation stack entry owns its `Owner`{fsharp}
 and `QueryLease<_>`{fsharp} handles, and editors keep local drafts independent of cached records:
 
@@ -251,8 +251,8 @@ let view = memo {
 - **Home / logout:** dispose the session `QueryClient`{fsharp} to fence all pending loads and
   mutations.
 
-[^query-lease-dispose]: [`query_lease_dispose_idempotent_refcount`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#query_lease_dispose_idempotent_refcount), [`query_lease_dispose_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#query_lease_dispose_spec).
-[^query-publication-cutoff]: [`publication_comparer_guarded_refines_cutoff`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#publication_comparer_guarded_refines_cutoff).
-[^query-refresh-retains-data]: [`query_refresh_retains_data`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#query_refresh_retains_data), [`query_start_refresh_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#query_start_refresh_spec).
-[^query-publish-fenced]: [`query_publish_fenced`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#query_publish_fenced), [`query_publish_fenced_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#query_publish_fenced_spec).
-[^query-commit-staging]: [`query_commit_atomic_staging`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Extensions.html#query_commit_atomic_staging), [`query_commit_staging_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Extensions.html#query_commit_staging_spec).
+[^query-lease-dispose]: [`query_lease_dispose_idempotent_refcount`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Extensions.html#query_lease_dispose_idempotent_refcount), [`query_lease_dispose_spec`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Heap.Extensions.html#query_lease_dispose_spec).
+[^query-publication-cutoff]: [`publication_comparer_guarded_refines_cutoff`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Extensions.html#publication_comparer_guarded_refines_cutoff).
+[^query-refresh-retains-data]: [`query_refresh_retains_data`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Extensions.html#query_refresh_retains_data), [`query_start_refresh_spec`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Heap.Extensions.html#query_start_refresh_spec).
+[^query-publish-fenced]: [`query_publish_fenced`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Extensions.html#query_publish_fenced), [`query_publish_fenced_spec`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Heap.Extensions.html#query_publish_fenced_spec).
+[^query-commit-staging]: [`query_commit_atomic_staging`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Extensions.html#query_commit_atomic_staging), [`query_commit_staging_spec`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Heap.Extensions.html#query_commit_staging_spec).

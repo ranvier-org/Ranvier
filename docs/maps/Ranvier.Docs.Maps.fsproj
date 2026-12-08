@@ -31,8 +31,8 @@
     </ItemGroup>
 
     <Target Name="ValidateRanvierViews" BeforeTargets="CollectPackageReferences;PrepareForBuild">
-        <Error Condition="!Exists('$(RanvierViewRoot)/Local.Build.props')" Text="RanvierViewRoot must point to a ranvier-org/Ranvier.View checkout built against this core. Run .github/scripts/view-sibling.sh." />
-        <Error Condition="!Exists('$(RanvierAnimeRoot)/Local.Build.props')" Text="RanvierAnimeRoot must point to a ranvier-org/Ranvier.Anime checkout built against this core. Run .github/scripts/view-sibling.sh." />
+        <Error Condition="!Exists('$(RanvierViewRoot)/Local.Build.props')" Text="RanvierViewRoot must point to a ranvier-org/Ranvier.View.NET checkout built against this core. Run .github/scripts/view-sibling.sh." />
+        <Error Condition="!Exists('$(RanvierAnimeRoot)/Local.Build.props')" Text="RanvierAnimeRoot must point to a ranvier-org/Ranvier.Anime.NET checkout built against this core. Run .github/scripts/view-sibling.sh." />
     </Target>
 
 </Project>

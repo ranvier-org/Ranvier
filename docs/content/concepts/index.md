@@ -24,7 +24,7 @@ graph of **signals** (mutable sources), **memos** and **memo tables** (cached de
   transparently through ordinary helpers until a boundary handles them
   ([Async and boundaries](../guide/async-and-boundaries.md)).
 
-See the [Rocq & Iris proof explorer](https://ranvier-org.github.io/Ranvier/proofs/) for the
+See the [Rocq & Iris proof explorer](https://ranvier-org.github.io/Ranvier.NET/proofs/) for the
 machine-checked theorems and scope premises.
 
 ## Pages in this section
@@ -35,6 +35,6 @@ machine-checked theorems and scope premises.
 <a class="rv-card" href="/Ranvier/concepts/ecosystem/"><strong class="rv-card__title">Ecosystem</strong><p>Packages across <code>ranvier-org</code>, tradeoffs beside <code>FSharp.Data.Adaptive</code>, Rx/R3, <code>SignalsDotnet</code>, and Solid 2, and exploratory work.</p></a>
 </div>
 
-[^latest-reads]: [`run_end_edges_are_latest_reads`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Runs.html#run_end_edges_are_latest_reads).
-[^glitch-free]: [`glitch_free_read`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.WholeGraph.html#glitch_free_read), [`convergence`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.WholeGraph.html#convergence).
-[^cutoff]: [`cutoff`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Runs.html#cutoff), [`resolve_clean_unmoved`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Check.html#resolve_clean_unmoved).
+[^latest-reads]: [`run_end_edges_are_latest_reads`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Runs.html#run_end_edges_are_latest_reads).
+[^glitch-free]: [`glitch_free_read`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.WholeGraph.html#glitch_free_read), [`convergence`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.WholeGraph.html#convergence).
+[^cutoff]: [`cutoff`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Runs.html#cutoff), [`resolve_clean_unmoved`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Check.html#resolve_clean_unmoved).

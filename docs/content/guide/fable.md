@@ -52,7 +52,7 @@ graph {
 ```
 
 See [Getting started](getting-started.md#from-nuget) for package versions and
-[Ranvier.View](https://ranvier-org.github.io/Ranvier.View/view/) for browser mounting, server
+[Ranvier.View](https://ranvier-org.github.io/Ranvier.View.NET/view/) for browser mounting, server
 HTML, hydration, and document-head ownership (or build custom UI adapters on
 [fixed-dependency bindings](effects-and-bindings.md#one-source-bindings)).
 

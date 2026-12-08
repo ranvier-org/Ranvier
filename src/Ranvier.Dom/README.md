@@ -1,7 +1,7 @@
 # Ranvier.Dom
 
 DOM contracts shared by Ranvier's browser and native view backends. The source is generated from
-WebKit's IDL and the curated native UI scope in `ranvier-org/Ranvier.WebCore`, rather than
+WebKit's IDL and the curated native UI scope in `ranvier-org/Ranvier.WebCore.NET`, rather than
 TypeScript's browser-wide DOM declarations.
 
 Reference `Ranvier.Dom` for .NET (`net10.0` with NativeAOT support and `netstandard2.1`) or

@@ -173,4 +173,4 @@ controls [
   graph; called from a Blazor event handler outside the graph, they queue for the next posted
   drain. Write a `Signal`{fsharp} directly when the handler needs the updated value immediately.
 
-[^serialised-acquire]: [`serialised_acquire_mutual_exclusion`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Concurrency.html#serialised_acquire_mutual_exclusion), [`serialised_acquire_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Concurrency.html#serialised_acquire_spec).
+[^serialised-acquire]: [`serialised_acquire_mutual_exclusion`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Concurrency.html#serialised_acquire_mutual_exclusion), [`serialised_acquire_spec`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Heap.Concurrency.html#serialised_acquire_spec).
