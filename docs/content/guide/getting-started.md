@@ -22,10 +22,10 @@ with `dotnet fickl` (see [Fable](fable.md)).
 | `Ranvier.Wire` (`.Traced`) | `0.2.7` | Cross-target JSON wire codecs (.NET + Fable) with input bounds | [Integrations](integrations.md#wire-transport) |
 | `Ranvier.Mcp` | source | Expose live graph snapshots, MVU messages, and trace tools over MCP | [Integrations](integrations.md#model-context-protocol) |
 | `Ranvier.AutoComplete` / `Ranvier.FSharp.Agent` | `0.1.6` | Incremental F# LSP (`ranvierautocomplete`), Ionide `RanvierAnalysis`, and `rfs` CLI/MCP | [Editor tooling and analyzers](tooling.md) |
-| `Ranvier.View` (+ `.Dom`, `.Anime`, `Ranvier.Analyzers`) | sibling | Reactive views, SSR/hydration, motion, and compile-time F# analyzers | [Ranvier.View](https://ranvier-org.github.io/Ranvier.View/) |
-| `Ranvier.Css` (+ `.Bindings`, `.View`, `.Build`) | sibling | Typed CSS properties, composite utilities, static CSS extraction | [Ranvier.Css](https://ranvier-org.github.io/Ranvier.Css/) |
-| `Ranvier.Persistence` (+ `.Marten`, `.KurrentDB`) | sibling | Persisted reactive inputs, snapshots, and journal restore | [Ranvier.Persistence](https://ranvier-org.github.io/Ranvier.Persistence/) |
-| `Ranvier.Dag` | sibling | Multi-core content-addressed incremental demand graphs | [Ranvier.Dag](https://github.com/ranvier-org/Ranvier.Dag) |
+| `Ranvier.View` (+ `.Dom`, `.Anime`, `Ranvier.Analyzers`) | sibling | Reactive views, SSR/hydration, motion, and compile-time F# analyzers | [Ranvier.View](https://ranvier-org.github.io/Ranvier.View.NET/) |
+| `Ranvier.Css` (+ `.Bindings`, `.View`, `.Build`) | sibling | Typed CSS properties, composite utilities, static CSS extraction | [Ranvier.Css](https://ranvier-org.github.io/Ranvier.Css.NET/) |
+| `Ranvier.Persistence` (+ `.Marten`, `.KurrentDB`) | sibling | Persisted reactive inputs, snapshots, and journal restore | [Ranvier.Persistence](https://ranvier-org.github.io/Ranvier.Persistence.NET/) |
+| `Ranvier.Dag` | sibling | Multi-core content-addressed incremental demand graphs | [Ranvier.Dag](https://github.com/ranvier-org/Ranvier.Dag.NET) |
 
 ::::tabs
 :::tab F#
@@ -61,15 +61,15 @@ dotnet add package Ranvier.Elmish
 ## Views and tooling
 
 `Ranvier.View`, `Ranvier.View.Dom`, `Ranvier.View.Anime`, and `Ranvier.Analyzers` live in
-[ranvier-org/Ranvier.View](https://github.com/ranvier-org/Ranvier.View) (`Fable.Ranvier.Anime`
-lives in [ranvier-org/Ranvier.Anime](https://github.com/ranvier-org/Ranvier.Anime)). Their
-[documentation](https://ranvier-org.github.io/Ranvier.View/) covers installation, the `Xantham.*`
+[ranvier-org/Ranvier.View.NET](https://github.com/ranvier-org/Ranvier.View.NET) (`Fable.Ranvier.Anime`
+lives in [ranvier-org/Ranvier.Anime.NET](https://github.com/ranvier-org/Ranvier.Anime.NET)). Their
+[documentation](https://ranvier-org.github.io/Ranvier.View.NET/) covers installation, the `Xantham.*`
 feed, templates, server rendering, motion, and analyzer rules (`RAN001`–`RAN016`).
 
 For declaration-incremental F# LSP checking, Ionide static reactive-graph hints
 (`FSharp.ranvierAnalysis`), and `rfs`, see [Editor tooling and analyzers](tooling.md). Combine
-views with [typed CSS](https://ranvier-org.github.io/Ranvier.Css/view/css/) and
-[persisted inputs](https://ranvier-org.github.io/Ranvier.Persistence/guide/persistence/) when
+views with [typed CSS](https://ranvier-org.github.io/Ranvier.Css.NET/view/css/) and
+[persisted inputs](https://ranvier-org.github.io/Ranvier.Persistence.NET/guide/persistence/) when
 building full browser or native apps.
 
 ## Native AOT and trimming
@@ -171,7 +171,7 @@ Next, explore [The graph](graph.md), [Lifetimes](lifetimes.md), [Signals](signal
 
 ## Runnable examples
 
-In this repository under [`examples/`](https://github.com/ranvier-org/Ranvier/tree/master/examples):
+In this repository under [`examples/`](https://github.com/ranvier-org/Ranvier.NET/tree/master/examples):
 
 - **`examples/Ranvier.Query.Dictionary`** — multi-page dictionary navigation, scoped query leases,
   independent editor drafts, and post-navigation mutation reconciliation ([Queries](queries.md)).
@@ -183,12 +183,12 @@ In this repository under [`examples/`](https://github.com/ranvier-org/Ranvier/tr
 - **`examples/Ranvier.FuncUI.Workload`** — desktop projection and per-row reactivity workload.
 
 Browser UI playgrounds live in the
-[Ranvier.View examples](https://ranvier-org.github.io/Ranvier.View/examples/), and incident
+[Ranvier.View examples](https://ranvier-org.github.io/Ranvier.View.NET/examples/), and incident
 capture/replay is demonstrated in the
-[shop replay recipe](https://ranvier-org.github.io/Ranvier.Persistence/guide/shop-replay/).
+[shop replay recipe](https://ranvier-org.github.io/Ranvier.Persistence.NET/guide/shop-replay/).
 
 For full multi-project F# and C# desktop and console applications, clone
-[Ranvier.Examples](https://github.com/shayanhabibi/Ranvier.Examples), which runs four complete
+[Ranvier.Examples](https://github.com/ranvier-org/Ranvier.Examples.NET), which runs four complete
 workflows both as self-checking console scenarios and as tabs of a shared Avalonia workbench:
 
 | Workflow | Stack | Console target | Guides |
@@ -199,7 +199,7 @@ workflows both as self-checking console scenarios and as tabs of a shared Avalon
 | Elmish expense review | F# + `Ranvier.Elmish` | `run-elmish-console` | [Integrations](integrations.md#elmish) |
 
 ```shell
-git clone --recurse-submodules https://github.com/shayanhabibi/Ranvier.Examples.git
+git clone --recurse-submodules https://github.com/ranvier-org/Ranvier.Examples.NET.git
 cd Ranvier.Examples
 ./build.sh build
 ./build.sh test

@@ -333,12 +333,12 @@ if more than one pass intervened).
 For measured instruction counts across commits, see
 [Benchmarks → Projections](../benchmarks/projections.md).
 
-[^row-retire]: [`unlink_active_removes_child`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#unlink_active_removes_child), [`owner_links_active_mid_unlink_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Collections.html#owner_links_active_mid_unlink_spec), [`notify_removed_wakes_observers`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#notify_removed_wakes_observers), [`dispose_reverse_order`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#dispose_reverse_order).
-[^pass-before-effect]: [`pass_runs_before_effect`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#pass_runs_before_effect), [`run_passes_returns_clean`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#run_passes_returns_clean).
-[^key-coalesce]: [`key_changes_added_removed_cancels`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Deltas.html#key_changes_added_removed_cancels), [`key_changes_removed_added_replaces`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Deltas.html#key_changes_removed_added_replaces).
-[^membership-precedes]: [`key_changes_membership_precedes_changed`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Deltas.html#key_changes_membership_precedes_changed).
-[^reader-cap]: [`projection_reader_cap_resets`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Deltas.html#projection_reader_cap_resets).
-[^positional-frame]: [`positional_frame_prefix_suffix`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Deltas.html#positional_frame_prefix_suffix).
+[^row-retire]: [`unlink_active_removes_child`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Collections.html#unlink_active_removes_child), [`owner_links_active_mid_unlink_spec`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Heap.Collections.html#owner_links_active_mid_unlink_spec), [`notify_removed_wakes_observers`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Collections.html#notify_removed_wakes_observers), [`dispose_reverse_order`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Ownership.html#dispose_reverse_order).
+[^pass-before-effect]: [`pass_runs_before_effect`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Collections.html#pass_runs_before_effect), [`run_passes_returns_clean`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Collections.html#run_passes_returns_clean).
+[^key-coalesce]: [`key_changes_added_removed_cancels`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Deltas.html#key_changes_added_removed_cancels), [`key_changes_removed_added_replaces`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Deltas.html#key_changes_removed_added_replaces).
+[^membership-precedes]: [`key_changes_membership_precedes_changed`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Deltas.html#key_changes_membership_precedes_changed).
+[^reader-cap]: [`projection_reader_cap_resets`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Deltas.html#projection_reader_cap_resets).
+[^positional-frame]: [`positional_frame_prefix_suffix`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Deltas.html#positional_frame_prefix_suffix).
 *)
 (*** hide ***)
 mapStore.Dispose ()

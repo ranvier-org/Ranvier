@@ -40,7 +40,7 @@ delegate-based factories and extension methods.
 
 Package builds from this source include F# sources for Fable's JavaScript target. The same core
 APIs support signals, memos, effects, bindings and collections on both targets; see the
-[Fable guide](https://ranvier-org.github.io/Ranvier/guide/fable/).
+[Fable guide](https://ranvier-org.github.io/Ranvier.NET/guide/fable/).
 
 ## Graph activation and inference
 
@@ -48,7 +48,7 @@ A graph is a single-writer consistency domain. Use `graph { ... }` to make it cu
 constructing nodes. Leaving the block restores the previous graph and keeps the new nodes alive.
 
 Static bindings infer their graph from the bound sources, so they can wire nodes without an
-explicit activation. See [The graph](https://ranvier-org.github.io/Ranvier/guide/graph/).
+explicit activation. See [The graph](https://ranvier-org.github.io/Ranvier.NET/guide/graph/).
 
 ## Choosing the right API
 
@@ -119,7 +119,7 @@ For architectural layers built on top of the core graph:
 - **[Ranvier.Query](https://www.nuget.org/packages/Ranvier.Query)**: shared keyed remote queries,
   stale-while-revalidate refresh, and batched mutation reconciliation.
 
-- **[Ranvier.Dag](https://github.com/ranvier-org/Ranvier.Dag)**: standalone multi-core,
+- **[Ranvier.Dag](https://github.com/ranvier-org/Ranvier.Dag.NET)**: standalone multi-core,
   content-addressed incremental build/compiler task graphs without per-node UI observer tracking.
 
 ## Fixed-dependency bindings and ownership
@@ -143,8 +143,8 @@ graph directly into a target `Signal<'T>` or `SignalPort<'T>` with two-level inp
 Owners dispose children and cleanups together in reverse acquisition order. A cleanup registered
 after a child is created runs before that child is disposed, both on disposal and before a run's
 owned resources are replaced. See
-[Bindings](https://ranvier-org.github.io/Ranvier/guide/effects-and-bindings/) and
-[Cleanup](https://ranvier-org.github.io/Ranvier/guide/lifetimes/#cleanup).
+[Bindings](https://ranvier-org.github.io/Ranvier.NET/guide/effects-and-bindings/) and
+[Cleanup](https://ranvier-org.github.io/Ranvier.NET/guide/lifetimes/#cleanup).
 
 ## Keyed row factories
 
@@ -162,7 +162,7 @@ readers (`tryHead`, `tryLast`, `tryItem`, `head`, `last`, `item`) are supported.
 `map`, `mapWith`, `sortBy`, `sortByDescending`, `take`, `skip`, `sub`, `partition`, `distinctBy`,
 `groupBy`), and fold/search/extreme aggregates raise `NotSupportedException`. Use
 `createProjectionWith` when consumers need reactive row values. See
-[Projections](https://ranvier-org.github.io/Ranvier/guide/collections/#projections).
+[Projections](https://ranvier-org.github.io/Ranvier.NET/guide/collections/#projections).
 
 ## Per-node equality
 
@@ -173,18 +173,18 @@ Ordinary factories use `GraphOptions.Equality`. Override a node's value cutoff w
 overloads).
 
 Pending, failed, waiting, and caught-error transitions still propagate; see
-[Per-node equality](https://ranvier-org.github.io/Ranvier/guide/equality-and-timing/#per-node-comparers).
+[Per-node equality](https://ranvier-org.github.io/Ranvier.NET/guide/equality-and-timing/#per-node-comparers).
 
 ## Bounded memo tables and multi-core demand graphs
 
 `MemoTable<'K, 'V>` (`createMemoTable*`, `MemoTable.Create*`, and `memoTable { ... }`) memoizes
 keyed reactive derivations under an entry or weight budget while keeping reactive dependency slots
 alive for observed keys and retaining optional `'Stamp` cutoffs across payload eviction; see
-[Memo tables](https://ranvier-org.github.io/Ranvier/guide/memo-tables/).
+[Memo tables](https://ranvier-org.github.io/Ranvier.NET/guide/memo-tables/).
 
 For multi-core, content-addressed incremental build or compiler pipelines (`Session`,
 `Fork`/`Join`, firewall rules, and generational cache eviction) without per-node UI observer
-tracking, see standalone [Ranvier.Dag](https://github.com/ranvier-org/Ranvier.Dag).
+tracking, see standalone [Ranvier.Dag](https://github.com/ranvier-org/Ranvier.Dag.NET).
 
 ## Editable collections and change readers
 
@@ -223,18 +223,18 @@ old row. `Edit` batches synchronous writes and retains applied edits if its call
 
 `NewKeyReader()` reports membership and order; `NewValueReader()` also reports `Changed` for
 unequal settled values. See
-[Collections](https://ranvier-org.github.io/Ranvier/guide/collections/) and
-[Collection views](https://ranvier-org.github.io/Ranvier/guide/collection-views-and-aggregates/)
+[Collections](https://ranvier-org.github.io/Ranvier.NET/guide/collections/) and
+[Collection views](https://ranvier-org.github.io/Ranvier.NET/guide/collection-views-and-aggregates/)
 for reader cursors, observation lifetime, and incremental view costs.
 
 ## Tracing
 
 `Ranvier.Traced` is the same assembly, namespaces and version built with the per-graph event log
 and its queries. Reference it in place of `Ranvier` for development builds; see
-[Tracing](https://ranvier-org.github.io/Ranvier/guide/tracing-and-journal/).
+[Tracing](https://ranvier-org.github.io/Ranvier.NET/guide/tracing-and-journal/).
 
 ## Links
 
-- [Documentation](https://ranvier-org.github.io/Ranvier/)
-- [Source](https://github.com/ranvier-org/Ranvier)
-- [MIT License](https://github.com/ranvier-org/Ranvier/blob/master/LICENSE)
+- [Documentation](https://ranvier-org.github.io/Ranvier.NET/)
+- [Source](https://github.com/ranvier-org/Ranvier.NET)
+- [MIT License](https://github.com/ranvier-org/Ranvier.NET/blob/master/LICENSE)

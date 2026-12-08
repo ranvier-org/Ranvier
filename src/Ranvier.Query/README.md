@@ -46,6 +46,6 @@ with a traced graph build.
 
 Package builds include Fable sources and a standalone source project, tested in CI through
 traced and untraced package consumers. Under Fable, promise results arrive on later microtasks;
-graph dispatch runs inline and needs no pump. See [Queries](https://ranvier-org.github.io/Ranvier/guide/queries/),
-[Query navigation](https://ranvier-org.github.io/Ranvier/guide/query-navigation/), and
-[Fable](https://ranvier-org.github.io/Ranvier/fable/).
+graph dispatch runs inline and needs no pump. See [Queries](https://ranvier-org.github.io/Ranvier.NET/guide/queries/),
+[Query navigation](https://ranvier-org.github.io/Ranvier.NET/guide/query-navigation/), and
+[Fable](https://ranvier-org.github.io/Ranvier.NET/fable/).

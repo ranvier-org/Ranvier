@@ -3,9 +3,9 @@
 </p>
 
 <p align="center">
-  <a href="https://ranvier-org.github.io/Ranvier/">Documentation</a>
+  <a href="https://ranvier-org.github.io/Ranvier.NET/">Documentation</a>
   &middot;
-  <a href="https://ranvier-org.github.io/Ranvier/benchmarks/">Benchmarks</a>
+  <a href="https://ranvier-org.github.io/Ranvier.NET/benchmarks/">Benchmarks</a>
   &middot;
   <a href="LICENSE">MIT License</a>
 </p>
@@ -81,7 +81,7 @@ graph.Run(() =>
 });
 ```
 
-Read the [full documentation](https://ranvier-org.github.io/Ranvier/).
+Read the [full documentation](https://ranvier-org.github.io/Ranvier.NET/).
 
 ## Features
 
@@ -119,7 +119,7 @@ Read the [full documentation](https://ranvier-org.github.io/Ranvier/).
 - [Formal proofs](proofs/README.md) machine-check graph invariants, execution soundness, async
   flights, and collection incrementality in Rocq and Iris.
 
-- [Views](https://ranvier-org.github.io/Ranvier.View/) use typed F# components for browser
+- [Views](https://ranvier-org.github.io/Ranvier.View.NET/) use typed F# components for browser
   rendering, server HTML and hydration.
 
 - [Fable](docs/content/guide/fable.md) compiles the same model to JavaScript. Package builds
@@ -127,13 +127,13 @@ Read the [full documentation](https://ranvier-org.github.io/Ranvier/).
   target differences.
 
 The view components are built in
-[ranvier-org/Ranvier.View](https://github.com/ranvier-org/Ranvier.View), with
-[typed CSS](https://github.com/ranvier-org/Ranvier.Css) and
-[persistence](https://github.com/ranvier-org/Ranvier.Persistence) in their own repositories.
+[ranvier-org/Ranvier.View.NET](https://github.com/ranvier-org/Ranvier.View.NET), with
+[typed CSS](https://github.com/ranvier-org/Ranvier.Css.NET) and
+[persistence](https://github.com/ranvier-org/Ranvier.Persistence.NET) in their own repositories.
 
 ## Examples
 
-[Ranvier.Examples](https://github.com/shayanhabibi/Ranvier.Examples) holds complete F# and C#
+[Ranvier.Examples](https://github.com/ranvier-org/Ranvier.Examples.NET) holds complete F# and C#
 applications built on Ranvier, each as a console scenario and as a tab of an Avalonia desktop
 workbench:
 

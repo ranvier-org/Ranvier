@@ -35,7 +35,7 @@ jobs:
           node -e 'require("node:fs").appendFileSync(process.env.GITHUB_OUTPUT, "commit=" + require("./.github/scripts/dom-contracts.json").commit + "\n")'
       - uses: actions/checkout@v7
         with:
-          repository: ranvier-org/Ranvier.WebCore
+          repository: ranvier-org/Ranvier.WebCore.NET
           ref: ${{ steps.generator.outputs.commit }}
           path: .dom-generator
           persist-credentials: false

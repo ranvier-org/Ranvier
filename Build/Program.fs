@@ -117,7 +117,7 @@ module Spec =
             ]
         ]
 
-    /// The ranvier-org/Ranvier.View checkout: `RanvierViewRoot` when set, else a sibling of this repository.
+    /// The ranvier-org/Ranvier.View.NET checkout: `RanvierViewRoot` when set, else a sibling of this repository.
     let viewsRoot =
         match System.Environment.GetEnvironmentVariable "RanvierViewRoot" with
         | null

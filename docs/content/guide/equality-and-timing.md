@@ -245,6 +245,6 @@ controls [
 ]
 ```
 
-[^signal-noop]: [`signal_update_noop`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Check.html#signal_update_noop).
-[^memo-cutoff]: [`cutoff`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Runs.html#cutoff), [`resolve_clean_unmoved`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Check.html#resolve_clean_unmoved).
-[^comparer-throw]: [`comparer_throw_contained`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#comparer_throw_contained).
+[^signal-noop]: [`signal_update_noop`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Check.html#signal_update_noop).
+[^memo-cutoff]: [`cutoff`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Runs.html#cutoff), [`resolve_clean_unmoved`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Check.html#resolve_clean_unmoved).
+[^comparer-throw]: [`comparer_throw_contained`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Ownership.html#comparer_throw_contained).

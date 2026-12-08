@@ -179,7 +179,7 @@ even if stale), `untracked { return detail.Value }`{fsharp} refreshes `detail`{f
 while still recording zero observer edges on the caller. Nested `untracked`{fsharp} blocks compose
 cleanly, restoring outer tracking only when the outermost block exits.
 
-[^flush-clean]: [`flush_returns_clean`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Scheduler.html#flush_returns_clean), [`queued_at_most_once_new_graph`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Scheduler.html#queued_at_most_once_new_graph), [`heap_flush_returns_clean`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Scheduler.html#heap_flush_returns_clean).
-[^glitch-free]: [`glitch_free_read`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.WholeGraph.html#glitch_free_read).
-[^failed-batch]: [`failed_batch_leaves_queue`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#failed_batch_leaves_queue).
-[^untracked-reads]: [`run_end_edges_are_latest_reads`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Runs.html#run_end_edges_are_latest_reads), [`untracked_read_reached`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.WholeGraph.html#untracked_read_reached).
+[^flush-clean]: [`flush_returns_clean`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Scheduler.html#flush_returns_clean), [`queued_at_most_once_new_graph`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Scheduler.html#queued_at_most_once_new_graph), [`heap_flush_returns_clean`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Heap.Scheduler.html#heap_flush_returns_clean).
+[^glitch-free]: [`glitch_free_read`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.WholeGraph.html#glitch_free_read).
+[^failed-batch]: [`failed_batch_leaves_queue`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Ownership.html#failed_batch_leaves_queue).
+[^untracked-reads]: [`run_end_edges_are_latest_reads`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Runs.html#run_end_edges_are_latest_reads), [`untracked_read_reached`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.WholeGraph.html#untracked_read_reached).

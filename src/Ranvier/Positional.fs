@@ -95,9 +95,9 @@ module internal Positional =
     /// Shared prefix and suffix runs trim in O(N) without intermediate allocations; contiguous inserts or removals, single
     /// replacements, and adjacent swaps emit directly, and the longest-increasing-subsequence pass runs in O(M log M)
     /// over the M keys in the changed middle slice
-    /// (<see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Deltas.html#positional_frame_prefix_suffix">positional_frame_prefix_suffix</see>,
-    /// <see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Deltas.html#positional_pure_inserts_correct">positional_pure_inserts_correct</see>,
-    /// <see href="https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Deltas.html#positional_pure_removes_correct">positional_pure_removes_correct</see>).
+    /// (<see href="https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Deltas.html#positional_frame_prefix_suffix">positional_frame_prefix_suffix</see>,
+    /// <see href="https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Deltas.html#positional_pure_inserts_correct">positional_pure_inserts_correct</see>,
+    /// <see href="https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Deltas.html#positional_pure_removes_correct">positional_pure_removes_correct</see>).
     /// One longest run of survivors that keeps its relative order stays in place; the moves number at most the survivors
     /// minus that run's length.
     /// </remarks>

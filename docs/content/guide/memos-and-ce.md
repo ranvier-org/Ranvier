@@ -274,10 +274,10 @@ All builders below live in `Ranvier.CE`{fsharp} (`open Ranvier`{fsharp} +
 | `untracked { ... }`{fsharp} | `'T`{fsharp} | None (`untrack`{fsharp}) | $O(1)$ tracking suspension (`0 B`) |
 | `graph { ... }`{fsharp} | `'T`{fsharp} | Implicit CE on `Graph`{fsharp} (`graph.Activate ()`{fsharp}) | $O(1)$ ambient activation (`0 B` struct handle) |
 
-[^glitch-free]: [`glitch_free_read`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.WholeGraph.html#glitch_free_read), [`convergence`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.WholeGraph.html#convergence).
-[^cutoff]: [`cutoff`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Runs.html#cutoff), [`resolve_clean_unmoved`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Check.html#resolve_clean_unmoved).
-[^latest-reads]: [`run_end_edges_are_latest_reads`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Runs.html#run_end_edges_are_latest_reads).
-[^sources-end-run]: [`sources_end_run_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.SourceList.html#sources_end_run_spec).
-[^memo-scope-violation]: [`memo_scope_violation_returns`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#memo_scope_violation_returns).
-[^dispose-reverse]: [`dispose_reverse_order`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#dispose_reverse_order).
-[^disposed-memo]: [`disposed_memo_answers`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#disposed_memo_answers), [`disposed_memo_no_refresh`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Check.html#disposed_memo_no_refresh).
+[^glitch-free]: [`glitch_free_read`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.WholeGraph.html#glitch_free_read), [`convergence`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.WholeGraph.html#convergence).
+[^cutoff]: [`cutoff`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Runs.html#cutoff), [`resolve_clean_unmoved`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Check.html#resolve_clean_unmoved).
+[^latest-reads]: [`run_end_edges_are_latest_reads`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Runs.html#run_end_edges_are_latest_reads).
+[^sources-end-run]: [`sources_end_run_spec`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Heap.SourceList.html#sources_end_run_spec).
+[^memo-scope-violation]: [`memo_scope_violation_returns`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Ownership.html#memo_scope_violation_returns).
+[^dispose-reverse]: [`dispose_reverse_order`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Ownership.html#dispose_reverse_order).
+[^disposed-memo]: [`disposed_memo_answers`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Ownership.html#disposed_memo_answers), [`disposed_memo_no_refresh`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Check.html#disposed_memo_no_refresh).

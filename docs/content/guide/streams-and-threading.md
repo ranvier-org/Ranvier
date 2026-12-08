@@ -20,7 +20,7 @@ boundary through explicit coalescing ports or ordered FIFO dispatch. See
 | Request / reply | `dispatch graph { return ... }`{fsharp} / `graph.DispatchAsync`{fsharp} | $O(1)$ inline on owner; `Task<'T>`{fsharp} off-thread | Runs inside `graph`{fsharp}'s domain and returns `Task<'T>`{fsharp} (optional `cancellation ct`{fsharp}; faults on disposal). |
 | Stream fold | `stream { ... }`{fsharp} / `StreamSource`{fsharp} | Lock-guarded fold; `0 B` coalesced drain wakeup | Folds `IAsyncEnumerable<'T>`{fsharp}, channels, observables, or push sinks; publishes latest state once per inbox drain. |
 | Circuit affinity | `ThreadAffinity.Serialised`{fsharp} | Atomic enter/leave gate per entry (~`2.2x` vs `Guarded`{fsharp}) | Single logical circuit hopping thread-pool threads on one `SynchronizationContext`{fsharp} (such as [Blazor Server](blazor-server.md)). |
-| Parallel demand DAG | [`Ranvier.Dag`](https://github.com/ranvier-org/Ranvier.Dag) | Multi-core `Fork`{fsharp} / `Join`{fsharp} + 128-bit hash firewall | Pull-only content-addressed parallel derivation; publish final snapshots into `Ranvier.Graph`{fsharp} via `SignalPort`{fsharp} or `dispatch`{fsharp}. |
+| Parallel demand DAG | [`Ranvier.Dag`](https://github.com/ranvier-org/Ranvier.Dag.NET) | Multi-core `Fork`{fsharp} / `Join`{fsharp} + 128-bit hash firewall | Pull-only content-addressed parallel derivation; publish final snapshots into `Ranvier.Graph`{fsharp} via `SignalPort`{fsharp} or `dispatch`{fsharp}. |
 
 ## Streams
 
@@ -210,7 +210,7 @@ topology to the workload:
    `dispatch uiGraph { batched { ... } }`{fsharp}.
 
 2. **Parallel demand-driven queries.** Use
-   [`Ranvier.Dag`](https://github.com/ranvier-org/Ranvier.Dag) when workers share
+   [`Ranvier.Dag`](https://github.com/ranvier-org/Ranvier.Dag.NET) when workers share
    content-addressed incremental rules evaluated on demand with `Fork`{fsharp} / `Join`{fsharp}
    and 128-bit hash firewall cutoff.
 
@@ -222,5 +222,5 @@ topology to the workload:
    circuit) already serializes turns across thread-pool threads via a
    `SynchronizationContext`{fsharp}.
 
-[^port-coalesce]: [`signal_port_inv_and_coalesce`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Concurrency.html#signal_port_inv_and_coalesce).
-[^inbox-fifo]: [`inbox_drain_fifo_fault_isolated`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Concurrency.html#inbox_drain_fifo_fault_isolated).
+[^port-coalesce]: [`signal_port_inv_and_coalesce`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Concurrency.html#signal_port_inv_and_coalesce).
+[^inbox-fifo]: [`inbox_drain_fifo_fault_isolated`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Concurrency.html#inbox_drain_fifo_fault_isolated).

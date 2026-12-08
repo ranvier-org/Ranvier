@@ -173,18 +173,18 @@ propagation on both .NET and Fable.
 
 For a **multi-core, pull-only demand pipeline** (compiler frontends, static analyzers, or build
 graphs) that evaluates rules in parallel via `Fork`{fsharp}/`Join`{fsharp} with 128-bit
-content-hash firewalls, use [`Ranvier.Dag`](https://github.com/ranvier-org/Ranvier.Dag) for the
+content-hash firewalls, use [`Ranvier.Dag`](https://github.com/ranvier-org/Ranvier.Dag.NET) for the
 pipeline. Publish results to a UI-thread `Ranvier.Graph`{fsharp} via `Graph.Dispatch`{fsharp} (see
 [Streams and threading](streams-and-threading.md#multi-graph-and-parallel-topologies)).
 
-[^disposed-memo]: [`disposed_memo_answers`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Ownership.html#disposed_memo_answers).
-[^memotable-inv]: [`memotable_inv_preserved`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.MemoTable.html#memotable_inv_preserved).
-[^evicted-cutoff]: [`recompute_evicted_cutoff_sound`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.MemoTable.html#recompute_evicted_cutoff_sound), [`resolve_check_evicted_cutoff_no_refill`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.MemoTable.html#resolve_check_evicted_cutoff_no_refill).
-[^refill-clean]: [`refill_clean_preserves_graph_and_unannounced`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.MemoTable.html#refill_clean_preserves_graph_and_unannounced).
-[^get-pin]: [`get_pin_survives_nested_eviction`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.MemoTableWitnesses.html#get_pin_survives_nested_eviction).
-[^weigh-clamp]: [`weigh_throw_and_clamp_contained`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.MemoTableWitnesses.html#weigh_throw_and_clamp_contained).
-[^retire-dormant]: [`memotable_retire_key_preserves_coherent`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.MemoTable.html#memotable_retire_key_preserves_coherent).
-[^passive-dispose]: [`memotable_dispose_passive_teardown`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.MemoTable.html#memotable_dispose_passive_teardown).
-[^body-pure]: [`memotable_body_pure_enforced`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.MemoTable.html#memotable_body_pure_enforced).
-[^pure-caller]: [`memotable_create_slot_pure_caller_ok`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.MemoTable.html#memotable_create_slot_pure_caller_ok).
-[^cycle-recover]: [`cycle_throw_and_recover_eviction_invariant`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.MemoTableWitnesses.html#cycle_throw_and_recover_eviction_invariant).
+[^disposed-memo]: [`disposed_memo_answers`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Ownership.html#disposed_memo_answers).
+[^memotable-inv]: [`memotable_inv_preserved`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.MemoTable.html#memotable_inv_preserved).
+[^evicted-cutoff]: [`recompute_evicted_cutoff_sound`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.MemoTable.html#recompute_evicted_cutoff_sound), [`resolve_check_evicted_cutoff_no_refill`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.MemoTable.html#resolve_check_evicted_cutoff_no_refill).
+[^refill-clean]: [`refill_clean_preserves_graph_and_unannounced`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.MemoTable.html#refill_clean_preserves_graph_and_unannounced).
+[^get-pin]: [`get_pin_survives_nested_eviction`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.MemoTableWitnesses.html#get_pin_survives_nested_eviction).
+[^weigh-clamp]: [`weigh_throw_and_clamp_contained`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.MemoTableWitnesses.html#weigh_throw_and_clamp_contained).
+[^retire-dormant]: [`memotable_retire_key_preserves_coherent`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.MemoTable.html#memotable_retire_key_preserves_coherent).
+[^passive-dispose]: [`memotable_dispose_passive_teardown`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.MemoTable.html#memotable_dispose_passive_teardown).
+[^body-pure]: [`memotable_body_pure_enforced`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.MemoTable.html#memotable_body_pure_enforced).
+[^pure-caller]: [`memotable_create_slot_pure_caller_ok`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.MemoTable.html#memotable_create_slot_pure_caller_ok).
+[^cycle-recover]: [`cycle_throw_and_recover_eviction_invariant`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.MemoTableWitnesses.html#cycle_throw_and_recover_eviction_invariant).

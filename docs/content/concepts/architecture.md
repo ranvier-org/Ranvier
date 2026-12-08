@@ -220,8 +220,8 @@ inactive branches wake nothing.[^sources-end-run]
   `memo { owning; ... }`{fsharp}, `boundary`{fsharp}, or projection row) re-runs or is disposed in
   LIFO order ([Contracts](contracts.md#ownership), [Lifetimes](../guide/lifetimes.md)).
 
-[^mark-queue-once]: [`mark_keeps_queue_once`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Marking.html#mark_keeps_queue_once).
-[^flush-order]: [`pass_runs_before_effect`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#pass_runs_before_effect), [`flush_returns_clean`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Scheduler.html#flush_returns_clean).
-[^resolve-clean]: [`resolve_clean_unmoved`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Check.html#resolve_clean_unmoved), [`cutoff`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Runs.html#cutoff).
-[^dynamic-sources]: [`run_end_edges_are_latest_reads`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Runs.html#run_end_edges_are_latest_reads), [`sources_no_duplicate_edge`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.SourceList.html#sources_no_duplicate_edge).
-[^sources-end-run]: [`sources_end_run_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.SourceList.html#sources_end_run_spec).
+[^mark-queue-once]: [`mark_keeps_queue_once`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Marking.html#mark_keeps_queue_once).
+[^flush-order]: [`pass_runs_before_effect`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Collections.html#pass_runs_before_effect), [`flush_returns_clean`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Scheduler.html#flush_returns_clean).
+[^resolve-clean]: [`resolve_clean_unmoved`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Check.html#resolve_clean_unmoved), [`cutoff`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Runs.html#cutoff).
+[^dynamic-sources]: [`run_end_edges_are_latest_reads`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Runs.html#run_end_edges_are_latest_reads), [`sources_no_duplicate_edge`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.SourceList.html#sources_no_duplicate_edge).
+[^sources-end-run]: [`sources_end_run_spec`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Heap.SourceList.html#sources_end_run_spec).

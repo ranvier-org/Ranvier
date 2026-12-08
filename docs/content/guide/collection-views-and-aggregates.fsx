@@ -263,13 +263,13 @@ Pending rows retain their last settled contribution until their next settle, whi
 raise on aggregate reads and recover once settled. Disposing the aggregate `Memo<'S>`{fsharp} (or
 its enclosing scope) detaches all row observers and disposes any internal helper views.
 
-[^row-cutoff]: [`row_slot_check_cutoff_skips_pass`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#row_slot_check_cutoff_skips_pass).
-[^fenwick-rank]: [`filter_incremental_step_refines_scan`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#filter_incremental_step_refines_scan), [`fenwick_sum_spec`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Heap.Collections.html#fenwick_sum_spec).
-[^sortview-reinsert]: [`sortview_insert_remove_refines_sort`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#sortview_insert_remove_refines_sort).
-[^distinct-bucket]: [`distinct_bucket_update_refines_scan`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#distinct_bucket_update_refines_scan).
-[^grouping-move]: [`grouping_move_refines_scan`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#grouping_move_refines_scan).
-[^tournament-winner]: [`tournament_winner_optimal_and_first`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#tournament_winner_optimal_and_first), [`tournament_point_update_refines_eval`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#tournament_point_update_refines_eval), [`sticky_holder_refines_extreme_scan`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#sticky_holder_refines_extreme_scan).
-[^direct-observer]: [`direct_link_is_sources_add`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#direct_link_is_sources_add), [`adopt_companion_disposed_once`](https://ranvier-org.github.io/Ranvier/proofs/Ranvier.Pure.Collections.html#adopt_companion_disposed_once).
+[^row-cutoff]: [`row_slot_check_cutoff_skips_pass`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Collections.html#row_slot_check_cutoff_skips_pass).
+[^fenwick-rank]: [`filter_incremental_step_refines_scan`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Collections.html#filter_incremental_step_refines_scan), [`fenwick_sum_spec`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Heap.Collections.html#fenwick_sum_spec).
+[^sortview-reinsert]: [`sortview_insert_remove_refines_sort`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Collections.html#sortview_insert_remove_refines_sort).
+[^distinct-bucket]: [`distinct_bucket_update_refines_scan`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Collections.html#distinct_bucket_update_refines_scan).
+[^grouping-move]: [`grouping_move_refines_scan`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Collections.html#grouping_move_refines_scan).
+[^tournament-winner]: [`tournament_winner_optimal_and_first`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Collections.html#tournament_winner_optimal_and_first), [`tournament_point_update_refines_eval`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Collections.html#tournament_point_update_refines_eval), [`sticky_holder_refines_extreme_scan`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Collections.html#sticky_holder_refines_extreme_scan).
+[^direct-observer]: [`direct_link_is_sources_add`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Collections.html#direct_link_is_sources_add), [`adopt_companion_disposed_once`](https://ranvier-org.github.io/Ranvier.NET/proofs/Ranvier.Pure.Collections.html#adopt_companion_disposed_once).
 *)
 (*** hide ***)
 active.Dispose ()

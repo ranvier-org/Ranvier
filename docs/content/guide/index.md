@@ -49,7 +49,7 @@ Architecture, scheduling invariants, and formal proofs are documented under
 [Concepts](../concepts/index.md) and [Ecosystem](../concepts/ecosystem.md) (for a desktop
 comparison, see [Ranvier or Adaptive for a desktop app?](../blog/desktop-adaptive.md)).
 
-Sibling repositories host [Views](https://ranvier-org.github.io/Ranvier.View/),
-[Typed CSS](https://ranvier-org.github.io/Ranvier.Css/),
-[Persistence](https://ranvier-org.github.io/Ranvier.Persistence/), and
-[Multi-core DAGs](https://github.com/ranvier-org/Ranvier.Dag).
+Sibling repositories host [Views](https://ranvier-org.github.io/Ranvier.View.NET/),
+[Typed CSS](https://ranvier-org.github.io/Ranvier.Css.NET/),
+[Persistence](https://ranvier-org.github.io/Ranvier.Persistence.NET/), and
+[Multi-core DAGs](https://github.com/ranvier-org/Ranvier.Dag.NET).

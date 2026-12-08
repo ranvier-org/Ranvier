@@ -34,13 +34,13 @@ let apiOptions =
 
 /// The documentation sites of the packages built in the other ranvier-org repositories.
 module Packages =
-    let views = "https://ranvier-org.github.io/Ranvier.View/"
-    let css = "https://ranvier-org.github.io/Ranvier.Css/"
-    let persistence = "https://ranvier-org.github.io/Ranvier.Persistence/"
-    let dag = "https://github.com/ranvier-org/Ranvier.Dag"
+    let views = "https://ranvier-org.github.io/Ranvier.View.NET/"
+    let css = "https://ranvier-org.github.io/Ranvier.Css.NET/"
+    let persistence = "https://ranvier-org.github.io/Ranvier.Persistence.NET/"
+    let dag = "https://github.com/ranvier-org/Ranvier.Dag.NET"
 
 /// The Rocq/Iris proofs of the reactive core, deployed at /proofs/ of this site by the Docs workflow.
-let proofs = "https://ranvier-org.github.io/Ranvier/proofs/"
+let proofs = "https://ranvier-org.github.io/Ranvier.NET/proofs/"
 
 let theme =
     Theme.theme (
@@ -163,14 +163,14 @@ let theme =
             ]
         >> Theme.navbarEnd
             [
-                NavbarIcon ("GitHub", "https://github.com/ranvier-org/Ranvier", Icons.github)
+                NavbarIcon ("GitHub", "https://github.com/ranvier-org/Ranvier.NET", Icons.github)
             ]
-        >> Theme.editUrl "https://github.com/ranvier-org/Ranvier/edit/master/docs"
+        >> Theme.editUrl "https://github.com/ranvier-org/Ranvier.NET/edit/master/docs"
         >> Theme.footer (
             Html.p
                 [
                     Html.text "Ranvier · "
-                    Html.a [ prop.href "https://github.com/ranvier-org/Ranvier"; prop.text "GitHub" ]
+                    Html.a [ prop.href "https://github.com/ranvier-org/Ranvier.NET"; prop.text "GitHub" ]
                     Html.text " · Built with Nacara"
                 ]
         )

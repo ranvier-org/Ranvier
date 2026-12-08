@@ -319,7 +319,7 @@ Journal.replay ReplayMode.Diagnostic fresh journal.Entries
 
   Replaying into a traced build reproduces the exact `Trace.snapshot`{fsharp} and effect
   `Trace.why`{fsharp} chains (see the
-  [shop replay recipe](https://ranvier-org.github.io/Ranvier.Persistence/guide/shop-replay/)).
+  [shop replay recipe](https://ranvier-org.github.io/Ranvier.Persistence.NET/guide/shop-replay/)).
 
 - **`ReplayMode.Reenact`{fsharp}:** applies `External`{fsharp} entries and skips
   `Produced`{fsharp} entries so the application's own async commands/effects re-execute against
@@ -331,4 +331,4 @@ Journal.replay ReplayMode.Diagnostic fresh journal.Entries
   keys, or codec version/decode errors.
 
 - **Snapshots:** combine `Journal.replay`{fsharp} with stored state snapshots via
-  [Ranvier.Persistence journal restore](https://ranvier-org.github.io/Ranvier.Persistence/guide/journal-restore/).
+  [Ranvier.Persistence journal restore](https://ranvier-org.github.io/Ranvier.Persistence.NET/guide/journal-restore/).

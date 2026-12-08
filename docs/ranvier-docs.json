@@ -6,7 +6,7 @@
   "unlisted": ["index.md"],
   "styles": ["docs/theme/landing.css"],
   "packages": [["animejs", "4.5.0"]],
-  "proofsUrl": "https://ranvier-org.github.io/Ranvier/proofs/",
+  "proofsUrl": "https://ranvier-org.github.io/Ranvier.NET/proofs/",
   "apiReference": {
     "title": "API reference",
     "projects": [

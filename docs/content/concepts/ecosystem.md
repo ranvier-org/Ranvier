@@ -14,12 +14,12 @@ F# callers can use [`Ranvier.CE`](../guide/memos-and-ce.md) computation expressi
 
 | Repository | Packages | Scope |
 | --- | --- | --- |
-| [ranvier-org/Ranvier](https://github.com/ranvier-org/Ranvier) | `Ranvier`, [`Ranvier.CSharp`](../guide/csharp.md), [`Ranvier.Query`](../guide/queries.md), [`Ranvier.Elmish`](../guide/integrations.md), [`Ranvier.Dom`](../guide/integrations.md), [`Ranvier.Wire`](../guide/integrations.md) (+ `.Traced`) | Core reactive graph, `Ranvier.CE`{fsharp}, `MemoTable`{fsharp}, C# bindings, shared query cache, MVU bridge, DOM contracts, JSON codecs, and [tracing/journal](../guide/tracing-and-journal.md) |
+| [ranvier-org/Ranvier.NET](https://github.com/ranvier-org/Ranvier.NET) | `Ranvier`, [`Ranvier.CSharp`](../guide/csharp.md), [`Ranvier.Query`](../guide/queries.md), [`Ranvier.Elmish`](../guide/integrations.md), [`Ranvier.Dom`](../guide/integrations.md), [`Ranvier.Wire`](../guide/integrations.md) (+ `.Traced`) | Core reactive graph, `Ranvier.CE`{fsharp}, `MemoTable`{fsharp}, C# bindings, shared query cache, MVU bridge, DOM contracts, JSON codecs, and [tracing/journal](../guide/tracing-and-journal.md) |
 | [ranvier-org/ranvier-fsharp](https://github.com/ranvier-org/ranvier-fsharp) | `Ranvier.AutoComplete`, `Ranvier.FSharp.Agent`, `Ranvier.FSharp.Checker`, `Ranvier.FSharp.Server` | Declaration-incremental F# LSP (`ranvierautocomplete`), Ionide `RanvierAnalysis`, and `rfs` CLI/MCP daemon ([Editor tooling](../guide/tooling.md)) |
-| [Ranvier.View](https://ranvier-org.github.io/Ranvier.View/) ([source](https://github.com/ranvier-org/Ranvier.View)) | `Ranvier.View`, `Ranvier.View.Dom`, `Ranvier.Analyzers` | Reactive HTML/DOM templates, server rendering, hydration, motion, and compile-time F# analyzers (`RAN001`–`RAN016`) |
-| [Ranvier.Css](https://ranvier-org.github.io/Ranvier.Css/) ([source](https://github.com/ranvier-org/Ranvier.Css)) | `Ranvier.Css`, `Ranvier.Css.View`, `Ranvier.Css.Build` | Typed CSS rules, static extraction, and reactive view styles |
-| [Ranvier.Persistence](https://ranvier-org.github.io/Ranvier.Persistence/) ([source](https://github.com/ranvier-org/Ranvier.Persistence)) | `Ranvier.Persistence`, `.Marten`, `.KurrentDB` | Persisted signals and keyed collections backed by Marten and KurrentDB |
-| [Ranvier.Dag](https://github.com/ranvier-org/Ranvier.Dag) | `Ranvier.Dag` | Multi-core, content-addressed incremental demand graphs (`Session`{fsharp}, `Fork`{fsharp}/`Join`{fsharp}, 128-bit firewall hashes, weighted LRU eviction) |
+| [Ranvier.View](https://ranvier-org.github.io/Ranvier.View.NET/) ([source](https://github.com/ranvier-org/Ranvier.View.NET)) | `Ranvier.View`, `Ranvier.View.Dom`, `Ranvier.Analyzers` | Reactive HTML/DOM templates, server rendering, hydration, motion, and compile-time F# analyzers (`RAN001`–`RAN016`) |
+| [Ranvier.Css](https://ranvier-org.github.io/Ranvier.Css.NET/) ([source](https://github.com/ranvier-org/Ranvier.Css.NET)) | `Ranvier.Css`, `Ranvier.Css.View`, `Ranvier.Css.Build` | Typed CSS rules, static extraction, and reactive view styles |
+| [Ranvier.Persistence](https://ranvier-org.github.io/Ranvier.Persistence.NET/) ([source](https://github.com/ranvier-org/Ranvier.Persistence.NET)) | `Ranvier.Persistence`, `.Marten`, `.KurrentDB` | Persisted signals and keyed collections backed by Marten and KurrentDB |
+| [Ranvier.Dag](https://github.com/ranvier-org/Ranvier.Dag.NET) | `Ranvier.Dag` | Multi-core, content-addressed incremental demand graphs (`Session`{fsharp}, `Fork`{fsharp}/`Join`{fsharp}, 128-bit firewall hashes, weighted LRU eviction) |
 
 ## Related libraries and tradeoffs
 
@@ -95,4 +95,4 @@ bodies.
   mid-collection structural inserts.
 
 - **Selective branch tracing:** paying tracing overhead on opted-in subgraphs only
-  ([#69](https://github.com/ranvier-org/Ranvier/issues/69)).
+  ([#69](https://github.com/ranvier-org/Ranvier.NET/issues/69)).
